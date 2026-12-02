@@ -82,13 +82,17 @@ static const opt_t k_opt[] = {
       "Ventana solo es útil en el escritorio (F11 alterna durante el juego).",
       "Window is only useful on the desktop (F11 toggles it in game).",
       2, 0, { "Completa", "Ventana" }, { "Fullscreen", "Window" }, { "", "1" } },
+    { "update", "Actualizaciones", "Updates",
+      "Al abrir, mira si hay una versión nueva de D2R Vortex en GitHub y te ofrece instalarla (en multijugador todos necesitáis la misma).",
+      "On start, checks GitHub for a new D2R Vortex version and offers to install it (multiplayer needs everyone on the same one).",
+      2, 0, { "Buscar al iniciar", "No" }, { "Check at startup", "No" }, { "1", "0" } },
     { "launcher", "Mostrar al iniciar", "Show at startup",
       "Si lo desactivas, mantén Select al abrir la AppImage para volver a verlo.",
       "If you turn it off, hold Select while opening the AppImage to see it again.",
       2, 0, { "Sí", "No" }, { "Yes", "No" }, { "1", "0" } },
 };
 enum { NOPT = sizeof k_opt / sizeof k_opt[0], ROW_PLAY = NOPT, ROW_QUIT = NOPT + 1, NROW = NOPT + 2 };
-static const char *k_env[NOPT] = { NULL, "DM_GAME_LANG", "DM_GAME_RES", "DM_3D_SCALE", "DM_PRESENT_HZ", "DM_PAD_DEADZONE", "DM_PAD_GLYPH", "DM_VOICE", "DM_LINUX_TOUCH", "DM_WINDOWED", NULL };
+static const char *k_env[NOPT] = { NULL, "DM_GAME_LANG", "DM_GAME_RES", "DM_3D_SCALE", "DM_PRESENT_HZ", "DM_PAD_DEADZONE", "DM_PAD_GLYPH", "DM_VOICE", "DM_LINUX_TOUCH", "DM_WINDOWED", NULL, NULL };
 
 static int g_sel[NOPT], g_es;
 static char g_where[200];   // «Instalado en: …» en la cabecera (solo si se puede mover: hay run.sh) | header "Installed in: …" (only when it can be moved)
@@ -173,7 +177,7 @@ static void text_wrap(SDL_Renderer *r, const char *t, int x, int y, int maxw, in
 }
 
 // ---- 画面 | drawing ----
-enum { LW = 1280, LH = 720, ROW_Y = 128, ROW_H = 36 };
+enum { LW = 1280, LH = 720, ROW_Y = 128, ROW_H = 34 };
 static int row_y(int row) { return row < NOPT ? ROW_Y + row * ROW_H : ROW_Y + NOPT * ROW_H + 24; }   // JUGAR y SALIR en la misma fila | PLAY and QUIT share one row
 static void local_ips(char *o, size_t n);
 static void draw(SDL_Renderer *r, int cur) {
@@ -181,10 +185,11 @@ static void draw(SDL_Renderer *r, int cur) {
     SDL_SetRenderDrawColor(r, 18, 10, 9, 255); SDL_RenderClear(r);
     SDL_SetRenderDrawColor(r, 60, 14, 12, 255); SDL_Rect band = {0, 0, LW, 112}; SDL_RenderFillRect(r, &band);
     text(r, "D2R VORTEX", 60, 30, 5, gold);
-    { const char *hk = *g_where ? (g_es ? "Y: partidas   Select: ubicación" : "Y: saves   Select: location") : (g_es ? "Y: partidas" : "Y: saves");
+    { const char *hk = *g_where ? (g_es ? "X: YouTube   Y: partidas   Select: ubicación" : "X: YouTube   Y: saves   Select: location") : (g_es ? "X: YouTube   Y: partidas" : "X: YouTube   Y: saves");
       text(r, hk, LW - 64 - text_w(hk, 2), 40, 2, grey); }
-    if (*g_where) { text(r, "Linux ARM64", 64, 80, 2, grey); text(r, g_where, LW - 64 - text_w(g_where, 2), 80, 2, grey); }
-    else text(r, g_es ? "Linux ARM64 - opciones de inicio" : "Linux ARM64 - launch options", 64, 80, 2, grey);
+    { const SDL_Color yt = {230, 70, 60, 255}; char v[64]; snprintf(v, sizeof v, "v%s  -  ", DM_VORTEX_VERSION);
+      text(r, v, 64, 80, 2, grey); text(r, "YouTube: RedVorteX-TV", 64 + text_w(v, 2), 80, 2, yt); }   // tocar aquí o X abre el canal | tap here or X opens the channel
+    if (*g_where) text(r, g_where, LW - 64 - text_w(g_where, 2), 80, 2, grey);
     for (int i = 0; i < NOPT; i++) {
         int y = row_y(i);
         if (i == cur) { SDL_SetRenderDrawColor(r, 70, 30, 22, 255); SDL_Rect hl = {40, y - 8, LW - 80, ROW_H - 6}; SDL_RenderFillRect(r, &hl); }
@@ -282,6 +287,7 @@ static int g_ix[512], g_nix;
 // Hay una extracción 1.0.34 (versión anterior del port) y aún no la 1.0.35: basta con la actualización, sin el juego base
 // a 1.0.34 extraction (previous port version) exists and no 1.0.35 yet: the update alone is enough, no base game
 static int g_skipbase;
+static int g_upd;   // prepare_ui en modo «actualizar» (ver Actualizaciones más abajo) | prepare_ui in update mode
 static int have_old_extraction(void) {
     const char *h = getenv("HOME"); char p[1024]; if (!h) return 0;
     snprintf(p, sizeof p, "%s/dm-work/data/switch/3.4.95035/Update/ExeFS/main", h); if (!access(p, R_OK)) return 0;
@@ -325,7 +331,9 @@ static void draw_pick(SDL_Renderer *r, int stage, int cur, int top) {
     static const char *const t_en[4] = { "1/5  Base game (.nsp)", "2/5  Update 1.0.35.0 (.nsp)", "3/5  Reign of the Warlock DLC (.nsp)", "4/5  Your keys (prod.keys)" };
     static const char *const u_es[4] = { "", "1/4  Actualización 1.0.35.0 (.nsp)", "2/4  DLC Reign of the Warlock (.nsp)", "3/4  Tus claves (prod.keys)" };
     static const char *const u_en[4] = { "", "1/4  Update 1.0.35.0 (.nsp)", "2/4  Reign of the Warlock DLC (.nsp)", "3/4  Your keys (prod.keys)" };
-    frame(r, g_skipbase ? (g_es ? u_es[stage] : u_en[stage]) : (g_es ? t_es[stage] : t_en[stage]),
+    static const char *const a_es[4] = { "", "", "1/2  Tu DLC Reign of the Warlock (.nsp)", "2/2  Tus claves (prod.keys)" };
+    static const char *const a_en[4] = { "", "", "1/2  Your Reign of the Warlock DLC (.nsp)", "2/2  Your keys (prod.keys)" };
+    frame(r, g_upd ? (g_es ? a_es[stage] : a_en[stage]) : g_skipbase ? (g_es ? u_es[stage] : u_en[stage]) : (g_es ? t_es[stage] : t_en[stage]),
           stage == ST_DLC ? (g_es ? "El pase de la expansión (pequeño, título 0100726014353001): hace falta tenerla" : "The expansion pass (small, title 0100726014353001): you must own it")
           : g_skipbase ? (g_es ? "Actualizar tu 1.0.34 a la 1.0.35: no hace falta el juego base" : "Update your 1.0.34 to 1.0.35: the base game is not needed")
                      : (g_es ? "Preparar el juego a partir de tus archivos de Switch" : "Prepare the game from your own Switch files"));
@@ -408,14 +416,16 @@ static void draw_dest(SDL_Renderer *r, int cur, int move) {
     SDL_RenderPresent(r);
 }
 static void draw_confirm(SDL_Renderer *r, const char *const sel[4], const char *dest, int move, int cur) {
-    frame(r, move ? (g_es ? "Mover la instalación" : "Move the installation") : (g_es ? "Preparar el juego" : "Prepare the game"), g_es ? "Revisa lo elegido" : "Check your choices");
+    frame(r, move ? (g_es ? "Mover la instalación" : "Move the installation") : g_upd ? (g_es ? "Actualizar D2R Vortex" : "Update D2R Vortex") : (g_es ? "Preparar el juego" : "Prepare the game"), g_es ? "Revisa lo elegido" : "Check your choices");
     static const char *const l_es[5] = { "Juego base", "Actualización", "DLC Warlock", "Claves", "Destino" }, *const l_en[5] = { "Base game", "Update", "Warlock DLC", "Keys", "Destination" };
-    for (int i = move ? ST_DEST : 0; i < 5; i++) { char nm[200], dn[200];
+    for (int i = move ? ST_DEST : g_upd ? ST_DLC : 0; i < 5; i++) { char nm[200], dn[200];
         if (i == 0 && g_skipbase) snprintf(nm, sizeof nm, "%s", g_es ? "(no hace falta: se usa tu 1.0.34)" : "(not needed: your 1.0.34 is used)");
         else if (i < ST_DEST) trunc_to(nm, sizeof nm, base_of(sel[i]), 54); else { dest_name(dest, dn, sizeof dn); trunc_to(nm, sizeof nm, dn, 54); }
-        int y = 150 + (move ? 0 : i) * 44; text(r, g_es ? l_es[i] : l_en[i], 64, y, 3, C_GREY); text(r, nm, 420, y + 4, 2, C_WHITE); }
+        int y = 150 + (move ? 0 : g_upd ? i - ST_DLC : i) * 44; text(r, g_es ? l_es[i] : l_en[i], 64, y, 3, C_GREY); text(r, nm, 420, y + 4, 2, C_WHITE); }
     text_wrap(r, move ? (g_es ? "Se mueven los datos del juego y tus partidas al nuevo sitio y se comprueba todo. Puede tardar bastante (son ~9 GB). Deja la consola enchufada."
                               : "The game data and your saves are moved to the new place and everything is checked. It can take a while (~9 GB). Keep the device plugged in.")
+                      : g_upd ? (g_es ? "Antes de actualizar se comprueba una vez tu DLC Reign of the Warlock. Después se descarga la versión nueva, se rehace el paquete si hace falta y se comprueba todo. Tus partidas no se tocan."
+                                      : "Your Reign of the Warlock DLC is checked once before updating. Then the new version is downloaded, the pack is rebuilt if needed and everything is checked. Your saves are not touched.")
                       : g_skipbase ? (g_es ? "Se reescribe solo lo que cambia (~0,7 GB) y se comprueba todo con la tabla de hashes de la actualización. Tu 1.0.34 no se toca. "
                                              "Deja la consola enchufada."
                                            : "Only what changed is written (~0.7 GB) and everything is checked against the update's hash table. Your 1.0.34 is left intact. "
@@ -498,21 +508,96 @@ static const char *bundled_runsh(void) {
     snprintf(p, sizeof p, "%s/usr/share/d2r-mobile/run.sh", ad); return access(p, R_OK) ? NULL : p;
 }
 // Devuelve 0 = salir. Si sale bien, abre la AppImage instalada (no vuelve) | returns 0 = quit; on success it execs the installed AppImage
+// ---- Actualizaciones | Updates ----
+// Al abrir, un hilo pregunta a GitHub por la última release (curl del sistema, 6 s como mucho; sin internet no pasa nada). Si su etiqueta
+// vX.Y.Z es mayor que DM_VORTEX_VERSION y trae el instalador (*.sh) y la AppImage (*-aarch64.AppImage), se ofrece actualizar: se descargan
+// en ~/Games/D2R/.actualizacion y se ejecuta ESE instalador con esa AppImage (regenera el paquete si hace falta, lo comprueba e instala).
+// Las releases se publican con dm/linux/tools/publish_release.sh. DM_UPDATE_API=<url> otra API (pruebas); DM_NO_UPDATE=1 no mirar.
+// On start a thread asks GitHub for the latest release; if its tag is newer than DM_VORTEX_VERSION and it carries the installer and the
+// AppImage, the player is offered the update: both are downloaded and that installer runs with that AppImage (pack regenerated if needed).
+#define UPD_API "https://api.github.com/repos/RedVorteX-TV/D2R-VorteX/releases/latest"
+#define YT_URL "https://www.youtube.com/@RedVorteX-TV"
+static char g_upd_tag[32], g_upd_sh[600], g_upd_ai[600]; static SDL_atomic_t g_upd_done;
+static int ver_cmp(const char *a, const char *b) {   // «1.2.3» con o sin «v» | with or without "v"
+    if (*a == 'v' || *a == 'V') a++; if (*b == 'v' || *b == 'V') b++;
+    for (int i = 0; i < 4; i++) { char *ea, *eb; long x = strtol(a, &ea, 10), y = strtol(b, &eb, 10); if (x != y) return x < y ? -1 : 1;
+        a = *ea == '.' ? ea + 1 : ea; b = *eb == '.' ? eb + 1 : eb; }
+    return 0;
+}
+static const char *json_str(const char *j, const char *key, char *o, size_t n) {   // valor de cadena de "key" (sin escapes); devuelve dónde seguir
+    char k[64]; snprintf(k, sizeof k, "\"%s\"", key); const char *p = strstr(j, k); if (!p) return NULL;
+    p += strlen(k); while (*p == ' ' || *p == ':' || *p == '\t' || *p == '\n' || *p == '\r') p++; if (*p != '"') return NULL; p++;
+    size_t i = 0; while (*p && *p != '"' && i + 1 < n) o[i++] = *p++; o[i] = 0; return p;
+}
+static int url_ok(const char *u) { if (strncmp(u, "https://", 8) && strncmp(u, "http://127.0.0.1", 16)) return 0; for (; *u; u++) if (*u == '\'' || *u == '\\' || *u <= ' ') return 0; return 1; }
+static int upd_thread(void *arg) {
+    (void)arg; const char *api = getenv("DM_UPDATE_API"); if (!api || !*api) api = UPD_API;
+    if (url_ok(api)) {
+        char cmd[900]; snprintf(cmd, sizeof cmd, "env -u LD_LIBRARY_PATH -u LD_PRELOAD curl -fsSL --max-time 6 -H 'Accept: application/vnd.github+json' '%s' 2>/dev/null", api);
+        FILE *f = popen(cmd, "r"); static char b[1 << 18]; size_t n = 0;
+        if (f) { size_t k; while (n < sizeof b - 1 && (k = fread(b + n, 1, sizeof b - 1 - n, f)) > 0) n += k; pclose(f); } b[n] = 0;
+        char tag[32] = "", u[600]; const char *p = b;
+        if (n && json_str(b, "tag_name", tag, sizeof tag)) {
+            char sh[600] = "", ai[600] = "";
+            while ((p = json_str(p, "browser_download_url", u, sizeof u))) {
+                if (!url_ok(u)) continue;
+                if (ends_ci(u, "-aarch64.AppImage")) snprintf(ai, sizeof ai, "%s", u); else if (ends_ci(u, ".sh")) snprintf(sh, sizeof sh, "%s", u); }
+            int newer = ver_cmp(tag, DM_VORTEX_VERSION) > 0;
+            LOG("launcher: actualizaciones — última %s, tengo %s%s", tag, DM_VORTEX_VERSION, newer ? (*sh && *ai ? ": hay versión nueva" : ": nueva, pero le faltan archivos") : "");
+            if (newer && *sh && *ai) { snprintf(g_upd_sh, sizeof g_upd_sh, "%s", sh); snprintf(g_upd_ai, sizeof g_upd_ai, "%s", ai); snprintf(g_upd_tag, sizeof g_upd_tag, "%s", tag); }
+        } else LOG("launcher: actualizaciones — no hay respuesta de GitHub (sin internet, repositorio privado o sin releases)");
+    }
+    SDL_AtomicSet(&g_upd_done, 1); return 0;
+}
+static void open_url(const char *u) {   // navegador del sistema; doble fork para no dejar zombis | system browser; double fork, no zombies
+    LOG("launcher: abro %s", u); pid_t p = fork();
+    if (p == 0) { if (fork() == 0) { setsid(); unsetenv("LD_LIBRARY_PATH"); unsetenv("LD_PRELOAD"); int nul = open("/dev/null", O_RDWR);
+                                     if (nul >= 0) { dup2(nul, 0); dup2(nul, 1); dup2(nul, 2); } execlp("xdg-open", "xdg-open", u, (char *)NULL); _exit(127); }
+                  _exit(0); }
+    if (p > 0) waitpid(p, NULL, 0);
+}
+static int dlc_ok(void) { const char *h = getenv("HOME"); char p[1100]; snprintf(p, sizeof p, "%s/dm-work/data/switch/3.4.95035/dlc-warlock.ok", h ? h : ""); return !access(p, R_OK); }
+static int prepare_ui(SDL_Renderer *r, SDL_Window *w, const char *runsh, int move);
+// 1 = actualizar | 1 = update
+static int upd_dialog(SDL_Renderer *r) {
+    const char *test = getenv("DM_PREP_TEST"); int stick = 0; Uint32 st = 0;
+    for (int c = 0;;) {
+        frame(r, g_es ? "Hay una versión nueva" : "A new version is available", NULL);
+        char m[400]; snprintf(m, sizeof m, g_es ? "D2R Vortex %s ya está publicada (tienes la %s). Para jugar en multijugador todos necesitáis la misma versión."
+                                                : "D2R Vortex %s has been released (you have %s). Multiplayer needs everyone on the same version.", g_upd_tag, DM_VORTEX_VERSION);
+        text_wrap(r, m, 64, 160, LW - 128, 3, C_WHITE);
+        text_wrap(r, g_es ? "Se descarga (unos 30 MB), se rehace el paquete del juego si hace falta y se comprueba todo antes de instalarla. Tus partidas no se tocan."
+                          : "It is downloaded (about 30 MB), the game pack is rebuilt if needed and everything is checked before installing. Your saves are not touched.", 64, 300, LW - 128, 2, C_GREY);
+        int bw = 300, bh = 56, by = 520; const char *lp = g_es ? "ACTUALIZAR" : "UPDATE", *lq = g_es ? "AHORA NO" : "NOT NOW";
+        SDL_Rect bp = {LW / 2 - bw - 20, by, bw, bh}, bq = {LW / 2 + 20, by, bw, bh};
+        SDL_SetRenderDrawColor(r, c == 0 ? 150 : 80, c == 0 ? 40 : 24, 24, 255); SDL_RenderFillRect(r, &bp);
+        SDL_SetRenderDrawColor(r, c == 1 ? 90 : 45, c == 1 ? 80 : 40, c == 1 ? 72 : 36, 255); SDL_RenderFillRect(r, &bq);
+        text(r, lp, bp.x + (bw - text_w(lp, 4)) / 2, by + 12, 4, C_WHITE); text(r, lq, bq.x + (bw - text_w(lq, 4)) / 2, by + 12, 4, C_WHITE);
+        text(r, g_es ? "Izq/der elegir   A aceptar   B ahora no" : "Left/right select   A accept   B not now", 64, LH - 34, 2, C_DIM);
+        SDL_RenderPresent(r);
+        if (test && *test == '1') return 1;
+        SDL_Event e; if (!SDL_WaitEventTimeout(&e, 200)) continue; int a = ui_action(&e, &stick, &st);
+        if (a == 9 || a == 6) return 0; if (a == 3 || a == 4) c ^= 1; else if (a == 5 || a == 7) return c == 0;
+    }
+}
 static int prepare_ui(SDL_Renderer *r, SDL_Window *w, const char *runsh, int move) {
     (void)w; const char *test = getenv("DM_PREP_TEST"), *shotp = getenv("DM_LAUNCHER_SHOT");   // pruebas: elige solo, empieza solo y captura | tests
     int autot = test && *test == '1';
     frame(r, g_es ? "Buscando..." : "Looking...", NULL); SDL_RenderPresent(r);
-    if (!move) scan_all();
-    g_skipbase = !move && have_old_extraction();
+    int need_dlc = g_upd && !dlc_ok();   // actualizar: el instalador nuevo exige el DLC comprobado una vez | update: the DLC must have been checked once
+    if (!move && (!g_upd || need_dlc)) scan_all();
+    g_skipbase = !move && !g_upd && have_old_extraction();
     if (g_skipbase)   // si está a mano su .nsp 1.0.34 se usa de referencia (si no, la tabla que va con el port) | the 1.0.34 .nsp, if present
         for (int i = 0; i < g_fn; i++) { const char *n = base_of(g_fl[i].path);
             if (contains_ci(n, ".nsp") && (contains_ci(n, "v2228224") || contains_ci(n, "1.0.34"))) { setenv("D2R_OLDNSP", g_fl[i].path, 1); break; } }
     scan_dests(); char cfgd[1024]; cfg_dest(cfgd, sizeof cfgd);
     const char *sel[4] = { NULL, NULL, NULL, NULL }; int stage = move ? ST_DEST : ST_BASE, cur = 0, top = 0, stick = 0; Uint32 stick_t = 0;
-    if (!move && g_skipbase) { sel[0] = "-"; stage = ST_UPD; stage_list(stage, sel); }
+    if (g_upd) { sel[0] = sel[1] = "-"; stage = need_dlc ? ST_DLC : ST_DEST; if (need_dlc) stage_list(stage, sel); }
+    else if (!move && g_skipbase) { sel[0] = "-"; stage = ST_UPD; stage_list(stage, sel); }
     else if (!move) stage_list(ST_BASE, sel);
     int dcur = 0; for (int i = 0; i < g_nd; i++) if (!strcmp(g_dst[i].path, cfgd)) dcur = i;
     for (;;) {   // elegir los cuatro archivos y el destino | pick the four files and the destination
+        if (stage == ST_DEST && g_upd) break;   // actualizar: el mismo sitio de siempre | update: same place as now
         if (stage == ST_DEST) {
             draw_dest(r, dcur, move);
             { const char *ms = getenv("DM_PREP_SHOT"); if (ms && *ms && move) { shot(r, ms); return 0; } }   // pruebas | tests
@@ -533,10 +618,11 @@ static int prepare_ui(SDL_Renderer *r, SDL_Window *w, const char *runsh, int mov
         if (a == 9) return 0;
         if (a == 1 && cur > 0) cur--; else if (a == 2 && cur + 1 < g_nix) cur++;
         else if (a == 5 && g_nix) { sel[stage] = g_fl[g_ix[cur]].path; stage++; cur = top = 0; if (stage < ST_DEST) stage_list(stage, sel); }
-        else if (a == 6) { if (stage == ST_BASE || (stage == ST_UPD && g_skipbase)) return 0; stage--; stage_list(stage, sel); cur = top = 0; }
+        else if (a == 6) { if (stage == ST_BASE || (stage == ST_UPD && g_skipbase) || (stage == ST_DLC && g_upd)) return 0; stage--; stage_list(stage, sel); cur = top = 0; }
     }
     const char *dest = g_dst[dcur].path;
     if (move && !strcmp(dest, cfgd)) return 0;   // mismo sitio: nada que hacer | same place: nothing to do
+    if (g_upd && !need_dlc) goto run;   // ya se confirmó en el aviso | already confirmed in the notice
     for (int c = 0;;) {   // confirmar | confirm
         draw_confirm(r, sel, dest, move, c);
         int a = autot ? 5 : 0;
@@ -546,7 +632,8 @@ static int prepare_ui(SDL_Renderer *r, SDL_Window *w, const char *runsh, int mov
         else if (a == 6 || (a == 5 && c == 1)) return 0;
         else if (a == 5 || a == 7) break;
     }
-    LOG("launcher: %s — %s | %s | %s | %s → %s", move ? "mover" : "preparar", move ? "-" : sel[0], move ? "-" : sel[1], move ? "-" : sel[2], move ? "-" : sel[3], dest);
+run:
+    LOG("launcher: %s — %s | %s | %s | %s → %s", move ? "mover" : g_upd ? "actualizar" : "preparar", sel[0] ? sel[0] : "-", sel[1] ? sel[1] : "-", sel[2] ? sel[2] : "-", sel[3] ? sel[3] : "-", dest);
     char darg[1100]; snprintf(darg, sizeof darg, "--destino=%s", dest);
     int pfd[2]; if (pipe(pfd)) { LOG("launcher: pipe falló"); return 0; }
     pid_t pid = fork();
@@ -556,7 +643,20 @@ static int prepare_ui(SDL_Renderer *r, SDL_Window *w, const char *runsh, int mov
         for (int fd = 3; fd < 1024; fd++) close(fd);
         setenv("D2R_UI", "1", 1); const char *ai = getenv("APPIMAGE"); if (ai && *ai) setenv("D2R_APPIMAGE", ai, 1);
         unsetenv("LD_LIBRARY_PATH"); unsetenv("LD_PRELOAD");   // lo que la AppImage pone para sí no debe llegar a podman / distrobox
-        if (move) execl("/bin/bash", "bash", runsh, darg, (char *)NULL);
+        if (g_upd) {   // descargar la release y ejecutar SU instalador con SU AppImage | download the release and run ITS installer with ITS AppImage
+            static const char sc[] =
+                "d=$1; sh=$2; ai=$3; shift 3; mkdir -p \"$d\" || exit 1\n"
+                "echo \"Paso 0/6 — descargando la versión nueva\"\n"
+                "curl -fL --retry 2 --connect-timeout 15 -o \"$d/run.sh.part\" \"$sh\" && mv -f \"$d/run.sh.part\" \"$d/run.sh\" || { echo 'ERROR: no pude descargar el instalador'; exit 1; }\n"
+                "curl -fL --retry 2 --connect-timeout 15 -o \"$d/app.part\" \"$ai\" && mv -f \"$d/app.part\" \"$d/d2r-vortex-nueva-aarch64.AppImage\" || { echo 'ERROR: no pude descargar la AppImage'; exit 1; }\n"
+                "chmod +x \"$d/d2r-vortex-nueva-aarch64.AppImage\"; grep -aq '^__PAYLOAD_BELOW__$' \"$d/run.sh\" || { echo 'ERROR: el instalador descargado no es válido'; exit 1; }\n"
+                "export D2R_APPIMAGE=\"$d/d2r-vortex-nueva-aarch64.AppImage\"; bash \"$d/run.sh\" \"$@\"; rc=$?\n"
+                "[ $rc -eq 0 ] && rm -rf \"$d\"; exit $rc\n";
+            char dd[1100]; const char *h = getenv("HOME"); snprintf(dd, sizeof dd, "%s/Games/D2R/.actualizacion/%s", h ? h : "/tmp", g_upd_tag);
+            if (need_dlc) execl("/bin/bash", "bash", "-c", sc, "actualizar", dd, g_upd_sh, g_upd_ai, darg, sel[2], sel[3], (char *)NULL);
+            else execl("/bin/bash", "bash", "-c", sc, "actualizar", dd, g_upd_sh, g_upd_ai, darg, (char *)NULL);
+        }
+        else if (move) execl("/bin/bash", "bash", runsh, darg, (char *)NULL);
         else execl("/bin/bash", "bash", runsh, darg, sel[0], sel[1], sel[2], sel[3], (char *)NULL);   // run.sh reconoce cada .nsp por dentro | run.sh identifies each .nsp by its contents
         _exit(127);
     }
@@ -834,11 +934,20 @@ int dm_launcher(const char *home) {
     LANG_ES();   // el idioma elegido aquí manda también en el launcher | the language picked here also drives the launcher
     int li = opt_index("launcher");
     const char *force = getenv("DM_LAUNCHER"), *skip = getenv("DM_NO_LAUNCHER");
+    int only_upd = 0;   // el lanzador estaba oculto y solo se abre para el aviso | the launcher was hidden and only opens for the notice
     const char *runsh = bundled_runsh(); int need_prep = runsh && !pack_ok(home);   // no hay juego preparado y sabemos prepararlo
     if (!need_prep && runsh) LOG("launcher: preparador incluido (%s)", runsh);
     if (skip && *skip == '1' && !need_prep) { apply(); return 1; }
+    { const char *nu = getenv("DM_NO_UPDATE"); int ui = opt_index("update");   // buscar actualizaciones mientras tanto | check for updates meanwhile
+      if (runsh && !need_prep && g_sel[ui] == 0 && !(nu && *nu == '1')) SDL_DetachThread(SDL_CreateThread(upd_thread, "dm-update", NULL));
+      else SDL_AtomicSet(&g_upd_done, 1); }
     SDL_Delay(150); SDL_PumpEvents();
-    if (!need_prep && !(force && *force == '1') && g_sel[li] == 1 && !held_select()) { LOG("launcher: oculto (mantén Select para verlo)"); apply(); return 1; }
+    if (!need_prep && !(force && *force == '1') && g_sel[li] == 1 && !held_select()) {
+        // oculto: espera la respuesta como mucho 3 s; si hay versión nueva se enseña el aviso | hidden: wait up to 3 s; a new version shows the notice
+        for (int t = 0; t < 60 && !SDL_AtomicGet(&g_upd_done); t++) SDL_Delay(50);
+        if (!g_upd_tag[0]) { LOG("launcher: oculto (mantén Select para verlo)"); apply(); return 1; }
+        LOG("launcher: oculto, pero hay una versión nueva: aviso"); only_upd = 1;
+    }
 
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
     Uint32 wf = SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (g_sel[opt_index("window")] ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
@@ -856,7 +965,7 @@ int dm_launcher(const char *home) {
         if (g_font) { SDL_DestroyTexture(g_font); g_font = NULL; }
         SDL_DestroyRenderer(r); SDL_DestroyWindow(w); return 0;
     }
-    int cur = ROW_PLAY, result = -1, stick = 0; Uint32 stick_t = 0;
+    int cur = ROW_PLAY, result = -1, stick = 0, upd_asked = 0; Uint32 stick_t = 0;
     { const char *pm = getenv("DM_PREP_MOVE"); if (runsh && pm && *pm == '1') prepare_ui(r, w, runsh, 1); }   // pruebas | tests
     { const char *ps = getenv("DM_SAVES_UI"); if (ps && *ps == '1') saves_ui(r, home); }   // pruebas | tests
     if (runsh) { char d[1024], n[200]; cfg_dest(d, sizeof d); dest_name(d, n, sizeof n);
@@ -873,6 +982,14 @@ int dm_launcher(const char *home) {
     { const char *aj = getenv("DM_LAUNCHER_AUTOJOIN"); if (aj && *aj) { g_sel[opt_index("net")] = 2; if (join_ui(r)) result = 1; } }   // pruebas | tests
     while (result < 0) {
         SDL_Event e; int redraw = 0;
+        if (!upd_asked && SDL_AtomicGet(&g_upd_done)) {   // aviso de actualización (una vez) | update notice (once)
+            upd_asked = 1;
+            if (g_upd_tag[0] && runsh) {
+                if (upd_dialog(r)) { g_upd = 1; prepare_ui(r, w, runsh, 0); g_upd = 0; }   // si sale bien abre la versión nueva y no vuelve | on success it opens the new version
+                if (only_upd) { result = 1; break; }   // lanzador oculto: a jugar | hidden launcher: play
+                draw(r, cur);
+            }
+        }
         if (!SDL_WaitEventTimeout(&e, 50)) e.type = 0;
         int dir = 0, change = 0, act = 0;
         switch (e.type) {
@@ -885,6 +1002,7 @@ int dm_launcher(const char *home) {
             case SDL_CONTROLLER_BUTTON_A: act = 1; break; case SDL_CONTROLLER_BUTTON_START: result = 1; break;
             case SDL_CONTROLLER_BUTTON_BACK: if (runsh) { prepare_ui(r, w, runsh, 1); redraw = 1; } break;   // mover la instalación | move the install
             case SDL_CONTROLLER_BUTTON_Y: saves_ui(r, home); redraw = 1; break;   // partidas | saves
+            case SDL_CONTROLLER_BUTTON_X: open_url(YT_URL); break;   // canal de YouTube | YouTube channel
             case SDL_CONTROLLER_BUTTON_B: if (cur == ROW_QUIT) result = 0; else cur = ROW_QUIT, redraw = 1; break;
             } break;
         case SDL_CONTROLLERAXISMOTION:
@@ -899,12 +1017,14 @@ int dm_launcher(const char *home) {
             case SDLK_RETURN: case SDLK_SPACE: act = 1; break; case SDLK_ESCAPE: result = 0; break;
             case SDLK_TAB: if (runsh) { prepare_ui(r, w, runsh, 1); redraw = 1; } break;
             case SDLK_p: saves_ui(r, home); redraw = 1; break;
+            case SDLK_x: open_url(YT_URL); break;
             } break;
         case SDL_MOUSEBUTTONDOWN: case SDL_FINGERDOWN: {
             int x, y;
             if (e.type == SDL_FINGERDOWN) { int ww, wh; SDL_GetWindowSize(w, &ww, &wh); float lx, ly;
                 SDL_RenderWindowToLogical(r, (int)(e.tfinger.x * ww), (int)(e.tfinger.y * wh), &lx, &ly); x = (int)lx; y = (int)ly; }
             else { if (e.button.which == SDL_TOUCH_MOUSEID) break; x = e.button.x; y = e.button.y; }
+            if (y < 112 && x < 620) { open_url(YT_URL); break; }   // la línea «YouTube: RedVorteX-TV» | the YouTube line
             int h = hit_row(x, y); if (h >= 0) { cur = h; act = 1; }
             redraw = 1; break; }
         case SDL_WINDOWEVENT: redraw = 1; break;

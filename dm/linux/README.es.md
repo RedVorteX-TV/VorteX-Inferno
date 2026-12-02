@@ -178,3 +178,21 @@ Desde la versión 8 del port (juego 1.0.35) vienen tres funciones de D2R-Rakanis
 - **Transfiguración con tintes**: pestaña *Apariencia* en Charsi. Cambia el aspecto de un objeto equipado por el de otro de la misma clase que ya hayas tenido, y lo tiñe con una gema del inventario. Se paga en oro y se guarda con la partida. Se desbloquea en cada dificultad al devolverle a Charsi su martillo (misión «Herramientas del oficio», el Martillo Horádrico del acto 1).
 - **Desengarzar**: Ral + pergamino de portal en el cubo, junto al objeto, vacía sus engarces sin destruir lo que tenían (si no cabe en el cubo, va al inventario).
 - **Comparación de objetos**: el tooltip de un objeto muestra cómo cambian tus estadísticas (FCR, FHR, IAS, resistencias, vida, maná, habilidades, requisitos…) si te lo pones en lugar de lo que llevas. Con mando, **X** en el inventario fija o suelta la comparación. Se quitaron el simulador de combate y la recomendación de equipo de Rakanishu.
+
+## Actualizaciones automáticas y publicar una versión
+
+Al abrirse (aunque el lanzador esté oculto), la AppImage pregunta a GitHub por la última release de
+`RedVorteX-TV/D2R-VorteX` (6 s como mucho; sin internet arranca igual). Si su etiqueta `vX.Y.Z` es mayor que su
+`DM_VORTEX_VERSION`, ofrece **Actualizar / Ahora no**. Actualizar descarga el instalador (`*.sh`) y la AppImage
+(`*-aarch64.AppImage`) de esa release a `~/Games/D2R/.actualizacion/` y ejecuta ese instalador con esa AppImage: rehace el
+paquete si hace falta, lo comprueba, instala y abre la versión nueva (las partidas no se tocan). Si aún no se había comprobado el
+DLC Reign of the Warlock, lo pide antes. Se desactiva con la opción «Actualizaciones: No» o `DM_NO_UPDATE=1`;
+`DM_UPDATE_API=<url>` usa otra API (pruebas). Mientras el repositorio sea privado GitHub no enseña sus releases y no se ofrece nada.
+
+Publicar (desde un árbol limpio, en el mismo commit):
+1. Sube `DM_VORTEX_VERSION` en `dm/host/dm_vortex_version.h` y haz commit.
+2. `dm/linux/tools/make_installer.sh run_1035.sh`
+3. `dm/linux/tools/build_appimage.sh --gen <salida>/linux/build-gen --out dist --runsh run_1035.sh`
+4. `dm/linux/tools/publish_release.sh dist/d2r-vortex-…-aarch64.AppImage run_1035.sh` (con `gh` con sesión o `GITHUB_TOKEN`).
+
+La X del mando (o tocar la línea «YouTube: RedVorteX-TV» de la cabecera) abre el canal https://www.youtube.com/@RedVorteX-TV.
