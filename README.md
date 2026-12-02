@@ -68,7 +68,7 @@ The APK prepares the game by itself on the phone, like "Prepare the game" on Lin
 
 1. Copy to the phone your files dumped from your Switch: the base game (`.nsp`), the 1.0.35 update (`.nsp`, `v2293760`), the Reign of the Warlock DLC (`.nsp`) and your `prod.keys`.
 2. Install `D2RVortex-android.apk` (from *Releases*) and open it.
-3. Tap **"Prepare the game"** → **"Pick files…"** and select all four at once (names and order do not matter: they are recognised from their contents).
+3. Tap **"Prepare the game"** and follow the steps: **1) your prod.keys** (first: without it the `.nsp` files cannot be recognised), 2) base game, 3) 1.0.35 update and 4) DLC. Each file is checked when picked; there is also a shortcut to pick all four at once.
 4. Tap **"Prepare the game"**. It extracts the game from your `.nsp` files checking every file, adapts the program for Android, generates the interface and translates the shaders. It takes 10 to 30 minutes depending on the phone and keeps going if you leave the app.
 5. When it is done, go back to the launcher and tap **Play**.
 

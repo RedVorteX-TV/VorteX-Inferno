@@ -34,7 +34,9 @@ import java.util.List;
 public class SetupActivity extends Activity {
     private static final int PICK = 41, PICK_DIR = 42;
     private static final int RED = 0xffc0392b, BG = 0xff120d0b, PANEL = 0xff1e1714, TEXT = 0xffeadfd6, DIM = 0xff9c8f86, OK = 0xff7fd07f, BAD = 0xffe0705f;
-    private static final String[] ROLES = {SetupService.BASE, SetupService.UPDATE, SetupService.DLC, SetupService.KEYS};
+    // En este orden: primero las claves, que hacen falta para reconocer los .nsp | in this order: keys first, needed to recognise the .nsp files
+    private static final String[] ROLES = {SetupService.KEYS, SetupService.BASE, SetupService.UPDATE, SetupService.DLC};
+    private static final int PICK_ROLE = 50;
 
     private SharedPreferences sp;
     private LinearLayout rows, progressPanel, where;
@@ -95,14 +97,14 @@ public class SetupActivity extends Activity {
         root.addView(label(again
             ? t("Tus archivos del juego ya están extraídos. Esta versión de la app necesita rehacer el paquete del juego (unos minutos); no hace falta volver a elegir los .nsp.",
                 "Your game files are already extracted. This app version needs to rebuild the game pack (a few minutes); no need to pick the .nsp files again.")
-            : t("D2R Vortex no incluye nada del juego. Elige estos 4 archivos sacados de TU Switch (puedes elegirlos todos a la vez, en cualquier orden):",
-                "D2R Vortex includes nothing from the game. Pick these 4 files dumped from YOUR Switch (all at once, in any order):"), 15, DIM, false), gap(dp(6)));
+            : t("D2R Vortex no incluye nada del juego. Sigue los pasos con tus archivos sacados de TU Switch. Lo primero es tu prod.keys: sin él no se pueden reconocer los .nsp.",
+                "D2R Vortex includes nothing from the game. Follow the steps with the files dumped from YOUR Switch. Your prod.keys comes first: without it the .nsp files cannot be recognised."), 15, DIM, false), gap(dp(6)));
 
         LinearLayout fp = panel(); root.addView(fp, gap(dp(14)));
         rows = new LinearLayout(this); rows.setOrientation(LinearLayout.VERTICAL); fp.addView(rows);
         status = label("", 14, DIM, false); fp.addView(status, gap(dp(6)));
         LinearLayout br = new LinearLayout(this); br.setOrientation(LinearLayout.HORIZONTAL);
-        pick = button(t("Elegir archivos…", "Pick files…"), !again);
+        pick = button(t("Atajo: elegir los 4 a la vez…", "Shortcut: pick all 4 at once…"), false);
         pick.setOnClickListener(v -> {
             Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
             startActivityForResult(i, PICK);
@@ -113,7 +115,7 @@ public class SetupActivity extends Activity {
 
         // Dónde instalarlo | where to install it
         LinearLayout wp = panel(); root.addView(wp, gap(dp(12)));
-        wp.addView(label(t("Dónde instalarlo", "Where to install it"), 18, TEXT, true));
+        wp.addView(label(t("Paso 5/5 · Dónde instalarlo", "Step 5/5 · Where to install it"), 18, TEXT, true));
         wp.addView(label(t("Los datos del juego ocupan unos 9 GB. El paquete (~0,7 GB) va siempre en la memoria interna.",
                            "The game data takes about 9 GB. The pack (~0.7 GB) always goes on internal storage."), 13, DIM, false));
         where = new LinearLayout(this); where.setOrientation(LinearLayout.VERTICAL); wp.addView(where, gap(dp(6)));
@@ -210,17 +212,33 @@ public class SetupActivity extends Activity {
     }
 
     private void refreshRows() {
-        rows.removeAllViews();
         int have = 0;
-        for (String r : ROLES) {
-            String u = sp.getString(r, null), n = sp.getString(r + "_name", null);
-            boolean ok = u != null;
-            if (ok) have++;
-            rows.addView(label((ok ? "✔  " : "✘  ") + roleName(r) + (ok && n != null ? "\n      " + n : ""), 16, ok ? OK : BAD, false), gap(dp(4)));
-        }
+        StringBuilder sig = new StringBuilder();
+        for (String r : ROLES) { String u = sp.getString(r, null); if (u != null) have++; sig.append(u).append(sp.getString(r + "_name", "")).append(';'); }
+        boolean busy = probing || SetupService.running;
+        sig.append(busy);
         boolean again = SetupService.extracted(this);
-        go.setEnabled(!probing && !SetupService.running && (again || have == ROLES.length));
+        go.setEnabled(!busy && (again || have == ROLES.length));
         go.setAlpha(go.isEnabled() ? 1f : 0.5f);
+        // No rehacer las filas si no ha cambiado nada (perdería el foco del mando) | don't rebuild unchanged rows (the controller would lose focus)
+        if (sig.toString().equals(rows.getTag())) return;
+        rows.setTag(sig.toString());
+        rows.removeAllViews();
+        boolean keys = sp.getString(SetupService.KEYS, null) != null;
+        for (int i = 0; i < ROLES.length; i++) {
+            String r = ROLES[i], u = sp.getString(r, null), n = sp.getString(r + "_name", null);
+            boolean ok = u != null, open = i == 0 || keys;
+            LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            TextView tx = label(t("Paso ", "Step ") + (i + 1) + "/5 · " + roleName(r) + "\n" + (ok ? "✔  " + (n == null ? "" : n)
+                : open ? t("✘  sin elegir", "✘  not picked") : t("primero elige tu prod.keys", "pick your prod.keys first")), 16, ok ? OK : open ? TEXT : DIM, false);
+            row.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
+            Button b = button(ok ? t("Cambiar…", "Change…") : t("Elegir…", "Pick…"), !ok && open);
+            b.setEnabled(open && !busy); b.setAlpha(b.isEnabled() ? 1f : 0.5f);
+            final int idx = i;
+            b.setOnClickListener(v -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK_ROLE + idx));
+            row.addView(b);
+            rows.addView(row, gap(dp(8)));
+        }
     }
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
@@ -232,6 +250,14 @@ public class SetupActivity extends Activity {
                 status.setTextColor(BAD); status.setText(t("No puedo escribir en esa carpeta. Elige otra.", "Cannot write to that folder. Pick another one."));
             } else { sp.edit().putString(GameSetup.ROOT, root.getAbsolutePath()).apply(); status.setText(""); }
             showWhere();
+            return;
+        }
+        if (req >= PICK_ROLE && req < PICK_ROLE + ROLES.length && res == RESULT_OK && data != null && data.getData() != null) {
+            Uri u = data.getData(); String role = ROLES[req - PICK_ROLE];
+            try { getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (SecurityException ignored) { }
+            probing = true; refreshRows();
+            status.setTextColor(DIM); status.setText(t("Comprobando el archivo…", "Checking the file…"));
+            new Thread(() -> checkOne(role, u), "d2rv-probe").start();
             return;
         }
         if (req != PICK || res != RESULT_OK || data == null) return;
@@ -275,8 +301,35 @@ public class SetupActivity extends Activity {
             probing = false;
             status.setTextColor(notes.isEmpty() ? DIM : BAD);
             status.setText(notes.isEmpty() ? "" : String.join("\n", notes));
-            refreshRows();
+            rows.setTag(null); refreshRows();
         });
+    }
+
+    // Un archivo para un paso concreto: tiene que ser lo que pide ese paso | one file for a given step: it must be what the step asks for
+    private void checkOne(String role, Uri u) {
+        String name = nameOf(u), note = null;
+        if (role.equals(SetupService.KEYS)) {
+            if ("keys".equals(probe(u, null))) sp.edit().putString(role, u.toString()).putString(role + "_name", name).apply();
+            else note = name + ": " + t("no es un archivo de claves (prod.keys).", "not a keys file (prod.keys).");
+        } else {
+            byte[] keys = null;
+            try { keys = SetupService.readKeys(this, Uri.parse(sp.getString(SetupService.KEYS, ""))); } catch (Exception e) { note = t("No puedo leer tu prod.keys: elígelo otra vez.", "Cannot read your prod.keys: pick it again."); }
+            if (keys != null) {
+                String r = probe(u, keys);
+                java.util.Arrays.fill(keys, (byte) 0);
+                String want = role.equals(SetupService.BASE) ? "base\t" : role.equals(SetupService.UPDATE) ? "update\t" : "addon\t";
+                if (r != null && r.startsWith(want)) sp.edit().putString(role, u.toString()).putString(role + "_name", name).apply();
+                else if (r != null && r.startsWith("PB-")) note = name + ": " + SetupService.explain(r);
+                else {
+                    String is = r == null ? null : r.startsWith("base\t") ? t("el juego base", "the base game") : r.startsWith("update\t") ? t("una actualización", "an update")
+                        : r.startsWith("addon\t") ? t("el DLC", "the DLC") : r.equals("keys") ? t("un archivo de claves", "a keys file") : null;
+                    note = name + ": " + (is == null ? t("no es un archivo de Diablo II: Resurrected.", "not a Diablo II: Resurrected file.")
+                                                     : t("es ", "it is ") + is + t(", no ", ", not ") + roleName(role).toLowerCase(java.util.Locale.ROOT) + ".");
+                }
+            }
+        }
+        String n = note;
+        ui.post(() -> { probing = false; status.setTextColor(n == null ? OK : BAD); status.setText(n == null ? "✔ " + name : n); rows.setTag(null); refreshRows(); });
     }
 
     private String probe(Uri u, byte[] keys) {
