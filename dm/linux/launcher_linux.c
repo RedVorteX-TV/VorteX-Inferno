@@ -510,14 +510,14 @@ static const char *bundled_runsh(void) {
 // Devuelve 0 = salir. Si sale bien, abre la AppImage instalada (no vuelve) | returns 0 = quit; on success it execs the installed AppImage
 // ---- Actualizaciones | Updates ----
 // Al abrir, un hilo pregunta a GitHub por la última release (curl del sistema, 6 s como mucho; sin internet no pasa nada). Si su etiqueta
-// vX.Y.Z es mayor que DM_VORTEX_VERSION y trae el instalador (*.sh) y la AppImage (*-aarch64.AppImage), se ofrece actualizar: se descargan
-// en ~/Games/D2R/.actualizacion y se ejecuta ESE instalador con esa AppImage (regenera el paquete si hace falta, lo comprueba e instala).
+// vX.Y.Z es mayor que DM_VORTEX_VERSION y trae la AppImage (*.AppImage), se ofrece actualizar: se descarga en ~/Games/D2R/.actualizacion
+// y se ejecuta el instalador que lleva DENTRO (regenera el paquete si hace falta, lo comprueba e instala). Sin AppImage: abrir la página.
 // Las releases se publican con dm/linux/tools/publish_release.sh. DM_UPDATE_API=<url> otra API (pruebas); DM_NO_UPDATE=1 no mirar.
-// On start a thread asks GitHub for the latest release; if its tag is newer than DM_VORTEX_VERSION and it carries the installer and the
-// AppImage, the player is offered the update: both are downloaded and that installer runs with that AppImage (pack regenerated if needed).
+// On start a thread asks GitHub for the latest release; if its tag is newer than DM_VORTEX_VERSION and it carries the AppImage,
+// the player is offered the update: the AppImage is downloaded and the installer inside it runs (pack regenerated if needed).
 #define UPD_API "https://api.github.com/repos/RedVorteX-TV/D2R-VorteX/releases/latest"
 #define YT_URL "https://www.youtube.com/@RedVorteX-TV"
-static char g_upd_tag[32], g_upd_sh[600], g_upd_ai[600], g_upd_page[600]; static SDL_atomic_t g_upd_done;
+static char g_upd_tag[32], g_upd_ai[600], g_upd_page[600]; static SDL_atomic_t g_upd_done;
 static int ver_cmp(const char *a, const char *b) {   // «1.2.3» con o sin «v» | with or without "v"
     if (*a == 'v' || *a == 'V') a++; if (*b == 'v' || *b == 'V') b++;
     for (int i = 0; i < 4; i++) { char *ea, *eb; long x = strtol(a, &ea, 10), y = strtol(b, &eb, 10); if (x != y) return x < y ? -1 : 1;
@@ -531,26 +531,26 @@ static const char *json_str(const char *j, const char *key, char *o, size_t n) {
 }
 static int url_ok(const char *u) { if (strncmp(u, "https://", 8) && strncmp(u, "http://127.0.0.1", 16)) return 0; for (; *u; u++) if (*u == '\'' || *u == '\\' || *u <= ' ') return 0; return 1; }
 // Caché de la última comprobación: como mucho una consulta cada 6 h (igual que Android, UpdateCheck.java); el aviso sale al instante
-// con lo guardado. ~/.config/d2r-mobile/actualizacion: checked=<epoch>, tag=, sh=, ai=, page=
+// con lo guardado. ~/.config/d2r-mobile/actualizacion: checked=<epoch>, tag=, ai=, page=
 // Cache of the last check: at most one request every 6 h (as on Android); the notice shows at once from what was saved.
 static void upd_cache_path(char *o, size_t n) { const char *h = getenv("HOME"); snprintf(o, n, "%s/.config/d2r-mobile/actualizacion", h ? h : "/tmp"); }
-static void upd_take(const char *tag, const char *sh, const char *ai, const char *page) {   // si es más nueva que la mía, queda para el aviso
+static void upd_take(const char *tag, const char *ai, const char *page) {   // si es más nueva que la mía, queda para el aviso
     if (!*tag || ver_cmp(tag, DM_VORTEX_VERSION) <= 0) return;
-    snprintf(g_upd_sh, sizeof g_upd_sh, "%s", sh); snprintf(g_upd_ai, sizeof g_upd_ai, "%s", ai); snprintf(g_upd_page, sizeof g_upd_page, "%s", page);
+    snprintf(g_upd_ai, sizeof g_upd_ai, "%s", ai); snprintf(g_upd_page, sizeof g_upd_page, "%s", page);
     snprintf(g_upd_tag, sizeof g_upd_tag, "%s", tag);
 }
 static int upd_thread(void *arg) {
     (void)arg; const char *api = getenv("DM_UPDATE_API"), *force = getenv("DM_UPDATE_FORCE"); int test_api = api && *api; if (!test_api) api = UPD_API;
-    char cp[1100], line[800], tag[32] = "", sh[600] = "", ai[600] = "", page[600] = ""; long checked = 0; upd_cache_path(cp, sizeof cp);
+    char cp[1100], line[800], tag[32] = "", ai[600] = "", page[600] = ""; long checked = 0; upd_cache_path(cp, sizeof cp);
     FILE *cf = test_api ? NULL : fopen(cp, "r");   // con DM_UPDATE_API (pruebas) no se usa la caché | tests skip the cache
     if (cf) { while (fgets(line, sizeof line, cf)) { line[strcspn(line, "\r\n")] = 0; char *v = strchr(line, '='); if (!v) continue; *v++ = 0;
                   if (!strcmp(line, "checked")) checked = atol(v); else if (!strcmp(line, "tag")) snprintf(tag, sizeof tag, "%s", v);
-                  else if (!strcmp(line, "sh")) snprintf(sh, sizeof sh, "%s", v); else if (!strcmp(line, "ai")) snprintf(ai, sizeof ai, "%s", v);
+                  else if (!strcmp(line, "ai")) snprintf(ai, sizeof ai, "%s", v);
                   else if (!strcmp(line, "page")) snprintf(page, sizeof page, "%s", v); }
               fclose(cf); }
     long now = (long)time(NULL);
     if (checked && now - checked < 6 * 3600 && now >= checked && !(force && *force == '1')) {
-        upd_take(tag, sh, ai, page); LOG("launcher: actualizaciones — comprobado hace %ld min (última %s)", (now - checked) / 60, *tag ? tag : "-");
+        upd_take(tag, ai, page); LOG("launcher: actualizaciones — comprobado hace %ld min (última %s)", (now - checked) / 60, *tag ? tag : "-");
         SDL_AtomicSet(&g_upd_done, 1); return 0; }
     if (url_ok(api)) {
         char cmd[1000]; snprintf(cmd, sizeof cmd, "env -u LD_LIBRARY_PATH -u LD_PRELOAD curl -sSL --max-time 8 -H 'Accept: application/vnd.github+json' "
@@ -558,22 +558,22 @@ static int upd_thread(void *arg) {
         FILE *f = popen(cmd, "r"); static char b[1 << 20]; size_t n = 0;
         if (f) { size_t k; while (n < sizeof b - 1 && (k = fread(b + n, 1, sizeof b - 1 - n, f)) > 0) n += k; pclose(f); } b[n] = 0;
         char *hc = strstr(b, "\n@@HTTP "); int code = hc ? atoi(hc + 8) : 0; if (hc) *hc = 0;
-        tag[0] = sh[0] = ai[0] = page[0] = 0;
+        tag[0] = ai[0] = page[0] = 0;
         if (code == 200 && json_str(b, "tag_name", tag, sizeof tag) && !strstr(b, "\"draft\":true") && !strstr(b, "\"draft\": true") && !strstr(b, "\"prerelease\":true") && !strstr(b, "\"prerelease\": true")) {
             char u[600]; const char *p = b;
             json_str(b, "html_url", page, sizeof page); if (!url_ok(page)) page[0] = 0;
             while ((p = json_str(p, "browser_download_url", u, sizeof u))) {   // el primer .AppImage y el primer .sh | the first .AppImage and the first .sh
                 if (!url_ok(u)) continue;
-                if (!*ai && ends_ci(u, ".AppImage")) snprintf(ai, sizeof ai, "%s", u); else if (!*sh && ends_ci(u, ".sh")) snprintf(sh, sizeof sh, "%s", u); }
+                if (!*ai && ends_ci(u, ".AppImage")) snprintf(ai, sizeof ai, "%s", u); }
             if (!*page) snprintf(page, sizeof page, "https://github.com/RedVorteX-TV/D2R-VorteX/releases");
-            upd_take(tag, sh, ai, page);
-            LOG("launcher: actualizaciones — última %s, tengo %s%s", tag, DM_VORTEX_VERSION, g_upd_tag[0] ? (*sh && *ai ? ": hay versión nueva" : ": nueva, sin archivos de Linux (se ofrece la página)") : "");
+            upd_take(tag, ai, page);
+            LOG("launcher: actualizaciones — última %s, tengo %s%s", tag, DM_VORTEX_VERSION, g_upd_tag[0] ? (*ai ? ": hay versión nueva" : ": nueva, sin archivos de Linux (se ofrece la página)") : "");
         } else if (code) LOG("launcher: actualizaciones — GitHub responde %d (repositorio privado o sin releases): nada que avisar", code);
         else LOG("launcher: actualizaciones — sin respuesta (sin internet): se reintenta la próxima vez");
         if (code && !test_api) {   // respuesta de GitHub (aunque sea 404): no volver a preguntar en 6 h | a GitHub answer: don't ask again for 6 h
             char dir[1100]; snprintf(dir, sizeof dir, "%s", cp); char *sl = strrchr(dir, '/'); if (sl) *sl = 0;
             for (char *q = dir + 1; *q; q++) if (*q == '/') { *q = 0; mkdir(dir, 0755); *q = '/'; } mkdir(dir, 0755);
-            FILE *o = fopen(cp, "w"); if (o) { fprintf(o, "checked=%ld\ntag=%s\nsh=%s\nai=%s\npage=%s\n", now, tag, sh, ai, page); fclose(o); } }
+            FILE *o = fopen(cp, "w"); if (o) { fprintf(o, "checked=%ld\ntag=%s\nai=%s\npage=%s\n", now, tag, ai, page); fclose(o); } }
     }
     SDL_AtomicSet(&g_upd_done, 1); return 0;
 }
@@ -588,7 +588,7 @@ static int dlc_ok(void) { const char *h = getenv("HOME"); char p[1100]; snprintf
 static int prepare_ui(SDL_Renderer *r, SDL_Window *w, const char *runsh, int move);
 // 1 = instalar la actualización aquí; 0 = ahora no (o se abrió la página de la release) | 1 = install here; 0 = not now (or page opened)
 static int upd_dialog(SDL_Renderer *r) {
-    const char *test = getenv("DM_PREP_TEST"); int stick = 0; Uint32 st = 0, can = g_upd_sh[0] && g_upd_ai[0];
+    const char *test = getenv("DM_PREP_TEST"); int stick = 0; Uint32 st = 0, can = g_upd_ai[0] != 0;
     const char *tg = g_upd_tag + (g_upd_tag[0] == 'v' || g_upd_tag[0] == 'V');
     for (int c = 0;;) {
         char t[120]; snprintf(t, sizeof t, g_es ? "Nueva versión disponible: %s (tienes %s)" : "New version available: %s (you have %s)", tg, DM_VORTEX_VERSION);
@@ -678,17 +678,19 @@ run:
         setenv("D2R_UI", "1", 1); const char *ai = getenv("APPIMAGE"); if (ai && *ai) setenv("D2R_APPIMAGE", ai, 1);
         unsetenv("LD_LIBRARY_PATH"); unsetenv("LD_PRELOAD");   // lo que la AppImage pone para sí no debe llegar a podman / distrobox
         if (g_upd) {   // descargar la release y ejecutar SU instalador con SU AppImage | download the release and run ITS installer with ITS AppImage
+            // Solo se descarga la AppImage: su instalador va dentro (usr/share/d2r-mobile/run.sh) y se saca de ella, así son siempre de la misma versión
+            // Only the AppImage is downloaded: its installer is inside it and is taken from there, so both always match
             static const char sc[] =
-                "d=$1; sh=$2; ai=$3; shift 3; mkdir -p \"$d\" || exit 1\n"
+                "d=$1; ai=$2; shift 2; rm -rf \"$d\"; mkdir -p \"$d\" || exit 1; A=\"$d/d2r-vortex-nueva-aarch64.AppImage\"\n"
                 "echo \"Paso 0/6 — descargando la versión nueva\"\n"
-                "curl -fL --retry 2 --connect-timeout 15 -o \"$d/run.sh.part\" \"$sh\" && mv -f \"$d/run.sh.part\" \"$d/run.sh\" || { echo 'ERROR: no pude descargar el instalador'; exit 1; }\n"
-                "curl -fL --retry 2 --connect-timeout 15 -o \"$d/app.part\" \"$ai\" && mv -f \"$d/app.part\" \"$d/d2r-vortex-nueva-aarch64.AppImage\" || { echo 'ERROR: no pude descargar la AppImage'; exit 1; }\n"
-                "chmod +x \"$d/d2r-vortex-nueva-aarch64.AppImage\"; grep -aq '^__PAYLOAD_BELOW__$' \"$d/run.sh\" || { echo 'ERROR: el instalador descargado no es válido'; exit 1; }\n"
-                "export D2R_APPIMAGE=\"$d/d2r-vortex-nueva-aarch64.AppImage\"; bash \"$d/run.sh\" \"$@\"; rc=$?\n"
+                "curl -fL --retry 2 --connect-timeout 15 -o \"$A.part\" \"$ai\" && mv -f \"$A.part\" \"$A\" || { echo 'ERROR: no pude descargar la AppImage'; exit 1; }\n"
+                "chmod +x \"$A\" && (cd \"$d\" && \"$A\" --appimage-extract usr/share/d2r-mobile/run.sh > /dev/null) || { echo 'ERROR: no pude abrir la AppImage descargada'; exit 1; }\n"
+                "R=\"$d/squashfs-root/usr/share/d2r-mobile/run.sh\"; grep -aq '^__PAYLOAD_BELOW__$' \"$R\" 2>/dev/null || { echo 'ERROR: la AppImage descargada no lleva su instalador'; exit 1; }\n"
+                "export D2R_APPIMAGE=\"$A\"; bash \"$R\" \"$@\"; rc=$?\n"
                 "[ $rc -eq 0 ] && rm -rf \"$d\"; exit $rc\n";
             char dd[1100]; const char *h = getenv("HOME"); snprintf(dd, sizeof dd, "%s/Games/D2R/.actualizacion/%s", h ? h : "/tmp", g_upd_tag);
-            if (need_dlc) execl("/bin/bash", "bash", "-c", sc, "actualizar", dd, g_upd_sh, g_upd_ai, darg, sel[2], sel[3], (char *)NULL);
-            else execl("/bin/bash", "bash", "-c", sc, "actualizar", dd, g_upd_sh, g_upd_ai, darg, (char *)NULL);
+            if (need_dlc) execl("/bin/bash", "bash", "-c", sc, "actualizar", dd, g_upd_ai, darg, sel[2], sel[3], (char *)NULL);
+            else execl("/bin/bash", "bash", "-c", sc, "actualizar", dd, g_upd_ai, darg, (char *)NULL);
         }
         else if (move) execl("/bin/bash", "bash", runsh, darg, (char *)NULL);
         else execl("/bin/bash", "bash", runsh, darg, sel[0], sel[1], sel[2], sel[3], (char *)NULL);   // run.sh reconoce cada .nsp por dentro | run.sh identifies each .nsp by its contents
