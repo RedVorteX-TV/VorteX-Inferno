@@ -5,7 +5,12 @@
 #include <stddef.h>
 typedef struct { unsigned blocks_in_use; size_t size_in_use, max_size_in_use, size_allocated; } malloc_statistics_t;
 static inline void malloc_zone_statistics(void *zone, malloc_statistics_t *s) {
-#if defined(DM_LINUX) && defined(__GLIBC__) && __GLIBC_PREREQ(2, 33)
+#if defined(DM_LINUX) && defined(__GLIBC__)
+#if __GLIBC_PREREQ(2, 33)
+#define DM_MALLINFO2 1
+#endif
+#endif
+#ifdef DM_MALLINFO2
     (void)zone; struct mallinfo2 mi = mallinfo2();   // glibc：mallinfo 的字段是 int，超过 2 GB 会回绕 | glibc: mallinfo's fields are int and wrap past 2 GB
 #else
     (void)zone; struct mallinfo mi = mallinfo();

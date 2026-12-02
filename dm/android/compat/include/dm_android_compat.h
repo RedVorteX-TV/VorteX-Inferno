@@ -54,7 +54,8 @@ static inline void *pthread_get_stackaddr_np(pthread_t t) {
 int clonefile(const char *src, const char *dst, int flags);
 // strlcpy / strlcat：glibc 2.38 起才有；AppImage 在旧 glibc（Debian 12 = 2.36）上构建，以便新旧发行版都能跑
 // strlcpy / strlcat: glibc only has them from 2.38; the AppImage is built against an older glibc (Debian 12 = 2.36) so it runs on old and new distributions
-#if defined(DM_LINUX) && defined(__GLIBC__) && !__GLIBC_PREREQ(2, 38)
+#if defined(DM_LINUX) && defined(__GLIBC__)   // anidado: en Android __GLIBC_PREREQ no existe | nested: Android has no __GLIBC_PREREQ
+#if !__GLIBC_PREREQ(2, 38)
 #include <string.h>
 static inline size_t strlcpy(char *d, const char *s, size_t n) {
     size_t l = strlen(s); if (n) { size_t c = l < n - 1 ? l : n - 1; memcpy(d, s, c); d[c] = 0; } return l;
@@ -62,6 +63,7 @@ static inline size_t strlcpy(char *d, const char *s, size_t n) {
 static inline size_t strlcat(char *d, const char *s, size_t n) {
     size_t dl = strnlen(d, n); if (dl == n) return n + strlen(s); return dl + strlcpy(d + dl, s, n - dl);
 }
+#endif
 #endif   // dm/android/compat/clonefile.c
 #ifndef RENAME_SWAP
 #define RENAME_SWAP (1u << 1)   // 与 Linux RENAME_EXCHANGE 同值 | Same value as Linux RENAME_EXCHANGE

@@ -23,7 +23,7 @@ def generateStartupStrings = tasks.register('generateStartupStrings', Exec) {
 // Reuse the existing iOS icon as a generated Android resource without duplicating the image.
 def launcherIcon = layout.buildDirectory.dir('generated/launcherIcon')
 def generateLauncherIcon = tasks.register('generateLauncherIcon', Copy) {
-    from('../../ios/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png')
+    from('../../branding/d2r-vortex-1024.png')
     into(launcherIcon.map { it.dir('mipmap-nodpi') })
     rename { 'ic_launcher.png' }
 }
@@ -33,7 +33,7 @@ android {
     compileSdk 36
     ndkVersion '29.0.14206865'
     defaultConfig {
-        applicationId project.findProperty('dmAppId') ?: 'com.xiaoboluo.d2r'
+        applicationId project.findProperty('dmAppId') ?: 'tv.redvortex.d2rvortex'   // D2R Vortex: id propio, se instala junto a D2R Mobile sin pisarlo | own id, installs beside D2R Mobile
         // 产物代号（dm/PRODUCT 首行）：导入包的 pack_info.txt 要与它相同（DmActivity.ensureImported）
         // Product code (first line of dm/PRODUCT): an import pack's pack_info.txt must match it (DmActivity.ensureImported)
         buildConfigField 'String', 'DM_PRODUCT', "\"${file('../../PRODUCT').readLines()[0].trim()}\""

@@ -98,6 +98,8 @@ public class DmActivity extends Activity implements SurfaceHolder.Callback, Disp
     private CamSensor camSensor;
     private CamButtons camButtons;
     private CamThreats camThreats;
+    // El juego ya arrancó en este proceso (LauncherActivity entonces va directo aquí) | the game already started in this process
+    static volatile boolean running;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -343,6 +345,12 @@ public class DmActivity extends Activity implements SurfaceHolder.Callback, Disp
             File ext = getExternalFilesDir(null), internal = new File(getFilesDir(), "dm");
             File runtime = new File(internal, "out/main.patched.bin").canRead() || ext == null ? internal : new File(ext, "dm");
             try { Os.setenv("DM_DERIVED", new File(runtime, "derived.tsv").getAbsolutePath(), true); } catch (ErrnoException e) { showStartError(getString(R.string.dmAndroidStorage)); return; }
+            // D2R Vortex: lo elegido en el launcher (LauncherActivity) al entorno antes de cargar el juego: multijugador (dm_netprobe.c) e idioma
+            // D2R Vortex: the launcher's choices go into the environment before the game loads: multiplayer (dm_netprobe.c) and language
+            Intent in = getIntent();
+            String[][] env = {{"DM_NET_HOST", in.getStringExtra(LauncherActivity.EXTRA_NET_HOST)}, {"DM_NET_JOIN", in.getStringExtra(LauncherActivity.EXTRA_NET_JOIN)},
+                              {"DM_GAME_LANG", in.getStringExtra(LauncherActivity.EXTRA_GAME_LANG)}};
+            for (String[] e : env) if (e[1] != null && !e[1].isEmpty()) { try { Os.setenv(e[0], e[1], true); } catch (ErrnoException ignored) { } }
             try { System.loadLibrary("dm"); libraryLoaded = true; }
             catch (UnsatisfiedLinkError error) { showStartError(getString(R.string.dmAndroidLibrary)); return; }
         }
@@ -391,6 +399,7 @@ public class DmActivity extends Activity implements SurfaceHolder.Callback, Disp
             showStartError(resource == 0 ? getString(R.string.dmAndroidStartFailed, result) : getString(resource)); return;
         }
         started = true;
+        running = true;
         applyPadMode(PadInput.isPadMode());
         if (camSensor != null) camSensor.start(nativeCamSensor());
         // 越肩镜头的左右转按钮：盖在触屏层上面，只收按钮上的触摸。镜头可以在局中从「自定义」页打开（dm_cam.c dm_cam_mode），所以总是加上：

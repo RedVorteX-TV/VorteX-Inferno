@@ -334,6 +334,12 @@ JNIEXPORT jint JNICALL Java_com_xiaoboluo_d2r_DmActivity_nativeStart(JNIEnv *env
     // The guest main thread spins up to 30 us before a wait sleeps (the HLE's DM_HLE_SPIN_US): D2R's main thread waits ~45
     // times a frame, briefly, on locks its job workers hold.
     setenv("DM_HLE_SPIN_US", "30", 0);
+    // D2R Vortex: idioma del juego elegido en el launcher (DM_GAME_LANG = índice del juego, como en Linux): manda sobre el del sistema y se
+    // escribe en Settings.json antes de arrancar | game language picked in the launcher: wins over the system one, written to Settings.json before boot
+    { const char *gl = getenv("DM_GAME_LANG");
+      if (gl && *gl) { int g = atoi(gl); const char *tag = g == 0 ? "en" : g == 2 ? "es-ES" : g == 10 ? "es-MX" : g == 12 ? "pt" : g == 7 ? "ru" : g == 5 ? "ko" : g == 8 ? "zh" : NULL;
+                       if (tag) setenv("DM_LANG", tag, 1);
+                       void dm_linux_lang_preapply(const char *save_dir); dm_linux_lang_preapply(getenv("DM_SAVE")); } }
     if (!getenv("DM_LANG") && *lg) setenv("DM_LANG", lg, 0);   // 首次安装的语言按系统首选（同 iOS CFLocaleCopyPreferredLanguages，见 dm_i18n.c） | first-install language follows the system preference (as iOS CFLocaleCopyPreferredLanguages, see dm_i18n.c)
     if (chdir(g_files)) LOG("【红】chdir %s 失败 errno %d", g_files, errno);
     (*env)->ReleaseStringUTFChars(env, files, f); (*env)->ReleaseStringUTFChars(env, ext, x); (*env)->ReleaseStringUTFChars(env, src, s); (*env)->ReleaseStringUTFChars(env, lang, lg);

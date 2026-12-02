@@ -445,7 +445,7 @@ static void settings_lang_apply2(const char *save_dir, int pre) {
     // Linux: DM_VOICE (launcher «Voces») = auto (como el texto) / es / en | Linux: DM_VOICE (launcher "Voices") = auto (follow the text) / es / en
     // Linux: DM_GAME_LANG (launcher «Idioma del juego») = índice de idioma del juego; manda sobre la fila de idioma del juego | game language index; wins over the in-game row
     int vforce = -1, vauto = 0, gforce = -1;
-#ifdef DM_LINUX
+#if defined(DM_LINUX) || defined(__ANDROID__)   // D2R Vortex: también el launcher de Android | also the Android launcher
     { const char *dv = getenv("DM_VOICE"); if (dv && !strcmp(dv, "en")) vforce = 0; else if (dv && !strcmp(dv, "es")) vforce = -3; else if (dv && !strcmp(dv, "auto")) vauto = 1; }
     { const char *gl = getenv("DM_GAME_LANG"); if (gl && *gl >= '0' && *gl <= '9') { gforce = atoi(gl); if (gforce > 12) gforce = -1; } }
 #endif
@@ -469,7 +469,7 @@ static void settings_lang_apply2(const char *save_dir, int pre) {
     LOG("语言开关：设置文件的 Language / VoiceLanguage 改成 %d / %d（%s；单独配音 %s；原文字语言 %d）", want, voice, sel < 0 ? "不改文字" : nm[sel], vsel < 0 ? "跟随语言" : vsel ? "English" : "中文", cur);
 }
 static void settings_lang_apply(const char *save_dir) { settings_lang_apply2(save_dir, 0); }
-#ifdef DM_LINUX
+#if defined(DM_LINUX) || defined(__ANDROID__)
 // Linux：启动器选的游戏语言 / 配音在游戏读设置之前写进存档的 Settings.json（挂存档时 settings_lang_apply 还会再按同样规则核一遍）
 // Linux: the game language / voices picked in the launcher are written into the save's Settings.json before the game reads its settings
 // (settings_lang_apply checks again with the same rules when the save is mounted)

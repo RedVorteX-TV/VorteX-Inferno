@@ -75,7 +75,7 @@ cp "$B/d2r-mobile" "$A/usr/bin/"
 [ -n "${STRIP:-}" ] && "$STRIP" --strip-debug "$A/usr/bin/d2r-mobile" || t "sin strip / no strip tool, keeping debug info"
 cp "$LX/appimage/AppRun" "$A/AppRun"; chmod +x "$A/AppRun"
 cp "$LX/appimage/d2r-mobile.desktop" "$A/d2r-mobile.desktop"; cp "$LX/appimage/d2r-mobile.desktop" "$A/usr/share/applications/"
-ICON=$DM/ios/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png
+ICON=$DM/branding/d2r-vortex-1024.png
 python3 - "$ICON" "$A/d2r-mobile.png" <<'PY' 2>/dev/null || cp "$ICON" "$A/d2r-mobile.png"
 import sys; from PIL import Image; Image.open(sys.argv[1]).convert('RGBA').resize((256, 256), Image.LANCZOS).save(sys.argv[2])
 PY
