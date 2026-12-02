@@ -1,0 +1,23 @@
+# file (or * for every text file)	old (JSON string)	new (JSON string)	expected count in that file
+dm/tools/patch_nso.py	"'a27a0194'"	"'267b0194'"	1
+dm/tools/patch_nso.py	"'ba750194'"	"'1e760194'"	1
+dm/tools/patch_nso.py	"'a005fe97'"	"'a404fe97'"	1
+dm/tools/patch_nso.py	"'b004fe97'"	"'b403fe97'"	1
+dm/tools/patch_nso.py	"'985d0194'"	"'1c5e0194'"	1
+dm/tools/patch_nso.py	"'4748fd97'"	"'4b47fd97'"	1
+dm/tools/patch_nso.py	"'ab4afd97'"	"'af49fd97'"	1
+dm/tools/patch_nso.py	"'934afd97'"	"'9749fd97'"	1
+dm/tools/patch_nso.py	"'d35d0194'"	"'575e0194'"	1
+dm/tools/patch_nso.py	"'fde7fe97'"	"'3de8fe97'"	1
+dm/tools/patch_nso.py	"0x94362F2C"	"0x94363428"	1
+dm/tools/patch_nso.py	"0xd00152c8"	"0x90015308"	1
+dm/tools/patch_nso.py	"db0507f36b84200ac05f75d76ed5026f"	"721f42ea94fe5f6f1af00ba3836032a8"	5
+dm/tools/extract_game.sh	"55fd909bb7230b002357e5b0d8499c11f06888f345c49e69eb4734df44a27d0e main"	"bfe6f4d733ca56b9ca52fdda108f33284337b63d8490d166acc06d63aa2b4b5a main"	1
+*	"3.3.94012"	"3.4.95035"	-1
+*	"1.0.34.0"	"1.0.35.0"	-1
+dm/gfx/nvn/shader_map.tsv	"main.rodata@1db3884\t"	"main.rodata@1dbabe4\t"	1
+dm/gfx/nvn/shader_map.tsv	"main.rodata@1db4418\t"	"main.rodata@1dbb778\t"	1
+dm/gfx/nvn/shader_map.tsv	"main.rodata@1db4eac\t"	"main.rodata@1dbc20c\t"	1
+dm/gfx/nvn/shader_map.tsv	"main.rodata@1db5840\t"	"main.rodata@1dbcba0\t"	1
+dm/gfx/nvn/shader_map.tsv	"main.rodata@1db63d4\t"	"main.rodata@1dbd734\t"	1
+dm/gfx/nvn/shader_map.tsv	"main.rodata@1db7468\t"	"main.rodata@1dbe7c8\t"	1

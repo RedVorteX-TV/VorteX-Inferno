@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=D2R Vortex
+Comment=Diablo II: Resurrected (your own Switch files) on ARM64 Linux
+Comment[es]=Diablo II: Resurrected (con tus propios archivos de Switch) en Linux ARM64
+Exec=d2r-mobile
+Icon=d2r-mobile
+Categories=Game;RolePlaying;
+Terminal=false
+X-AppImage-Arch=aarch64

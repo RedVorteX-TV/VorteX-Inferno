@@ -1,0 +1,2 @@
+# file	regex of the lines whose comment literals are machine-read (translated with T)
+dm/host/hle.h	^//\s+0x[0-9a-f]{2}\s
