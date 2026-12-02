@@ -334,10 +334,16 @@ public class DmActivity extends Activity implements SurfaceHolder.Callback, Disp
 
     private void startHost() {
         if (bootFailure != 0) { showBootFailure(); return; }
-        if (started || importing || !resumed || !ensureFileAccess()) return;
+        // D2R Vortex: juego preparado en el teléfono (SetupService): datos en la carpeta privada de la app y paquete en files/dm, sin
+        // permiso de «todos los archivos». Si además se concedió, se siguen atendiendo la exportación / importación de partidas en Download.
+        // D2R Vortex: game prepared on the phone (SetupService): data in the app's private folder and the pack in files/dm, no "all files"
+        // permission needed. If it was granted anyway, save export / import in Download still works.
+        boolean phoneBuilt = GameSetup.ready(this);
+        if (started || importing || !resumed || (!phoneBuilt && !ensureFileAccess())) return;
         File downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-        if (!libraryLoaded && !savesTransferred) { savesTransferred = true; transferSaves(new File(downloads, "S2X/D2R Mobile")); }
-        if (!libraryLoaded && !ensureImported(new File(downloads, "S2X/D2R Mobile/android"))) return;
+        boolean shared = Environment.isExternalStorageManager();
+        if (!libraryLoaded && !savesTransferred && shared) { savesTransferred = true; transferSaves(new File(downloads, "S2X/D2R Mobile")); }
+        if (!libraryLoaded && !phoneBuilt && !ensureImported(new File(downloads, "S2X/D2R Mobile/android"))) return;
         if (gameFrame.getParent() == null) setContentView(gameFrame);
         if (!libraryLoaded) {
             // 与 jni_android.c 选运行目录同一条规则：内部目录有主程序就用内部目录，否则用外部私有目录
@@ -384,6 +390,7 @@ public class DmActivity extends Activity implements SurfaceHolder.Callback, Disp
         // not .build.config: the imported overlay can provide that file, and then the resource directory has none.
         File data = new File(downloads, "S2X/D2R Mobile/data"), earlier = new File(downloads, "data");
         if (!data.isDirectory() && earlier.isDirectory()) data = earlier;
+        if (phoneBuilt) data = GameSetup.data(this);
         String src = data.getAbsolutePath();
         int result = nativeStart(getFilesDir().getAbsolutePath(), ext.getAbsolutePath(), src, Locale.getDefault().toLanguageTag());
         if (result < 0) {

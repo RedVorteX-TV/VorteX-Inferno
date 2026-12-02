@@ -21,13 +21,13 @@ Español: [README.es.md](README.es.md) · Project YouTube channel: [RedVorteX-TV
 | Feature | Details |
 |---|---|
 | **Linux ARM64 (AppImage)** | A port for glibc-based ARM64 distros, aimed at ArmadaOS on the AYN Odin 3 / Thor. Its own controller-friendly launcher: game and voice language, resolution, 3D quality, frame cap, dead zone, button glyphs and multiplayer. |
-| **No-terminal install** | From the launcher ("Prepare the game") or with `run_1035.sh`: pick your `.nsp` files and your `prod.keys`, and it extracts, builds the pack, verifies it and installs it. |
+| **No-terminal install** | On Linux from the launcher ("Prepare the game") or with `run_1035.sh`, and on Android from the app itself: pick your `.nsp` files (base game, 1.0.35 update and Reign of the Warlock DLC) and your `prod.keys`, and it extracts, builds the pack, verifies it and installs it. |
 | **Game 1.0.35 (3.4.95035)** | The whole port has been migrated to the latest update. If you already extracted 1.0.34, the 1.0.35 update NSP is enough (no base game needed). |
 | **Multiplayer (experimental)** | One device hosts and another joins, over the local network or a VPN such as Tailscale or ZeroTier. Automatic list of games on the local network, plus a manual address. Linux ↔ Linux and Linux ↔ Android. Details: [docs/MULTIJUGADOR.md](docs/MULTIJUGADOR.md) (Spanish). |
 | **Transmog with dyes** | An *Appearance* tab at Charsi: change how an equipped item looks and dye it with a gem. Unlocked in each difficulty with the Horadric Malus quest. |
 | **Unsocketing** | Ral + Town Portal scroll in the cube with the item empties its sockets without destroying what was in them. |
 | **Item comparison** | The tooltip shows how your stats change (FCR, FHR, IAS, resistances, life, mana, skills, requirements…) if you equip that item. On a controller, **X** in the inventory locks the comparison. |
-| **Android with its own launcher** | Game language, multiplayer (host / join / game list) and a link to the channel. Installs next to D2R Mobile without replacing it. |
+| **Android with its own launcher** | Prepares the game on the phone itself from your files (no PC), game language, multiplayer (host / join / game list), new-version notice and a link to the channel. Installs next to D2R Mobile without replacing it. |
 
 Transmog, unsocketing and item comparison come from [D2R-Rakanishu](#credits) (N1v0k, MIT). They are adapted to 1.0.35, without the combat simulator or the gear advice, and their texts follow the language picked in the launcher.
 
@@ -41,7 +41,7 @@ Full touch controls and controller support, the 100-level Greater Rift, Boss Rus
 |---|---|---|
 | **Linux ARM64** (ArmadaOS and other glibc distros) | Main target; tested on the AYN Odin 3 | Vulkan GPU (Mesa / Turnip), ~20 GB free to install (~9 GB once installed) |
 | **Android ARM64** | Experimental | Android 12 or newer, Vulkan 1.1, ~10 GB free |
-| **Game** | Required | Switch release **1.0.35** (`v2293760`, game 3.4.95035) + base game |
+| **Game** | Required | Switch release **1.0.35** (`v2293760`, game 3.4.95035) + base game + **Reign of the Warlock** DLC |
 
 - **1.0.34** only works with the previous Linux port release, which stays as it is and **is no longer maintained**. Everything new targets 1.0.35.
 - For **multiplayer**, every player must run **the same D2R Vortex version** (Linux and Android from the same release). The host refuses the connection when the game version or the multiplayer protocol version differ; other differences between releases are not detected and can cause problems.
@@ -50,7 +50,7 @@ Full touch controls and controller support, the 100-level Greater Rift, Boss Rus
 ## Installing on Linux (Odin 3 with ArmadaOS)
 
 1. From *Releases*, download `run_1035.sh` and `d2r-vortex-…-aarch64.AppImage` and put them in the same folder.
-2. Put your files on the device: the base game (`.nsp`), the 1.0.35 update (`.nsp`) and your `prod.keys`.
+2. Put your files on the device: the base game (`.nsp`), the 1.0.35 update (`.nsp`), the Reign of the Warlock DLC (`.nsp`) and your `prod.keys`.
 3. Run:
    ```sh
    bash run_1035.sh --appimage=d2r-vortex-3.4.95035-r46-aarch64.AppImage
@@ -64,18 +64,18 @@ More about the Linux port (how it works, building it yourself, known issues): [d
 
 ## Installing on Android
 
-The Android pack is made from the Linux one, so the easiest way is to make it on the Odin itself (or any Linux ARM64 machine with D2R Vortex installed):
+The APK prepares the game by itself on the phone, like "Prepare the game" on Linux; no PC needed.
 
-1. Install D2R Vortex for Linux, **the same version** as the APK (previous section).
-2. On Linux, run:
-   ```sh
-   bash ~/d2r-build/src/dm/linux/tools/android_pack.sh
-   ```
-   It rewrites the game program for Android and puts an `S2X` folder with the pack and your game files (~9 GB) on the SD card, or in `~/D2R-Vortex-Android` if there is no card.
-3. On Android, copy the whole `S2X` folder into **Download** (you get `Download/S2X/D2R Mobile/…`).
-4. Install `D2RVortex-android.apk`, open it and grant it access to all files. The first time it imports the pack (a couple of minutes). After that you can delete `Download/S2X/D2R Mobile/android`.
+1. Copy to the phone your files dumped from your Switch: the base game (`.nsp`), the 1.0.35 update (`.nsp`, `v2293760`), the Reign of the Warlock DLC (`.nsp`) and your `prod.keys`.
+2. Install `D2RVortex-android.apk` (from *Releases*) and open it.
+3. Tap **"Prepare the game"** → **"Pick files…"** and select all four at once (names and order do not matter: they are recognised from their contents).
+4. Tap **"Prepare the game"**. It extracts the game from your `.nsp` files checking every file, adapts the program for Android, generates the interface and translates the shaders. It takes 10 to 30 minutes depending on the phone and keeps going if you leave the app.
+5. When it is done, go back to the launcher and tap **Play**.
 
-You can also make the pack on a PC with `dm/tools/d2rm_android.py` (needs Python, the .NET SDK and the Vulkan tools): see [dm/android/README.md](dm/android/README.md).
+- About **10 GB of free space** is needed. The game stays in the app's private folder (no "all files" permission needed). Afterwards you can delete your `.nsp` files from the phone.
+- When you **update the app** you do not pick the `.nsp` files again: if needed, it only rebuilds the pack in a few minutes.
+- If it stops (out of space, cancelled…), retrying continues where it stopped.
+- **Advanced alternative:** you can still make the pack on Linux with `bash ~/d2r-build/src/dm/linux/tools/android_pack.sh` (or on a PC with `dm/tools/d2rm_android.py`), copy the `S2X` folder into `Download/` and use "play anyway" in the launcher.
 
 ## Multiplayer
 
@@ -89,14 +89,14 @@ Protocol and technical details: [docs/MULTIJUGADOR.md](docs/MULTIJUGADOR.md).
 ## Building from source
 
 - **Linux (AppImage):** `dm/linux/tools/build_appimage.sh` (see [dm/linux/README.md](dm/linux/README.md)). The all-in-one installer is made with `dm/linux/tools/make_installer.sh`.
-- **Android (APK):** `gradle -p dm/android :app:assembleDebug` with SDK 36 and NDK 29 (see [dm/android/README.md](dm/android/README.md)).
+- **Android (APK):** `gradle -p dm/android :app:assembleDebug` with SDK 36 and NDK 29 (see [dm/android/README.md](dm/android/README.md)). For the APK to prepare the game on the phone, add `-PdmPythonRuntime=<folder>` (Python 3.14 for Android and its packages, from `dm/android/python/build_runtime.sh`) and `-PdmShaderXlate=<folder>` (shader translator, from `dm/android/shaders/build_xlate.sh android`).
 
 Some tools shared by Linux and Android (the overlay generator, the touch controls) still live in `dm/ios/`, a name inherited from d2r-mobile. The folder no longer contains any iOS app code.
 
 ## Credits
 
 - **[d2r-mobile](https://github.com/jhaizhou-ops/d2r-mobile)** by jhaizhou-ops and its contributors (MIT): the compatibility layer, the host, the controls, the game modes and almost everything that makes this project work. Among them, **@yyan160** (the Android port), **@biglawine** (the NVN→Vulkan engine) and **@vickwv**.
-- **D2R-Rakanishu** by **N1v0k** (MIT): transmog with dyes, unsocketing and item comparison.
+- **D2R-Rakanishu** by **N1v0k** (MIT): transmog with dyes, unsocketing, item comparison and the on-phone game builder for Android (reader of `.nsp` files, Python runtime and step runner).
 - Third-party software bundled or used: Ryujinx (shader translator, MIT), deko3d (zlib), nvn.h (MIT), libdeflate (MIT), bcdec (MIT/Unlicense), FLIP (BSD-3), Capstone, Unicorn, hactool and the rest listed in [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
 - The icon is based on d2r-mobile's, with its text set in the Cinzel typeface (SIL Open Font License).
 - Linux port, 1.0.35 migration, multiplayer and Android launcher: **RedVorteX-TV** ([YouTube channel](https://youtube.com/@redvortex-tv)).

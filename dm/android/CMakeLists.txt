@@ -133,3 +133,22 @@ endif()
 add_custom_command(TARGET dm POST_BUILD
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_armv80.py ${DM_LLVM_OBJDUMP} $<TARGET_FILE:dm>
   VERBATIM)
+
+# ---------------------------------------------------------------- D2R Vortex: constructor del paquete en el teléfono (de D2R-Rakanishu, N1v0k, MIT)
+# libpackbuild: lee tus .nsp (base + actualización) con tu prod.keys y extrae ExeFS y RomFS/data; libdeswizzle y libdmsh_shaders: las usan los pasos
+# Python del paquete (texturas y shaders) | the on-phone pack builder: reads your .nsp files with your keys; the Python steps use deswizzle and dmsh_shaders
+add_library(packbuild SHARED ${CMAKE_CURRENT_SOURCE_DIR}/packbuild_jni.c ${HOST}/dump_reader.c ${HOST}/rd_crypto.c ${HOST}/rd_crypto_arm.c)
+set_source_files_properties(${HOST}/rd_crypto_arm.c PROPERTIES COMPILE_OPTIONS "-march=armv8-a+crypto")
+target_compile_options(packbuild PRIVATE -O2 -Wall -Wextra)
+target_link_libraries(packbuild PRIVATE log)
+set_target_properties(packbuild PROPERTIES C_VISIBILITY_PRESET hidden)
+target_link_options(packbuild PRIVATE -Wl,--no-undefined -Wl,-z,max-page-size=16384)
+
+if(NOT TARGET deswizzle)
+  add_library(deswizzle SHARED ${DM}/gfx/tex/nvn_deswizzle.c ${DM}/gfx/nvn/nvn_tex.c)
+  target_include_directories(deswizzle PRIVATE ${DM}/gfx/nvn ${DM}/gfx/tex)
+  target_compile_options(deswizzle PRIVATE -O2)
+  target_link_options(deswizzle PRIVATE -Wl,--no-undefined -Wl,-z,max-page-size=16384)
+endif()
+
+include(${CMAKE_CURRENT_SOURCE_DIR}/shaders/dmsh_shaders.cmake)

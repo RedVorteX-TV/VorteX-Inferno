@@ -133,6 +133,37 @@ public class LauncherActivity extends Activity {
         root.addView(label(t("Port no oficial basado en d2r-mobile. Usa tus propios archivos del juego.",
                              "Unofficial port based on d2r-mobile. Uses your own game files."), 14, DIM, false));
 
+        // Aviso de versión nueva en las releases de GitHub (UpdateCheck) | new version notice from the GitHub releases
+        updatePanel = panel(); updatePanel.setVisibility(View.GONE); root.addView(updatePanel, gap(dp(12)));
+        UpdateCheck.Found known = UpdateCheck.cached(this);
+        if (known != null) showUpdate(known);
+        UpdateCheck.check(this, f -> ui.post(() -> showUpdate(f)));
+
+        // ¿Está preparado el juego? Si no, primero «Preparar el juego» (SetupActivity: tus .nsp + prod.keys → el juego en el teléfono)
+        // Is the game prepared? If not, "Prepare the game" first (SetupActivity: your .nsp + prod.keys → the game on the phone)
+        boolean ready = GameSetup.ready(this) || GameSetup.packReady(this);
+        if (!ready || SetupService.running) {
+            LinearLayout sp = panel(); root.addView(sp, gap(dp(16)));
+            boolean again = SetupService.extracted(this);
+            sp.addView(label(SetupService.running ? t("Preparando el juego…", "Preparing the game…")
+                : again ? t("Esta versión necesita rehacer el paquete del juego", "This version needs to rebuild the game pack")
+                : t("El juego aún no está preparado", "The game is not prepared yet"), 18, TEXT, true));
+            sp.addView(label(again ? t("Tus archivos ya están extraídos: solo tarda unos minutos.", "Your files are already extracted: it only takes a few minutes.")
+                : t("Necesitas tus archivos de la Switch: juego base, actualización 1.0.35.0 y DLC Reign of the Warlock (.nsp) y tu prod.keys. La app extrae y prepara el juego ella sola.",
+                    "You need your Switch files: base game, 1.0.35.0 update and Reign of the Warlock DLC (.nsp) and your prod.keys. The app extracts and prepares the game by itself."), 14, DIM, false));
+            Button prep = button(SetupService.running ? t("Ver el progreso", "See the progress") : t("Preparar el juego", "Prepare the game"), true); prep.setTextSize(20);
+            prep.setOnClickListener(v -> { startActivity(new Intent(this, SetupActivity.class)); finish(); });
+            sp.addView(prep, gap(dp(10)));
+            if (!SetupService.running) {
+                TextView adv = label(t("Avanzado: ya copié el paquete hecho en el PC a Download/S2X/D2R Mobile → Jugar igualmente",
+                                       "Advanced: I already copied a PC-made pack to Download/S2X/D2R Mobile → play anyway"), 13, DIM, false);
+                adv.setFocusable(true); adv.setPadding(0, dp(10), 0, 0);
+                adv.setOnClickListener(v -> play(null, null));
+                sp.addView(adv);
+            }
+            prep.requestFocus();
+        }
+
         // Idioma del juego | Game language
         LinearLayout lp = panel(); root.addView(lp, gap(dp(16)));
         lp.addView(label(t("Idioma del juego", "Game language"), 18, TEXT, true));
@@ -192,7 +223,8 @@ public class LauncherActivity extends Activity {
             else play(null, null);
         });
         root.addView(play, gap(dp(18)));
-        play.requestFocus();
+        if (ready && !SetupService.running) play.requestFocus();
+        else { play.setEnabled(false); play.setAlpha(0.5f); }
         // Canal de YouTube del autor del port | the port author's YouTube channel
         Button yt = button(t("▶  Canal de YouTube: RedVorteX-TV", "▶  YouTube channel: RedVorteX-TV"), false);
         yt.setOnClickListener(v -> { try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(YOUTUBE))); } catch (android.content.ActivityNotFoundException ignored) { } });
@@ -200,6 +232,20 @@ public class LauncherActivity extends Activity {
         root.addView(label(t("D2R Vortex no está afiliado a Blizzard Entertainment ni a Nintendo. No incluye nada del juego.",
                              "D2R Vortex is not affiliated with Blizzard Entertainment or Nintendo. It includes no game content."), 12, DIM, false), gap(dp(14)));
         return scroll;
+    }
+
+    private LinearLayout updatePanel;
+
+    private void showUpdate(UpdateCheck.Found f) {
+        if (isFinishing() || updatePanel == null) return;
+        updatePanel.removeAllViews();
+        updatePanel.addView(label(t("Nueva versión disponible: ", "New version available: ") + f.version + t("  (tienes ", "  (you have ") + BuildConfig.DM_VORTEX_VERSION + ")", 17, 0xffffd27f, true));
+        updatePanel.addView(label(t("Para jugar en multijugador todos necesitáis la misma versión. Tus partidas y el juego preparado se conservan al actualizar.",
+                                    "For multiplayer everyone needs the same version. Your saves and the prepared game are kept when updating."), 13, DIM, false));
+        Button get = button(t("Descargar la actualización", "Download the update"), true);
+        get.setOnClickListener(v -> { try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(f.url))); } catch (android.content.ActivityNotFoundException ignored) { } });
+        updatePanel.addView(get, gap(dp(8)));
+        updatePanel.setVisibility(View.VISIBLE);
     }
 
     private static boolean validAddr(String s) {

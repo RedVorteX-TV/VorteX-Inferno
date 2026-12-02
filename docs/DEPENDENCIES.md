@@ -39,6 +39,20 @@ All at once: `python3 -m pip install pillow numpy lz4 capstone unicorn` (`./setu
 
 Players do not build the Android version: they install the APK from the release page and make the import pack with `dm/tools/d2rm_android.py` (which needs Python packages, the .NET SDK and `spirv-opt` / `spirv-val` / `glslc` from the Vulkan SDK; see the top of the script). Building the APK yourself needs the tools below (the port's authors build and test it on Linux / WSL2), with the versions listed in [dm/android/README.md](../dm/android/README.md); on Linux / WSL you can instead use the build environment in `dm/android/docker/`, which pins every version, and skip installing the tools below.
 
+**D2R Vortex — game builder inside the APK.** The APK prepares the game on the phone from the player's `.nsp` files and `prod.keys` (from D2R-Rakanishu, N1v0k, MIT). For that it carries, built from source by the scripts named here, with every download pinned by SHA-256:
+
+| Component | Version | License | Built by |
+|---|---|---|---|
+| CPython for Android (python.org) | 3.14.10 | PSF | `dm/android/python/build_runtime.sh` |
+| numpy / Pillow / lz4 / capstone | 2.4.4 / 12.1.1 / 4.4.5 / 5.0.9 | BSD-3 / MIT-CMU / BSD-3 / BSD-3 | same script (cibuildwheel, Android) |
+| zlib, libpng, brotli, libjpeg-turbo | 1.3, 1.6.53, 1.2.0, 3.1.3 | zlib / libpng / MIT / IJG+BSD | same script (static, inside Pillow) |
+| FreeType, HarfBuzz, libwebp | 2.14.1, 12.3.0, 1.6.0 | FTL / MIT / BSD-3 | same script (shared libraries) |
+| FriBiDi | 1.0.13 | LGPL-2.1+ (separate shared library `libfribidi.so`, replaceable on its own) | same script |
+| Ryujinx shader translator as a .NET NativeAOT library | .NET SDK 10.0.403 | MIT | `dm/android/shaders/build_xlate.sh android` |
+| SPIRV-Tools (optimizer and validator in `libdmsh_shaders.so`) | in `dm/third_party/spirv-tools` | Apache-2.0 | `dm/android/CMakeLists.txt` |
+
+Their license texts go into the APK under `assets/licenses/`. Nothing from the game is in the APK.
+
 | Tool | Version | What it is for | Official site |
 |---|---|---|---|
 | JDK | 17 or later | Running Gradle | <https://adoptium.net> |

@@ -1,0 +1,8 @@
+# Archivos que escribe cada paso del paquete (dm/tools/pack_steps.py) para la versión 3.4.95035 en Android: archivos que cuenta el progreso,
+# archivos de salida y SHA-256 de sus rutas ordenadas. El teléfono comprueba cada paso con esto. Tras cambiar lo que escribe un paso, saca las
+# filas de una construcción en frío: pack_steps.py expect <build json>
+# step	progress files	output files	output path digest
+rewrite	17	17	54538b4f83cd77ac8870abe9d4c35940b5497caea8996032299ba1737f2c59bd
+art	1333	16	5619b71e7a03b38d9b929bda4b492ce85418f1273645c046c544308769fb9ad9
+overlay	130	130	db837d09ab2fe6751a189fc28b338e5b30e78134bfa3398cfc22f47528b40643
+shaders	6931	6931	777fc42b48f1bd4aea40b423c4fb3d3deeac7029369516f0bea9e56a86c6d6ef

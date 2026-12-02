@@ -10,6 +10,21 @@ plugins { id 'com.android.application' }
 
 def prebuilt = project.findProperty('dmPrebuiltJni')
 
+// D2R Vortex: «Preparar el juego» en el teléfono necesita el Python para Android (-PdmPythonRuntime=<salida de ../python/build_runtime.sh>)
+// y el traductor de sombreadores (-PdmShaderXlate=<salida de ../shaders/build_xlate.sh android>). Sin ellos el APK solo sirve con un paquete
+// hecho en el PC. | The on-phone builder needs the Android Python runtime and the shader translator; without them only a PC-made pack works.
+def pyRuntime = project.findProperty('dmPythonRuntime')
+if (pyRuntime && !new File(pyRuntime.toString(), 'RECIPE').isFile()) throw new GradleException("-PdmPythonRuntime=${pyRuntime} is not a finished runtime (no RECIPE)")
+def shaderXlate = project.findProperty('dmShaderXlate')
+if (shaderXlate && !pyRuntime) throw new GradleException("-PdmShaderXlate needs -PdmPythonRuntime")
+if (shaderXlate && !new File(shaderXlate.toString(), 'jni/arm64-v8a/libdmsh_xlate.so').isFile()) throw new GradleException("-PdmShaderXlate=${shaderXlate} holds no jni/arm64-v8a/libdmsh_xlate.so")
+def pyAssets = layout.buildDirectory.dir('generated/pyAssets')
+def packPython = tasks.register('packPython', Exec) {
+    outputs.dir(pyAssets)
+    outputs.upToDateWhen { false }
+    commandLine(project.findProperty('dmPython') ?: 'python3', '../python/pack_assets.py', '../../..', pyRuntime ?: '', pyAssets.get().dir('py').asFile)
+}
+
 // 启动文案取自统一中英表，生成目录只在 build 下，不入库。
 // Startup text comes from the shared table; generated resources stay under build.
 def startupStrings = layout.buildDirectory.dir('generated/androidStrings')
@@ -54,13 +69,17 @@ android {
         if (!prebuilt) externalNativeBuild { cmake {
             arguments "-DDM_GEN_DIR=${project.findProperty('dmGenDir') ?: ''}"
             if (project.findProperty('dmPython')) arguments "-DPython3_EXECUTABLE=${project.property('dmPython')}"
-            targets 'dm'
+            targets(*(['dm', 'packbuild', 'deswizzle'] + (shaderXlate ? ['dmsh_shaders'] : [])))
         } }
     }
     if (!prebuilt) externalNativeBuild { cmake { path '../CMakeLists.txt'; version '3.31.6' } }
     if (prebuilt) sourceSets { main { jniLibs.srcDirs = [prebuilt] } }
     sourceSets { main { res.srcDir(startupStrings.get().asFile); res.srcDir(launcherIcon.get().asFile) } }
-    packaging { jniLibs { useLegacyPackaging false; keepDebugSymbols += ['**/*.so'] } }
+    if (pyRuntime) sourceSets { main { jniLibs.srcDir(new File(pyRuntime.toString(), 'jni')); assets.srcDir(pyAssets.get().asFile) } }
+    if (shaderXlate) sourceSets { main { jniLibs.srcDir(new File(shaderXlate.toString(), 'jni')) } }
+    // El lanzador de Python es un ejecutable con nombre de biblioteca: tiene que quedar extraído en la carpeta de bibliotecas
+    // The Python launcher is an executable named like a library: it has to be extracted into the native library folder
+    packaging { jniLibs { useLegacyPackaging(pyRuntime != null); keepDebugSymbols += ['**/*.so'] } }
     buildFeatures { buildConfig true }
     // 正式版签名：钥匙不进仓库，路径与密码从环境变量来（tools/shell_apk.sh release 读本机 ~/.config/dm-android/release.env）；没设就不签
     // Release signing: the key never goes into the repository; path and password come from the environment (tools/shell_apk.sh release reads the
@@ -73,4 +92,4 @@ android {
     buildTypes { release { minifyEnabled false; if (releaseKey) signingConfig signingConfigs.release } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
-tasks.named('preBuild').configure { dependsOn(generateStartupStrings, generateLauncherIcon) }
+tasks.named('preBuild').configure { dependsOn(generateStartupStrings, generateLauncherIcon); if (pyRuntime) dependsOn(packPython) }
