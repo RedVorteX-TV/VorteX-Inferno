@@ -68,7 +68,7 @@ uint64_t gate_dispatch(uint64_t ret_addr, uint64_t *regs);
 // 观测门（改写器 OBS 表；编号与 patch_nso.py 一致）：只读回调，挂上即在门命中时调用
 // Observation gates (rewriter OBS table; numbering matches patch_nso.py): read-only callbacks, called on a gate hit once attached
 enum { OBS_UIMSG = 1, OBS_TICK = 2, OBS_C2S = 3, OBS_C2S_SYS = 4, OBS_SETLANG = 5, OBS_TARGET_RANK = 7, OBS_UI_PROJECT = 8, OBS_FREEZE_WORLD = 10, OBS_FREEZE_CLIENT = 11, OBS_FREEZE_ANIM = 12, OBS_FREEZE_RENDER = 13, OBS_TEXTBOX = 14, OBS_EVENT_MSG = 15, OBS_LEVEL_WARP = 16, OBS_QUEST_KILL = 17, OBS_NOTICE_INPUT = 18, OBS_ERR_SMOOTH = 19, OBS_MODEL_YAW = 20, OBS_TOOLTIP = 21, OBS_PRESET_SPAWN = 22, OBS_COMPARE_COLOUR = 23,
-       OBS_NP_CLIENT_INBOX = 24, OBS_NP_SERVER_INBOX = 25, OBS_NP_S_VT5 = 26, OBS_NP_S_VT6 = 27, OBS_NP_S_VT4 = 28, OBS_NP_SAVE_SINK = 29,   // netprobe (copia de prueba)
+       OBS_NP_CLIENT_INBOX = 24, OBS_NP_SERVER_INBOX = 25, OBS_NP_S_VT5 = 26, OBS_NP_S_VT6 = 27, OBS_NP_S_VT4 = 28, OBS_NP_SAVE_SINK = 29,   // puente multijugador (dm_netprobe.c)
        OBS_SAVE_SERIALIZE = 111,   // de D2R-Rakanishu (N1v0k): desengarzar | from D2R-Rakanishu (N1v0k): unsocketing
        OBS_MAX = 112 };   // 6 = iOS 绑定读取（dm_touch_game_bridge.c） | 6 = iOS binding read (dm_touch_game_bridge.c)
 void gate_obs_set(int id, void (*fn)(const uint64_t *regs));

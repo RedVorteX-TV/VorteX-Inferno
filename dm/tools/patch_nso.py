@@ -203,7 +203,7 @@ OBS = {'721f42ea94fe5f6f1af00ba3836032a8': [
      'DM_C2S_LOG 记为 "q":"sys"；原指令 stp x28, x25, [sp, #-0x50]!'),
     (0x318298, 5, 'd10183ff', 'SetLanguage 入口（x1 → u32 新语言号，语言名表 main+0x20b5508）：配合上方语言重载剪口，宿主断言新语言为 zhCN；'
      '原指令 sub sp, sp, #0x60'),
-    # netprobe (solo diagnóstico de la copia de prueba ~/d2r-netprobe): transporte local cliente <-> servidor
+    # puente multijugador (dm/host/dm_netprobe.c): transporte local cliente <-> servidor y guardado por cliente
     (0x8415e4, 24, 'd10183ff', 'netprobe: buzón del cliente (C=main+0x2da6438, x1 -> {inicio, fin}): servidor -> cliente; primer byte > 0xae va a C+0x10310, si no a C+0x2f8'),
     (0x8418cc, 25, 'd10183ff', 'netprobe: buzón del servidor (S=main+0x2d863d8, w1 = nº de cliente, x2 -> {inicio, fin}): cliente -> servidor; > 0x66 cola de sistema S+0x10020, si no S+8'),
     (0x84fe1c, 26, 'f81e0ff3', 'netprobe: S.vt[5](S, w1 = nº de cliente, x2 -> {inicio, fin}): cliente 0 local -> 0x84484c; otros: tabla de remotos'),

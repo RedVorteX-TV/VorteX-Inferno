@@ -1170,7 +1170,7 @@ void dm_world_pump(void) {   // 取手柄处每帧调 | Called every frame at th
     DM_PROF(0, "w.test_seek", w_test_seek_step());
     w_test_xy_step();
     uint8_t *b = wb(); if (!b) return;
-    { void dm_netprobe_pump(uint8_t *); dm_netprobe_pump(b); }   // sonda de red (dm_netprobe.c, solo con DM_NETPROBE)
+    { void dm_netprobe_pump(uint8_t *); dm_netprobe_pump(b); }   // multijugador (dm_netprobe.c): solo actúa con DM_NET_HOST / DM_NET_JOIN / DM_NETPROBE
     DM_PROF(0, "w.cam", w_cam_clear());
     DM_PROF(0, "w.cam_wide", w_cam_wide_step());
     DM_PROF(0, "w.cam_ground", w_cam_wide_ground());

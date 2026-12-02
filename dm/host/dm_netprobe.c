@@ -95,7 +95,7 @@ void dm_netprobe_pump(uint8_t *b) {
     pthread_mutex_unlock(&g_np_lk);
 }
 
-// ======================= Puente de red experimental (solo copia de prueba) =======================
+// ======================= Puente de red multijugador (experimental) =======================
 // DM_NET_HOST=<puerto>   anfitrión: escucha en TCP; lo del invitado entra al servidor como cliente DM_NET_CID (1 por defecto)
 //                        por 0x8418cc(S, cid, {ini, fin}); lo que el servidor manda a ese cliente (S.vt5, punto 26) sale por el socket.
 // DM_NET_JOIN=<ip:puerto> invitado: lo que su cliente manda al servidor local (punto 25, cliente 0) se reenvía también al anfitrión;
