@@ -357,6 +357,7 @@ public class DmActivity extends Activity implements SurfaceHolder.Callback, Disp
             String[][] env = {{"DM_NET_HOST", in.getStringExtra(LauncherActivity.EXTRA_NET_HOST)}, {"DM_NET_JOIN", in.getStringExtra(LauncherActivity.EXTRA_NET_JOIN)},
                               {"DM_GAME_LANG", in.getStringExtra(LauncherActivity.EXTRA_GAME_LANG)}};
             for (String[] e : env) if (e[1] != null && !e[1].isEmpty()) { try { Os.setenv(e[0], e[1], true); } catch (ErrnoException ignored) { } }
+            PadInput.glyphOverride = in.getStringExtra(LauncherActivity.EXTRA_PAD_GLYPH);   // iconos del mando elegidos en el launcher | button icons chosen in the launcher
             try { System.loadLibrary("dm"); libraryLoaded = true; }
             catch (UnsatisfiedLinkError error) { showStartError(getString(R.string.dmAndroidLibrary)); return; }
         }

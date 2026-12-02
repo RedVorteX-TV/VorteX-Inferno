@@ -38,7 +38,7 @@ final class PadInput {
         float lx, ly, rx, ry;
         boolean lt, rt;       // 扳机轴（部分手柄 L2/R2 只报轴不报键） | trigger axes (some pads report L2/R2 as axes only)
         boolean hatL, hatR, hatU, hatD;   // 十字键走 AXIS_HAT 的手柄 | pads that report the d-pad through AXIS_HAT
-        int glyph = GLYPH_PAD;
+        int glyph = GLYPH_XBOX;
     }
 
     private static final Map<Integer, State> pads = new HashMap<>();
@@ -56,7 +56,8 @@ final class PadInput {
     static boolean onKey(KeyEvent e) {
         if (!isPadSource(e.getSource())) return false;
         State s = state(e.getDeviceId());
-        long bit = keyBit(e.getKeyCode());
+        s.glyph = glyphOf(e.getDevice());
+        long bit = keyBit(e.getKeyCode(), s.glyph, nintendo(e.getDevice()));
         if (bit == 0) return false;
         s.glyph = glyphOf(e.getDevice());
         if (e.getAction() == KeyEvent.ACTION_DOWN) {
@@ -151,12 +152,18 @@ final class PadInput {
 
     // 系统手柄的面键按菱形报告（下方 = BUTTON_A），与宿主"下 = A 确认"一致；肩键 / 扳机 / 摇杆按 / 菜单 / 十字键逐个对位。
     // The system reports face buttons by diamond position (bottom = BUTTON_A), matching the host's "bottom = A confirm".
-    private static long keyBit(int code) {
+    // D2R Vortex: igual que Linux (main_linux.c pad_face / dm_padmap.h): los iconos se dibujan por posición (el X del juego = botón de arriba),
+    // así que con iconos de Xbox o Switch en un mando que Android da por posición (abajo A, derecha B, izquierda X, arriba Y) se cambian X/Y;
+    // con iconos de PlayStation no. Mando de Nintendo (letras de Switch) con iconos de Xbox: se cambian A/B.
+    // D2R Vortex: same as Linux: glyphs are drawn by position, so with Xbox or Switch glyphs on a pad Android reports by position X/Y swap;
+    // with PlayStation glyphs they do not. A Nintendo pad (Switch letters) with Xbox glyphs swaps A/B.
+    private static long keyBit(int code, int glyph, boolean nintendo) {
+        boolean swapXY = !nintendo && glyph != GLYPH_PS, swapAB = nintendo && glyph == GLYPH_XBOX;
         switch (code) {
-            case KeyEvent.KEYCODE_BUTTON_A: return BTN_A;
-            case KeyEvent.KEYCODE_BUTTON_B: return BTN_B;
-            case KeyEvent.KEYCODE_BUTTON_X: return BTN_X;
-            case KeyEvent.KEYCODE_BUTTON_Y: return BTN_Y;
+            case KeyEvent.KEYCODE_BUTTON_A: return swapAB ? BTN_B : BTN_A;
+            case KeyEvent.KEYCODE_BUTTON_B: return swapAB ? BTN_A : BTN_B;
+            case KeyEvent.KEYCODE_BUTTON_X: return swapXY ? BTN_Y : BTN_X;
+            case KeyEvent.KEYCODE_BUTTON_Y: return swapXY ? BTN_X : BTN_Y;
             case KeyEvent.KEYCODE_BUTTON_L1: return BTN_L;
             case KeyEvent.KEYCODE_BUTTON_R1: return BTN_R;
             case KeyEvent.KEYCODE_BUTTON_L2: return BTN_ZL;
@@ -175,12 +182,22 @@ final class PadInput {
     }
 
     // 厂商 → 键帽样式（iOS 按 GCProductCategory 认，Android 只能按厂商号） | Vendor -> glyph style (Android only has the vendor id)
+    // D2R Vortex: como en Linux, por defecto iconos de Xbox (los mandos integrados de las portátiles Android son casi todos de ese tipo);
+    // PlayStation para Sony y Switch para Nintendo. El launcher puede fijarlos (glyphOverride: xbox / ps / switch).
+    // D2R Vortex: as on Linux, Xbox glyphs by default (built-in pads of Android handhelds are nearly all that layout); PlayStation for Sony,
+    // Switch for Nintendo. The launcher can force them (glyphOverride).
+    static volatile String glyphOverride;
+    private static boolean nintendo(InputDevice dev) { return dev != null && dev.getVendorId() == 0x057e; }
     private static int glyphOf(InputDevice dev) {
-        if (dev == null) return GLYPH_PAD;
+        String o = glyphOverride;
+        if ("xbox".equals(o)) return GLYPH_XBOX;
+        if ("ps".equals(o)) return GLYPH_PS;
+        if ("switch".equals(o)) return GLYPH_PAD;
+        if (dev == null) return GLYPH_XBOX;
         switch (dev.getVendorId()) {
-            case 0x045e: return GLYPH_XBOX;   // Microsoft
             case 0x054c: return GLYPH_PS;     // Sony
-            default: return GLYPH_PAD;
+            case 0x057e: return GLYPH_PAD;    // Nintendo
+            default: return GLYPH_XBOX;
         }
     }
 
@@ -212,7 +229,7 @@ final class PadInput {
 
         if ((bits & ~prevButtons) != 0 || ((onL || onR) && !needCenter)) {
             // 先报键帽样式，同一次切换里就换成这只手柄的键帽（iOS 顺序相同） | Report the glyph style first, so the same switch already uses this pad's glyphs
-            int g = GLYPH_PAD;
+            int g = GLYPH_XBOX;
             for (State s : pads.values()) g = s.glyph;
             DmActivity.nativePadGlyph(g);
             setMode(true);
