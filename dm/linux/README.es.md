@@ -193,6 +193,6 @@ Publicar (desde un árbol limpio, en el mismo commit):
 1. Sube `DM_VORTEX_VERSION` en `dm/host/dm_vortex_version.h` y haz commit.
 2. `dm/linux/tools/make_installer.sh run_1035.sh`
 3. `dm/linux/tools/build_appimage.sh --gen <salida>/linux/build-gen --out dist --runsh run_1035.sh`
-4. `dm/linux/tools/publish_release.sh dist/d2r-vortex-…-aarch64.AppImage run_1035.sh` (con `gh` con sesión o `GITHUB_TOKEN`).
+4. `dm/linux/tools/publish_release.sh dist/d2r-vortex-…-aarch64.AppImage run_1035.sh [D2R-Vortex.apk]` (con `gh` con sesión o `GITHUB_TOKEN`). El `.apk` en la misma release es el que avisa la app de Android.
 
 La X del mando (o tocar la línea «YouTube: RedVorteX-TV» de la cabecera) abre el canal https://www.youtube.com/@RedVorteX-TV.
