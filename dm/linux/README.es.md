@@ -181,12 +181,13 @@ Desde la versión 8 del port (juego 1.0.35) vienen tres funciones de D2R-Rakanis
 
 ## Actualizaciones automáticas y publicar una versión
 
-Al abrirse (aunque el lanzador esté oculto), la AppImage pregunta a GitHub por la última release de
-`RedVorteX-TV/D2R-VorteX` (6 s como mucho; sin internet arranca igual). Si su etiqueta `vX.Y.Z` es mayor que su
+Misma convención que Android (`UpdateCheck.java`): al abrirse (aunque el lanzador esté oculto), la AppImage pregunta a GitHub por la
+última release de `RedVorteX-TV/D2R-VorteX` como mucho una vez cada 6 horas (8 s como mucho; sin internet arranca igual y lo
+reintenta la próxima vez); el resultado se guarda en `~/.config/d2r-mobile/actualizacion` y el aviso sale al instante. Si su etiqueta `vX.Y.Z` es mayor que su
 `DM_VORTEX_VERSION`, ofrece **Actualizar / Ahora no**. Actualizar descarga el instalador (`*.sh`) y la AppImage
 (`*-aarch64.AppImage`) de esa release a `~/Games/D2R/.actualizacion/` y ejecuta ese instalador con esa AppImage: rehace el
 paquete si hace falta, lo comprueba, instala y abre la versión nueva (las partidas no se tocan). Si aún no se había comprobado el
-DLC Reign of the Warlock, lo pide antes. Se desactiva con la opción «Actualizaciones: No» o `DM_NO_UPDATE=1`;
+DLC Reign of the Warlock, lo pide antes. Si la release no trae la AppImage y el instalador, el botón abre su página en el navegador. Se desactiva con la opción «Actualizaciones: No» o `DM_NO_UPDATE=1`;
 `DM_UPDATE_API=<url>` usa otra API (pruebas). Mientras el repositorio sea privado GitHub no enseña sus releases y no se ofrece nada.
 
 Publicar (desde un árbol limpio, en el mismo commit):

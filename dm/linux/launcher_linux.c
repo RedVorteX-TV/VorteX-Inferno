@@ -517,7 +517,7 @@ static const char *bundled_runsh(void) {
 // AppImage, the player is offered the update: both are downloaded and that installer runs with that AppImage (pack regenerated if needed).
 #define UPD_API "https://api.github.com/repos/RedVorteX-TV/D2R-VorteX/releases/latest"
 #define YT_URL "https://www.youtube.com/@RedVorteX-TV"
-static char g_upd_tag[32], g_upd_sh[600], g_upd_ai[600]; static SDL_atomic_t g_upd_done;
+static char g_upd_tag[32], g_upd_sh[600], g_upd_ai[600], g_upd_page[600]; static SDL_atomic_t g_upd_done;
 static int ver_cmp(const char *a, const char *b) {   // «1.2.3» con o sin «v» | with or without "v"
     if (*a == 'v' || *a == 'V') a++; if (*b == 'v' || *b == 'V') b++;
     for (int i = 0; i < 4; i++) { char *ea, *eb; long x = strtol(a, &ea, 10), y = strtol(b, &eb, 10); if (x != y) return x < y ? -1 : 1;
@@ -530,22 +530,50 @@ static const char *json_str(const char *j, const char *key, char *o, size_t n) {
     size_t i = 0; while (*p && *p != '"' && i + 1 < n) o[i++] = *p++; o[i] = 0; return p;
 }
 static int url_ok(const char *u) { if (strncmp(u, "https://", 8) && strncmp(u, "http://127.0.0.1", 16)) return 0; for (; *u; u++) if (*u == '\'' || *u == '\\' || *u <= ' ') return 0; return 1; }
+// Caché de la última comprobación: como mucho una consulta cada 6 h (igual que Android, UpdateCheck.java); el aviso sale al instante
+// con lo guardado. ~/.config/d2r-mobile/actualizacion: checked=<epoch>, tag=, sh=, ai=, page=
+// Cache of the last check: at most one request every 6 h (as on Android); the notice shows at once from what was saved.
+static void upd_cache_path(char *o, size_t n) { const char *h = getenv("HOME"); snprintf(o, n, "%s/.config/d2r-mobile/actualizacion", h ? h : "/tmp"); }
+static void upd_take(const char *tag, const char *sh, const char *ai, const char *page) {   // si es más nueva que la mía, queda para el aviso
+    if (!*tag || ver_cmp(tag, DM_VORTEX_VERSION) <= 0) return;
+    snprintf(g_upd_sh, sizeof g_upd_sh, "%s", sh); snprintf(g_upd_ai, sizeof g_upd_ai, "%s", ai); snprintf(g_upd_page, sizeof g_upd_page, "%s", page);
+    snprintf(g_upd_tag, sizeof g_upd_tag, "%s", tag);
+}
 static int upd_thread(void *arg) {
-    (void)arg; const char *api = getenv("DM_UPDATE_API"); if (!api || !*api) api = UPD_API;
+    (void)arg; const char *api = getenv("DM_UPDATE_API"), *force = getenv("DM_UPDATE_FORCE"); int test_api = api && *api; if (!test_api) api = UPD_API;
+    char cp[1100], line[800], tag[32] = "", sh[600] = "", ai[600] = "", page[600] = ""; long checked = 0; upd_cache_path(cp, sizeof cp);
+    FILE *cf = test_api ? NULL : fopen(cp, "r");   // con DM_UPDATE_API (pruebas) no se usa la caché | tests skip the cache
+    if (cf) { while (fgets(line, sizeof line, cf)) { line[strcspn(line, "\r\n")] = 0; char *v = strchr(line, '='); if (!v) continue; *v++ = 0;
+                  if (!strcmp(line, "checked")) checked = atol(v); else if (!strcmp(line, "tag")) snprintf(tag, sizeof tag, "%s", v);
+                  else if (!strcmp(line, "sh")) snprintf(sh, sizeof sh, "%s", v); else if (!strcmp(line, "ai")) snprintf(ai, sizeof ai, "%s", v);
+                  else if (!strcmp(line, "page")) snprintf(page, sizeof page, "%s", v); }
+              fclose(cf); }
+    long now = (long)time(NULL);
+    if (checked && now - checked < 6 * 3600 && now >= checked && !(force && *force == '1')) {
+        upd_take(tag, sh, ai, page); LOG("launcher: actualizaciones — comprobado hace %ld min (última %s)", (now - checked) / 60, *tag ? tag : "-");
+        SDL_AtomicSet(&g_upd_done, 1); return 0; }
     if (url_ok(api)) {
-        char cmd[900]; snprintf(cmd, sizeof cmd, "env -u LD_LIBRARY_PATH -u LD_PRELOAD curl -fsSL --max-time 6 -H 'Accept: application/vnd.github+json' '%s' 2>/dev/null", api);
-        FILE *f = popen(cmd, "r"); static char b[1 << 18]; size_t n = 0;
+        char cmd[1000]; snprintf(cmd, sizeof cmd, "env -u LD_LIBRARY_PATH -u LD_PRELOAD curl -sSL --max-time 8 -H 'Accept: application/vnd.github+json' "
+                                                  "-A 'D2R-Vortex-linux/%s' -w '\\n@@HTTP %%{http_code}' '%s' 2>/dev/null", DM_VORTEX_VERSION, api);
+        FILE *f = popen(cmd, "r"); static char b[1 << 20]; size_t n = 0;
         if (f) { size_t k; while (n < sizeof b - 1 && (k = fread(b + n, 1, sizeof b - 1 - n, f)) > 0) n += k; pclose(f); } b[n] = 0;
-        char tag[32] = "", u[600]; const char *p = b;
-        if (n && json_str(b, "tag_name", tag, sizeof tag)) {
-            char sh[600] = "", ai[600] = "";
-            while ((p = json_str(p, "browser_download_url", u, sizeof u))) {
+        char *hc = strstr(b, "\n@@HTTP "); int code = hc ? atoi(hc + 8) : 0; if (hc) *hc = 0;
+        tag[0] = sh[0] = ai[0] = page[0] = 0;
+        if (code == 200 && json_str(b, "tag_name", tag, sizeof tag) && !strstr(b, "\"draft\":true") && !strstr(b, "\"draft\": true") && !strstr(b, "\"prerelease\":true") && !strstr(b, "\"prerelease\": true")) {
+            char u[600]; const char *p = b;
+            json_str(b, "html_url", page, sizeof page); if (!url_ok(page)) page[0] = 0;
+            while ((p = json_str(p, "browser_download_url", u, sizeof u))) {   // el primer .AppImage y el primer .sh | the first .AppImage and the first .sh
                 if (!url_ok(u)) continue;
-                if (ends_ci(u, "-aarch64.AppImage")) snprintf(ai, sizeof ai, "%s", u); else if (ends_ci(u, ".sh")) snprintf(sh, sizeof sh, "%s", u); }
-            int newer = ver_cmp(tag, DM_VORTEX_VERSION) > 0;
-            LOG("launcher: actualizaciones — última %s, tengo %s%s", tag, DM_VORTEX_VERSION, newer ? (*sh && *ai ? ": hay versión nueva" : ": nueva, pero le faltan archivos") : "");
-            if (newer && *sh && *ai) { snprintf(g_upd_sh, sizeof g_upd_sh, "%s", sh); snprintf(g_upd_ai, sizeof g_upd_ai, "%s", ai); snprintf(g_upd_tag, sizeof g_upd_tag, "%s", tag); }
-        } else LOG("launcher: actualizaciones — no hay respuesta de GitHub (sin internet, repositorio privado o sin releases)");
+                if (!*ai && ends_ci(u, ".AppImage")) snprintf(ai, sizeof ai, "%s", u); else if (!*sh && ends_ci(u, ".sh")) snprintf(sh, sizeof sh, "%s", u); }
+            if (!*page) snprintf(page, sizeof page, "https://github.com/RedVorteX-TV/D2R-VorteX/releases");
+            upd_take(tag, sh, ai, page);
+            LOG("launcher: actualizaciones — última %s, tengo %s%s", tag, DM_VORTEX_VERSION, g_upd_tag[0] ? (*sh && *ai ? ": hay versión nueva" : ": nueva, sin archivos de Linux (se ofrece la página)") : "");
+        } else if (code) LOG("launcher: actualizaciones — GitHub responde %d (repositorio privado o sin releases): nada que avisar", code);
+        else LOG("launcher: actualizaciones — sin respuesta (sin internet): se reintenta la próxima vez");
+        if (code && !test_api) {   // respuesta de GitHub (aunque sea 404): no volver a preguntar en 6 h | a GitHub answer: don't ask again for 6 h
+            char dir[1100]; snprintf(dir, sizeof dir, "%s", cp); char *sl = strrchr(dir, '/'); if (sl) *sl = 0;
+            for (char *q = dir + 1; *q; q++) if (*q == '/') { *q = 0; mkdir(dir, 0755); *q = '/'; } mkdir(dir, 0755);
+            FILE *o = fopen(cp, "w"); if (o) { fprintf(o, "checked=%ld\ntag=%s\nsh=%s\nai=%s\npage=%s\n", now, tag, sh, ai, page); fclose(o); } }
     }
     SDL_AtomicSet(&g_upd_done, 1); return 0;
 }
@@ -558,26 +586,32 @@ static void open_url(const char *u) {   // navegador del sistema; doble fork par
 }
 static int dlc_ok(void) { const char *h = getenv("HOME"); char p[1100]; snprintf(p, sizeof p, "%s/dm-work/data/switch/3.4.95035/dlc-warlock.ok", h ? h : ""); return !access(p, R_OK); }
 static int prepare_ui(SDL_Renderer *r, SDL_Window *w, const char *runsh, int move);
-// 1 = actualizar | 1 = update
+// 1 = instalar la actualización aquí; 0 = ahora no (o se abrió la página de la release) | 1 = install here; 0 = not now (or page opened)
 static int upd_dialog(SDL_Renderer *r) {
-    const char *test = getenv("DM_PREP_TEST"); int stick = 0; Uint32 st = 0;
+    const char *test = getenv("DM_PREP_TEST"); int stick = 0; Uint32 st = 0, can = g_upd_sh[0] && g_upd_ai[0];
+    const char *tg = g_upd_tag + (g_upd_tag[0] == 'v' || g_upd_tag[0] == 'V');
     for (int c = 0;;) {
-        frame(r, g_es ? "Hay una versión nueva" : "A new version is available", NULL);
-        char m[400]; snprintf(m, sizeof m, g_es ? "D2R Vortex %s ya está publicada (tienes la %s). Para jugar en multijugador todos necesitáis la misma versión."
-                                                : "D2R Vortex %s has been released (you have %s). Multiplayer needs everyone on the same version.", g_upd_tag, DM_VORTEX_VERSION);
-        text_wrap(r, m, 64, 160, LW - 128, 3, C_WHITE);
-        text_wrap(r, g_es ? "Se descarga (unos 30 MB), se rehace el paquete del juego si hace falta y se comprueba todo antes de instalarla. Tus partidas no se tocan."
-                          : "It is downloaded (about 30 MB), the game pack is rebuilt if needed and everything is checked before installing. Your saves are not touched.", 64, 300, LW - 128, 2, C_GREY);
-        int bw = 300, bh = 56, by = 520; const char *lp = g_es ? "ACTUALIZAR" : "UPDATE", *lq = g_es ? "AHORA NO" : "NOT NOW";
+        char t[120]; snprintf(t, sizeof t, g_es ? "Nueva versión disponible: %s (tienes %s)" : "New version available: %s (you have %s)", tg, DM_VORTEX_VERSION);
+        frame(r, g_es ? "D2R Vortex" : "D2R Vortex", NULL); text_wrap(r, t, 64, 150, LW - 128, 3, C_GOLD);
+        text_wrap(r, g_es ? "Para jugar en multijugador todos necesitáis la misma versión. Tus partidas y el juego preparado se conservan al actualizar."
+                          : "Multiplayer needs everyone on the same version. Your saves and the prepared game are kept when updating.", 64, 230, LW - 128, 3, C_WHITE);
+        text_wrap(r, can ? (g_es ? "Se descarga la versión nueva (unos 30 MB), se rehace el paquete del juego si hace falta y se comprueba todo antes de instalarla."
+                                 : "The new version is downloaded (about 30 MB), the game pack is rebuilt if needed and everything is checked before installing it.")
+                         : (g_es ? "Esta versión no trae aún los archivos de Linux: se abre su página de descarga en el navegador."
+                                 : "This release has no Linux files yet: its download page opens in the browser."), 64, 360, LW - 128, 2, C_GREY);
+        int bw = 420, bh = 56, by = 520; const char *lp = can ? (g_es ? "ACTUALIZAR" : "UPDATE") : (g_es ? "ABRIR PÁGINA" : "OPEN PAGE"), *lq = g_es ? "AHORA NO" : "NOT NOW";
         SDL_Rect bp = {LW / 2 - bw - 20, by, bw, bh}, bq = {LW / 2 + 20, by, bw, bh};
         SDL_SetRenderDrawColor(r, c == 0 ? 150 : 80, c == 0 ? 40 : 24, 24, 255); SDL_RenderFillRect(r, &bp);
         SDL_SetRenderDrawColor(r, c == 1 ? 90 : 45, c == 1 ? 80 : 40, c == 1 ? 72 : 36, 255); SDL_RenderFillRect(r, &bq);
         text(r, lp, bp.x + (bw - text_w(lp, 4)) / 2, by + 12, 4, C_WHITE); text(r, lq, bq.x + (bw - text_w(lq, 4)) / 2, by + 12, 4, C_WHITE);
         text(r, g_es ? "Izq/der elegir   A aceptar   B ahora no" : "Left/right select   A accept   B not now", 64, LH - 34, 2, C_DIM);
         SDL_RenderPresent(r);
-        if (test && *test == '1') return 1;
-        SDL_Event e; if (!SDL_WaitEventTimeout(&e, 200)) continue; int a = ui_action(&e, &stick, &st);
-        if (a == 9 || a == 6) return 0; if (a == 3 || a == 4) c ^= 1; else if (a == 5 || a == 7) return c == 0;
+        int a = 0;
+        if (test && *test == '1') a = 5;
+        else { SDL_Event e; if (!SDL_WaitEventTimeout(&e, 200)) continue; a = ui_action(&e, &stick, &st); }
+        if (a == 9) return -1;   // cerrar la ventana / SIGTERM: salir del todo | window closed / SIGTERM: quit
+        if (a == 6) return 0; if (a == 3 || a == 4) { c ^= 1; continue; }
+        if (a == 5 || a == 7) { if (c == 1) return 0; if (can) return 1; open_url(g_upd_page); return 0; }
     }
 }
 static int prepare_ui(SDL_Renderer *r, SDL_Window *w, const char *runsh, int move) {
@@ -985,7 +1019,8 @@ int dm_launcher(const char *home) {
         if (!upd_asked && SDL_AtomicGet(&g_upd_done)) {   // aviso de actualización (una vez) | update notice (once)
             upd_asked = 1;
             if (g_upd_tag[0] && runsh) {
-                if (upd_dialog(r)) { g_upd = 1; prepare_ui(r, w, runsh, 0); g_upd = 0; }   // si sale bien abre la versión nueva y no vuelve | on success it opens the new version
+                int ud = upd_dialog(r); if (ud < 0) { result = 0; break; }
+                if (ud > 0) { g_upd = 1; prepare_ui(r, w, runsh, 0); g_upd = 0; }   // si sale bien abre la versión nueva y no vuelve | on success it opens the new version
                 if (only_upd) { result = 1; break; }   // lanzador oculto: a jugar | hidden launcher: play
                 draw(r, cur);
             }
