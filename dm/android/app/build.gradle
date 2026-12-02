@@ -37,6 +37,13 @@ android {
         // 产物代号（dm/PRODUCT 首行）：导入包的 pack_info.txt 要与它相同（DmActivity.ensureImported）
         // Product code (first line of dm/PRODUCT): an import pack's pack_info.txt must match it (DmActivity.ensureImported)
         buildConfigField 'String', 'DM_PRODUCT', "\"${file('../../PRODUCT').readLines()[0].trim()}\""
+        // Versión de D2R Vortex y del protocolo del multijugador: del MISMO archivo que usa el código nativo (Linux y Android iguales)
+        // D2R Vortex version and multiplayer protocol: read from the SAME header the native code uses (Linux and Android identical)
+        def vh = file('../../host/dm_vortex_version.h').text
+        def vortexVer = (vh =~ /#define DM_VORTEX_VERSION "([^"]+)"/)[0][1]
+        def netProto = (vh =~ /#define DM_NET_PROTO (\d+)/)[0][1]
+        buildConfigField 'String', 'DM_VORTEX_VERSION', '"' + vortexVer + '"'
+        buildConfigField 'int', 'DM_NET_PROTO', netProto
         minSdk 31
         targetSdk 36
         // 跟发布版本走：versionName = 发布版本号，versionCode = 主 × 10000 + 次 × 100 + 修订（2.0.0 → 20000），只增不减，旧版才能被覆盖升级

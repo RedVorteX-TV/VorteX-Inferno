@@ -110,13 +110,14 @@ void dm_netprobe_pump(uint8_t *b) {
 #include <errno.h>
 #include <sys/stat.h>
 #include "game_addrs.h"
+#include "dm_vortex_version.h"
 // ---- Saludo (protocolo NB_PROTO; igual en Linux y Android: solo código común y constantes del juego) ----
-//  invitado → 'H' {u8 proto, char juego[40], char port[32], char plataforma[16]}   al conectar
+//  invitado → 'H' {u8 proto, char juego[40], char port[32], char plataforma[16]}   al conectar (port = DM_VORTEX_VERSION: tiene que coincidir)
 //  anfitrión → 'W' {u8 proto, u8 en_partida, u8 elysium, char nombre[16]}        o 'X' "motivo" y corta
 //  invitado → 'J' {u8 elysium, char nombre[16]}   al unirse (nombre sacado de su .d2s, modo de su sw_elysium.txt)
 //  anfitrión → 'A' (aceptado) o 'X' "motivo". Hasta 'A' el anfitrión no mete nada del invitado en su servidor, y el invitado
 //  retiene lo que manda su cliente; si lo rechazan, reinyecta en su cliente lo que su servidor local le había mandado y juega solo.
-#define NB_PROTO 1
+#define NB_PROTO DM_NET_PROTO   // dm_vortex_version.h
 #if defined(__ANDROID__)
 #define NB_PLAT "android"
 #elif defined(__linux__)
@@ -124,7 +125,7 @@ void dm_netprobe_pump(uint8_t *b) {
 #else
 #define NB_PLAT "?"
 #endif
-#define NB_PORT "r46"   // versión del paquete del port (informativa; lo que se exige igual es NB_PROTO y el juego)
+#define NB_PORT DM_VORTEX_VERSION   // versión de D2R Vortex (dm_vortex_version.h): se exige igual, como NB_PROTO y el juego
 
 typedef struct np_frame { struct np_frame *next; uint32_t len; uint8_t data[]; } np_frame;
 static char g_nb_peer[17]; static int g_nb_mode; static int g_nb_peer_left; static int g_nb_peer_id; static int g_nb_host_id = -1; static double g_nb_pick_due[2], g_nb_pick_last[2];            // 0 nada, 1 anfitrión, 2 invitado
@@ -205,14 +206,14 @@ static void *nb_connect(void *arg) {
     nb_log("no pude conectar con el anfitrión", (const char *)arg); return NULL;
 }
 // ---- Anuncio en la red local (anfitrión): cada segundo un datagrama UDP a la difusión 255.255.255.255:NB_DISC_PORT (y a 127.0.0.1 para pruebas en el mismo equipo)
-//      «D2RV|proto|puerto|en_partida|elysium|lleno|personaje|plataforma». El lanzador (y en el futuro la app de Android) lo escucha para listar partidas.
+//      «D2RV|proto|puerto|en_partida|elysium|lleno|personaje|plataforma|versión» (versión = DM_VORTEX_VERSION). El lanzador (y en el futuro la app de Android) lo escucha para listar partidas.
 #define NB_DISC_PORT 4001
 static pthread_mutex_t g_nb_annlk = PTHREAD_MUTEX_INITIALIZER; static char g_nb_ann_name[17]; static int g_nb_ann_ingame, g_nb_ann_ely, g_nb_port = 4000;
 static void *nb_announce(void *arg) {
     (void)arg; int s = socket(AF_INET, SOCK_DGRAM, 0), one = 1; if (s < 0) return NULL; setsockopt(s, SOL_SOCKET, SO_BROADCAST, &one, sizeof one);
     struct sockaddr_in bc = {.sin_family = AF_INET, .sin_port = htons(NB_DISC_PORT), .sin_addr.s_addr = htonl(INADDR_BROADCAST)}, lo = bc; lo.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     for (;;) { char m[128]; pthread_mutex_lock(&g_nb_annlk);
-        snprintf(m, sizeof m, "D2RV|%d|%d|%d|%d|%d|%s|%s", NB_PROTO, g_nb_port, g_nb_ann_ingame, g_nb_ann_ely, g_nb_fd >= 0, g_nb_ann_name, NB_PLAT); pthread_mutex_unlock(&g_nb_annlk);
+        snprintf(m, sizeof m, "D2RV|%d|%d|%d|%d|%d|%s|%s|%s", NB_PROTO, g_nb_port, g_nb_ann_ingame, g_nb_ann_ely, g_nb_fd >= 0, g_nb_ann_name, NB_PLAT, NB_PORT); pthread_mutex_unlock(&g_nb_annlk);
         sendto(s, m, strlen(m), 0, (struct sockaddr *)&bc, sizeof bc); sendto(s, m, strlen(m), 0, (struct sockaddr *)&lo, sizeof lo); sleep(1); }
     return NULL;
 }
@@ -299,7 +300,7 @@ static void nb_host_ctl(uint8_t *b, const uint8_t *d, uint32_t n) {   // anfitri
         snprintf(m, sizeof m, "protocolo %d, %s, port %s", d[2], plat, port); nb_log("anfitrión: saludo del invitado:", m);
         if (d[2] != NB_PROTO) { snprintf(m, sizeof m, "versión del multijugador distinta (anfitrión %d, invitado %d): actualizad los dos a la misma versión", NB_PROTO, d[2]); nb_refuse(m); return; }
         if (strcmp(build, GAME_BUILD_ID_main)) { nb_refuse("versión del juego distinta: hace falta la misma actualización del juego en los dos"); return; }
-        if (strcmp(port, NB_PORT)) nb_log("anfitrión: aviso: el port del invitado es otra versión:", port);
+        if (strcmp(port, NB_PORT)) { snprintf(m, sizeof m, "versión de D2R Vortex distinta (anfitrión %s, invitado %s): actualizad los dos a la misma versión", NB_PORT, port); nb_refuse(m); return; }
         g_nb_hs = 1; uint8_t w[2 + 3 + 16] = {0xff, 'W', NB_PROTO, (uint8_t)ingame, (uint8_t)(ingame && dm_elysium_active())}; memcpy(w + 5, me, 16); nb_send(w, sizeof w); return; }
     if (d[1] == 'J' && n >= 2 + 1 + 16) {
         char nm[17]; memcpy(nm, d + 3, 16); nm[16] = 0; int ely = d[2] != 0, mine = dm_elysium_active();

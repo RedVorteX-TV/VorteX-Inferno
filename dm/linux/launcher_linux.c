@@ -8,6 +8,7 @@
 // With "Show at startup" off: holding Select / Back (Shift on a keyboard) at launch, or DM_LAUNCHER=1, still brings it up. DM_NO_LAUNCHER=1 skips it.
 // Glyphs: font8x8 (public domain, dm/linux/font8x8/), one 128x128 atlas texture scaled by whole numbers.
 #include "../host/dm.h"
+#include "../host/dm_vortex_version.h"
 #include "font8x8/font8x8_latin.h"
 #include "save_transfer.h"
 #include <SDL2/SDL.h>
@@ -235,9 +236,9 @@ static int game_lang(const char *home) {
 
 // ---- Preparar juego | Prepare the game ----
 // Si no hay paquete de importación y la AppImage lleva su run.sh (usr/share/d2r-mobile/run.sh), el launcher lo hace él: eliges con el mando el
-// .nsp base, el de la actualización y tu prod.keys, y ejecuta run.sh sin terminal (contenedor, herramientas, extracción, paquete, comprobación
+// .nsp base, el de la actualización, el del DLC Reign of the Warlock y tu prod.keys, y ejecuta run.sh sin terminal (contenedor, herramientas, extracción, paquete, comprobación
 // e instalación en ~/Games/D2R) mostrando su avance. Al acabar abre la AppImage instalada. Nada del juego ni de tus claves sale de tu equipo.
-// With no import pack and a run.sh inside the AppImage, the launcher does it itself: pick the base .nsp, the update .nsp and prod.keys with the
+// With no import pack and a run.sh inside the AppImage, the launcher does it itself: pick the base .nsp, the update .nsp, the Reign of the Warlock DLC .nsp and prod.keys with the
 // controller, and it runs run.sh without a terminal (container, tools, extraction, pack, check and install in ~/Games/D2R), showing its progress.
 // When done it opens the installed AppImage. Nothing from the game or your keys leaves your device.
 typedef struct { char path[1024]; long long size; int score; } fent_t;
@@ -274,7 +275,9 @@ static void scan_all(void) {
 }
 static const char *base_of(const char *p) { const char *s = strrchr(p, '/'); return s ? s + 1 : p; }
 static int contains_ci(const char *s, const char *w) { for (size_t n = strlen(w); *s; s++) if (!strncasecmp(s, w, n)) return 1; return 0; }
-// Lista de una etapa: 0 base, 1 actualización, 2 claves. Los candidatos más probables primero | list for one stage, likeliest first
+// Etapas: 0 base, 1 actualización, 2 DLC Reign of the Warlock, 3 claves, 4 destino. Lista de una etapa: los candidatos más probables primero
+// Stages: 0 base, 1 update, 2 Reign of the Warlock DLC, 3 keys, 4 destination. List for one stage, likeliest first
+enum { ST_BASE, ST_UPD, ST_DLC, ST_KEYS, ST_DEST };
 static int g_ix[512], g_nix;
 // Hay una extracción 1.0.34 (versión anterior del port) y aún no la 1.0.35: basta con la actualización, sin el juego base
 // a 1.0.34 extraction (previous port version) exists and no 1.0.35 yet: the update alone is enough, no base game
@@ -285,17 +288,20 @@ static int have_old_extraction(void) {
     snprintf(p, sizeof p, "%s/dm-work/data/switch/3.3.94012/Update/RomFS/data/build_manifest.psv", h); if (access(p, R_OK)) return 0;
     snprintf(p, sizeof p, "%s/dm-work/data/switch/3.3.94012/Update/ExeFS/main", h); return !access(p, R_OK);
 }
-static void stage_list(int stage, const char *excl) {
+static void stage_list(int stage, const char *const *chosen) {   // chosen: lo elegido en las etapas anteriores (no se repite) | earlier picks
     g_nix = 0;
     for (int i = 0; i < g_fn && g_nix < 512; i++) {
-        const char *n = base_of(g_fl[i].path); int k = !strcasecmp(n, "prod.keys");
-        if ((stage == 2) != k || (excl && !strcmp(g_fl[i].path, excl))) continue;
+        const char *n = base_of(g_fl[i].path); int k = !strcasecmp(n, "prod.keys"), dup = 0;
+        for (int j = 0; chosen && j < stage && j < ST_KEYS; j++) if (chosen[j] && !strcmp(g_fl[i].path, chosen[j])) dup = 1;
+        if ((stage == ST_KEYS) != k || dup) continue;
         // 1.0.35.0 (v2293760) es la que vale; la 1.0.34.0 (v2228224) se reconoce como actualización pero va al final
         // 1.0.35.0 (v2293760) is the one that works; 1.0.34.0 (v2228224) is recognised as an update but goes last
         int cur = contains_ci(n, "v2293760") || contains_ci(n, "1.0.35"), old = contains_ci(n, "v2228224") || contains_ci(n, "1.0.34");
         int upd = cur || old || contains_ci(n, "update") || contains_ci(n, "[upd") || contains_ci(n, "0100726014352800");
-        int dia = contains_ci(n, "diablo") || contains_ci(n, "0100726014352") || contains_ci(n, "d2r");
-        g_fl[i].score = stage == 2 ? 0 : (stage == 1 ? upd * 4 + cur * 4 - old * 6 : !upd * 4) + dia * 2;
+        int dia = contains_ci(n, "diablo") || contains_ci(n, "0100726014352") || contains_ci(n, "0100726014353") || contains_ci(n, "d2r");
+        // el DLC es un .nsp pequeño (~100 KB-1 MB) con 0100726014353001, «DLC» o «Warlock» en el nombre | the DLC is a small .nsp
+        int dlc = (contains_ci(n, "0100726014353001") || contains_ci(n, "dlc") || contains_ci(n, "warlock") || contains_ci(n, "[aoc")) * 2 + (g_fl[i].size < (16LL << 20));
+        g_fl[i].score = stage == ST_KEYS ? 0 : (stage == ST_DLC ? dlc * 4 : (stage == ST_UPD ? upd * 4 + cur * 4 - old * 6 : !upd * 4) - dlc * 4) + dia * 2;
         g_ix[g_nix++] = i;
     }
     for (int a = 1; a < g_nix; a++) for (int b = a; b > 0 && g_fl[g_ix[b]].score > g_fl[g_ix[b - 1]].score; b--) { int t = g_ix[b]; g_ix[b] = g_ix[b - 1]; g_ix[b - 1] = t; }
@@ -315,17 +321,18 @@ static void frame(SDL_Renderer *r, const char *title, const char *sub) {
 }
 enum { LIST_Y = 140, LIST_H = 34, LIST_N = 12 };
 static void draw_pick(SDL_Renderer *r, int stage, int cur, int top) {
-    static const char *const t_es[3] = { "1/3  Juego base (.nsp)", "2/3  Actualización 1.0.35.0 (.nsp)", "3/3  Tus claves (prod.keys)" };
-    static const char *const t_en[3] = { "1/3  Base game (.nsp)", "2/3  Update 1.0.35.0 (.nsp)", "3/3  Your keys (prod.keys)" };
-    static const char *const u_es[3] = { "", "1/2  Actualización 1.0.35.0 (.nsp)", "2/2  Tus claves (prod.keys)" };
-    static const char *const u_en[3] = { "", "1/2  Update 1.0.35.0 (.nsp)", "2/2  Your keys (prod.keys)" };
+    static const char *const t_es[4] = { "1/5  Juego base (.nsp)", "2/5  Actualización 1.0.35.0 (.nsp)", "3/5  DLC Reign of the Warlock (.nsp)", "4/5  Tus claves (prod.keys)" };
+    static const char *const t_en[4] = { "1/5  Base game (.nsp)", "2/5  Update 1.0.35.0 (.nsp)", "3/5  Reign of the Warlock DLC (.nsp)", "4/5  Your keys (prod.keys)" };
+    static const char *const u_es[4] = { "", "1/4  Actualización 1.0.35.0 (.nsp)", "2/4  DLC Reign of the Warlock (.nsp)", "3/4  Tus claves (prod.keys)" };
+    static const char *const u_en[4] = { "", "1/4  Update 1.0.35.0 (.nsp)", "2/4  Reign of the Warlock DLC (.nsp)", "3/4  Your keys (prod.keys)" };
     frame(r, g_skipbase ? (g_es ? u_es[stage] : u_en[stage]) : (g_es ? t_es[stage] : t_en[stage]),
-          g_skipbase ? (g_es ? "Actualizar tu 1.0.34 a la 1.0.35: no hace falta el juego base" : "Update your 1.0.34 to 1.0.35: the base game is not needed")
+          stage == ST_DLC ? (g_es ? "El pase de la expansión (pequeño, título 0100726014353001): hace falta tenerla" : "The expansion pass (small, title 0100726014353001): you must own it")
+          : g_skipbase ? (g_es ? "Actualizar tu 1.0.34 a la 1.0.35: no hace falta el juego base" : "Update your 1.0.34 to 1.0.35: the base game is not needed")
                      : (g_es ? "Preparar el juego a partir de tus archivos de Switch" : "Prepare the game from your own Switch files"));
     if (!g_nix) {
-        text_wrap(r, g_es ? (stage == 2 ? "No encuentro ningún prod.keys. Cópialo a tu carpeta personal o a la tarjeta SD y vuelve a abrir."
+        text_wrap(r, g_es ? (stage == ST_KEYS ? "No encuentro ningún prod.keys. Cópialo a tu carpeta personal o a la tarjeta SD y vuelve a abrir."
                                         : "No encuentro archivos .nsp. Cópialos a tu carpeta personal o a la tarjeta SD y vuelve a abrir.")
-                          : (stage == 2 ? "No prod.keys found. Copy it to your home folder or the SD card and open this again."
+                          : (stage == ST_KEYS ? "No prod.keys found. Copy it to your home folder or the SD card and open this again."
                                         : "No .nsp files found. Copy them to your home folder or the SD card and open this again."), 64, 180, LW - 128, 3, C_WHITE);
     }
     for (int i = 0; i < LIST_N && top + i < g_nix; i++) {
@@ -379,7 +386,7 @@ static void dest_name(const char *path, char *o, size_t n) {
     else { const char *b = strrchr(path, '/'); snprintf(o, n, "%s %s", g_es ? "Tarjeta / disco" : "Card / drive", b && b[1] ? b + 1 : path); }
 }
 static void draw_dest(SDL_Renderer *r, int cur, int move) {
-    frame(r, move ? (g_es ? "Dónde está instalado" : "Where it is installed") : (g_es ? "4/4  Dónde instalarlo" : "4/4  Where to install it"),
+    frame(r, move ? (g_es ? "Dónde está instalado" : "Where it is installed") : g_skipbase ? (g_es ? "4/4  Dónde instalarlo" : "4/4  Where to install it") : (g_es ? "5/5  Dónde instalarlo" : "5/5  Where to install it"),
           move ? (g_es ? "Elige otro sitio y se moverán los datos y tus partidas" : "Pick another place and the data and your saves will be moved")
                : (g_es ? "Hacen falta unos 20 GB libres" : "About 20 GB free are needed"));
     for (int i = 0; i < g_nd; i++) {
@@ -400,12 +407,12 @@ static void draw_dest(SDL_Renderer *r, int cur, int move) {
     text(r, g_es ? "Arriba/abajo elegir   A aceptar   B atrás" : "Up/down select   A accept   B back", 64, LH - 34, 2, C_DIM);
     SDL_RenderPresent(r);
 }
-static void draw_confirm(SDL_Renderer *r, const char *const sel[3], const char *dest, int move, int cur) {
+static void draw_confirm(SDL_Renderer *r, const char *const sel[4], const char *dest, int move, int cur) {
     frame(r, move ? (g_es ? "Mover la instalación" : "Move the installation") : (g_es ? "Preparar el juego" : "Prepare the game"), g_es ? "Revisa lo elegido" : "Check your choices");
-    static const char *const l_es[4] = { "Juego base", "Actualización", "Claves", "Destino" }, *const l_en[4] = { "Base game", "Update", "Keys", "Destination" };
-    for (int i = move ? 3 : 0; i < 4; i++) { char nm[200], dn[200];
+    static const char *const l_es[5] = { "Juego base", "Actualización", "DLC Warlock", "Claves", "Destino" }, *const l_en[5] = { "Base game", "Update", "Warlock DLC", "Keys", "Destination" };
+    for (int i = move ? ST_DEST : 0; i < 5; i++) { char nm[200], dn[200];
         if (i == 0 && g_skipbase) snprintf(nm, sizeof nm, "%s", g_es ? "(no hace falta: se usa tu 1.0.34)" : "(not needed: your 1.0.34 is used)");
-        else if (i < 3) trunc_to(nm, sizeof nm, base_of(sel[i]), 54); else { dest_name(dest, dn, sizeof dn); trunc_to(nm, sizeof nm, dn, 54); }
+        else if (i < ST_DEST) trunc_to(nm, sizeof nm, base_of(sel[i]), 54); else { dest_name(dest, dn, sizeof dn); trunc_to(nm, sizeof nm, dn, 54); }
         int y = 150 + (move ? 0 : i) * 44; text(r, g_es ? l_es[i] : l_en[i], 64, y, 3, C_GREY); text(r, nm, 420, y + 4, 2, C_WHITE); }
     text_wrap(r, move ? (g_es ? "Se mueven los datos del juego y tus partidas al nuevo sitio y se comprueba todo. Puede tardar bastante (son ~9 GB). Deja la consola enchufada."
                               : "The game data and your saves are moved to the new place and everything is checked. It can take a while (~9 GB). Keep the device plugged in.")
@@ -416,7 +423,7 @@ static void draw_confirm(SDL_Renderer *r, const char *const sel[3], const char *
                       : (g_es ? "Tarda de 30 a 60 minutos la primera vez y necesita internet (instala sus herramientas en un contenedor) y unos 20 GB libres en el destino. "
                         "Deja la consola enchufada. Tus archivos originales no se tocan."
                       : "It takes 30 to 60 minutes the first time and needs internet (it installs its tools in a container) and about 20 GB free at the destination. "
-                        "Keep the device plugged in. Your original files are not changed."), 64, move ? 220 : 340, LW - 128, 2, C_GREY);
+                        "Keep the device plugged in. Your original files are not changed."), 64, move ? 220 : 384, LW - 128, 2, C_GREY);
     int bw = 300, bh = 56, by = 520; const char *lp = g_es ? "EMPEZAR" : "START", *lq = g_es ? "CANCELAR" : "CANCEL";
     SDL_Rect bp = {LW / 2 - bw - 20, by, bw, bh}, bq = {LW / 2 + 20, by, bw, bh};
     SDL_SetRenderDrawColor(r, cur == 0 ? 150 : 80, cur == 0 ? 40 : 24, 24, 255); SDL_RenderFillRect(r, &bp);
@@ -501,12 +508,12 @@ static int prepare_ui(SDL_Renderer *r, SDL_Window *w, const char *runsh, int mov
         for (int i = 0; i < g_fn; i++) { const char *n = base_of(g_fl[i].path);
             if (contains_ci(n, ".nsp") && (contains_ci(n, "v2228224") || contains_ci(n, "1.0.34"))) { setenv("D2R_OLDNSP", g_fl[i].path, 1); break; } }
     scan_dests(); char cfgd[1024]; cfg_dest(cfgd, sizeof cfgd);
-    const char *sel[3] = { NULL, NULL, NULL }; int stage = move ? 3 : 0, cur = 0, top = 0, stick = 0; Uint32 stick_t = 0;
-    if (!move && g_skipbase) { sel[0] = "-"; stage = 1; stage_list(1, NULL); }
-    else if (!move) stage_list(0, NULL);
+    const char *sel[4] = { NULL, NULL, NULL, NULL }; int stage = move ? ST_DEST : ST_BASE, cur = 0, top = 0, stick = 0; Uint32 stick_t = 0;
+    if (!move && g_skipbase) { sel[0] = "-"; stage = ST_UPD; stage_list(stage, sel); }
+    else if (!move) stage_list(ST_BASE, sel);
     int dcur = 0; for (int i = 0; i < g_nd; i++) if (!strcmp(g_dst[i].path, cfgd)) dcur = i;
-    for (;;) {   // elegir los tres archivos y el destino | pick the three files and the destination
-        if (stage == 3) {
+    for (;;) {   // elegir los cuatro archivos y el destino | pick the four files and the destination
+        if (stage == ST_DEST) {
             draw_dest(r, dcur, move);
             { const char *ms = getenv("DM_PREP_SHOT"); if (ms && *ms && move) { shot(r, ms); return 0; } }   // pruebas | tests
             int a = autot ? 5 : 0;
@@ -514,7 +521,7 @@ static int prepare_ui(SDL_Renderer *r, SDL_Window *w, const char *runsh, int mov
             if (a == 9) return 0;
             if (a == 1 && dcur > 0) dcur--; else if (a == 2 && dcur + 1 < g_nd) dcur++;
             else if (a == 5) break;
-            else if (a == 6) { if (move) return 0; stage = 2; stage_list(2, NULL); cur = top = 0; }
+            else if (a == 6) { if (move) return 0; stage = ST_KEYS; stage_list(stage, sel); cur = top = 0; }
             continue;
         }
         if (top > cur) top = cur; if (cur >= top + LIST_N) top = cur - LIST_N + 1;
@@ -525,8 +532,8 @@ static int prepare_ui(SDL_Renderer *r, SDL_Window *w, const char *runsh, int mov
         else { SDL_Event e; if (!SDL_WaitEventTimeout(&e, 100)) continue; a = ui_action(&e, &stick, &stick_t); }
         if (a == 9) return 0;
         if (a == 1 && cur > 0) cur--; else if (a == 2 && cur + 1 < g_nix) cur++;
-        else if (a == 5 && g_nix) { sel[stage] = g_fl[g_ix[cur]].path; stage++; cur = top = 0; if (stage < 3) stage_list(stage, stage == 1 ? sel[0] : NULL); }
-        else if (a == 6) { if (stage == 0 || (stage == 1 && g_skipbase)) return 0; stage--; stage_list(stage, stage == 1 ? sel[0] : NULL); cur = top = 0; }
+        else if (a == 5 && g_nix) { sel[stage] = g_fl[g_ix[cur]].path; stage++; cur = top = 0; if (stage < ST_DEST) stage_list(stage, sel); }
+        else if (a == 6) { if (stage == ST_BASE || (stage == ST_UPD && g_skipbase)) return 0; stage--; stage_list(stage, sel); cur = top = 0; }
     }
     const char *dest = g_dst[dcur].path;
     if (move && !strcmp(dest, cfgd)) return 0;   // mismo sitio: nada que hacer | same place: nothing to do
@@ -539,7 +546,7 @@ static int prepare_ui(SDL_Renderer *r, SDL_Window *w, const char *runsh, int mov
         else if (a == 6 || (a == 5 && c == 1)) return 0;
         else if (a == 5 || a == 7) break;
     }
-    LOG("launcher: %s — %s | %s | %s → %s", move ? "mover" : "preparar", move ? "-" : sel[0], move ? "-" : sel[1], move ? "-" : sel[2], dest);
+    LOG("launcher: %s — %s | %s | %s | %s → %s", move ? "mover" : "preparar", move ? "-" : sel[0], move ? "-" : sel[1], move ? "-" : sel[2], move ? "-" : sel[3], dest);
     char darg[1100]; snprintf(darg, sizeof darg, "--destino=%s", dest);
     int pfd[2]; if (pipe(pfd)) { LOG("launcher: pipe falló"); return 0; }
     pid_t pid = fork();
@@ -550,7 +557,7 @@ static int prepare_ui(SDL_Renderer *r, SDL_Window *w, const char *runsh, int mov
         setenv("D2R_UI", "1", 1); const char *ai = getenv("APPIMAGE"); if (ai && *ai) setenv("D2R_APPIMAGE", ai, 1);
         unsetenv("LD_LIBRARY_PATH"); unsetenv("LD_PRELOAD");   // lo que la AppImage pone para sí no debe llegar a podman / distrobox
         if (move) execl("/bin/bash", "bash", runsh, darg, (char *)NULL);
-        else execl("/bin/bash", "bash", runsh, darg, sel[0], sel[1], sel[2], (char *)NULL);
+        else execl("/bin/bash", "bash", runsh, darg, sel[0], sel[1], sel[2], sel[3], (char *)NULL);   // run.sh reconoce cada .nsp por dentro | run.sh identifies each .nsp by its contents
         _exit(127);
     }
     close(pfd[1]); if (pid < 0) { close(pfd[0]); LOG("launcher: fork falló"); return 0; }
@@ -734,7 +741,9 @@ static void local_ips(char *o, size_t n) {   // IPv4 de las interfaces activas, 
         char a[32]; inet_ntop(AF_INET, &((struct sockaddr_in *)p->ifa_addr)->sin_addr, a, sizeof a); size_t l = strlen(o); snprintf(o + l, n - l, "%s%s", l ? ", " : "", a); }
     freeifaddrs(ia); if (!o[0]) snprintf(o, n, g_es ? "sin red" : "no network");
 }
-typedef struct { char ip[32], name[17], plat[16]; int port, ingame, ely, busy, proto; Uint32 seen; } netgame_t;
+typedef struct { char ip[32], name[17], plat[16], ver[32]; int port, ingame, ely, busy, proto; Uint32 seen; } netgame_t;
+// ¿Se puede jugar con ella? mismo protocolo del puente y misma versión de D2R Vortex | same bridge protocol and same D2R Vortex version
+static int net_compat(const netgame_t *t) { return t->proto == DM_NET_PROTO && !strcmp(t->ver, DM_VORTEX_VERSION); }
 static int addr_parse(const char *s, int oct[4], int *port) {
     *port = 4000; int n = sscanf(s, "%d.%d.%d.%d:%d", &oct[0], &oct[1], &oct[2], &oct[3], port); if (n < 4) return 0;
     for (int i = 0; i < 4; i++) if (oct[i] < 0 || oct[i] > 255) return 0; return *port > 0 && *port < 65536;
@@ -773,9 +782,9 @@ static int join_ui(SDL_Renderer *r) {
     while (res < 0) {
         char m[160]; struct sockaddr_in from; socklen_t fl = sizeof from; ssize_t k;
         while (s >= 0 && (k = recvfrom(s, m, sizeof m - 1, 0, (struct sockaddr *)&from, &fl)) > 0) {
-            m[k] = 0; netgame_t t = {0}; char *f[8]; int nf = 0; for (char *q = strtok(m, "|"); q && nf < 8; q = strtok(NULL, "|")) f[nf++] = q;
+            m[k] = 0; netgame_t t = {0}; char *f[9]; int nf = 0; for (char *q = m; q && nf < 9; ) { f[nf++] = q; q = strchr(q, '|'); if (q) *q++ = 0; }   // campos vacíos cuentan (personaje sin nombre)
             if (nf < 6 || strcmp(f[0], "D2RV")) continue;
-            t.proto = atoi(f[1]); t.port = atoi(f[2]); t.ingame = atoi(f[3]); t.ely = atoi(f[4]); t.busy = atoi(f[5]); if (nf > 6) snprintf(t.name, sizeof t.name, "%s", f[6]); if (nf > 7) snprintf(t.plat, sizeof t.plat, "%s", f[7]);
+            t.proto = atoi(f[1]); t.port = atoi(f[2]); t.ingame = atoi(f[3]); t.ely = atoi(f[4]); t.busy = atoi(f[5]); if (nf > 6) snprintf(t.name, sizeof t.name, "%s", f[6]); if (nf > 7) snprintf(t.plat, sizeof t.plat, "%s", f[7]); if (nf > 8) snprintf(t.ver, sizeof t.ver, "%s", f[8]);
             inet_ntop(AF_INET, &from.sin_addr, t.ip, sizeof t.ip); t.seen = SDL_GetTicks(); int lo = !strncmp(t.ip, "127.", 4), j;
             for (j = 0; j < ng; j++) if (g[j].port == t.port && !strcmp(g[j].name, t.name) && (!strcmp(g[j].ip, t.ip) || lo || !strncmp(g[j].ip, "127.", 4))) break;   // la misma partida por bucle y por la red: una sola fila, con la IP de red
             if (j < ng) { if (lo && strncmp(g[j].ip, "127.", 4)) snprintf(t.ip, sizeof t.ip, "%s", g[j].ip); g[j] = t; } else if (ng < 8) g[ng++] = t; }
@@ -784,13 +793,14 @@ static int join_ui(SDL_Renderer *r) {
         SDL_SetRenderDrawColor(r, 18, 10, 9, 255); SDL_RenderClear(r);
         SDL_SetRenderDrawColor(r, 60, 14, 12, 255); SDL_Rect band = {0, 0, LW, 112}; SDL_RenderFillRect(r, &band);
         text(r, g_es ? "UNIRSE A UNA PARTIDA" : "JOIN A GAME", 60, 30, 5, gold);
-        text(r, g_es ? "Partidas en tu red local (se actualiza sola)" : "Games on your local network (updates by itself)", 64, 80, 2, grey);
+        { char sub[120]; snprintf(sub, sizeof sub, g_es ? "Partidas en tu red local (se actualiza sola)  -  tu versión: %s" : "Games on your local network (updates by itself)  -  your version: %s", DM_VORTEX_VERSION);
+          text(r, sub, 64, 80, 2, grey); }
         if (!ng) text(r, g_es ? "Buscando partidas..." : "Looking for games...", 64, 140, 3, dim);
         for (int j = 0; j < nrow; j++) {
-            int y = 140 + (ng ? 0 : 40) + j * 44; char row[200]; SDL_Color c = j == cur ? white : grey;
+            int y = 140 + (ng ? 0 : 40) + j * 44; char row[200]; SDL_Color c = j == cur ? white : grey; if (j < ng && !net_compat(&g[j])) c = dim;
             if (j < ng) { const netgame_t *t = &g[j];
                 snprintf(row, sizeof row, "%s  -  %s%s%s", t->name[0] ? t->name : (g_es ? "(sin personaje)" : "(no character)"), t->ely ? "Elysium" : (g_es ? "normal" : "normal"),
-                         !t->ingame ? (g_es ? "  (aún no ha entrado)" : "  (not in game yet)") : t->busy ? (g_es ? "  (llena)" : "  (full)") : "", t->proto != 1 ? (g_es ? "  (otra versión)" : "  (other version)") : ""); }
+                         !t->ingame ? (g_es ? "  (aún no ha entrado)" : "  (not in game yet)") : t->busy ? (g_es ? "  (llena)" : "  (full)") : "", ""); if (!net_compat(t)) { size_t L = strlen(row); snprintf(row + L, sizeof row - L, g_es ? "  (otra versión: %s)" : "  (other version: %s)", t->ver[0] ? t->ver : (g_es ? "antigua" : "old")); } }
             else if (j == ng) snprintf(row, sizeof row, g_es ? "Dirección manual: %s" : "Manual address: %s", g_net_addr);
             else snprintf(row, sizeof row, "%s", g_es ? "Volver" : "Back");
             if (j == cur) { SDL_SetRenderDrawColor(r, 70, 30, 22, 255); SDL_Rect hl = {40, y - 8, LW - 80, 40}; SDL_RenderFillRect(r, &hl); }
@@ -798,13 +808,14 @@ static int join_ui(SDL_Renderer *r) {
             if (j < ng) { char ip[48]; snprintf(ip, sizeof ip, "%s:%d", g[j].ip, g[j].port); text(r, ip, LW - 64 - text_w(ip, 2), y + 4, 2, dim); } }
         text(r, g_es ? "Arriba/abajo elegir  A unirse / editar  B volver" : "Up/down select  A join / edit  B back", 64, LH - 34, 2, dim);
         { const char *aj = getenv("DM_LAUNCHER_AUTOJOIN");   // pruebas: en cuanto hay una partida en curso, captura la lista y se une a ella | tests
-          if (aj && *aj && ng && g[0].ingame) { shot(r, aj); char j[64]; snprintf(j, sizeof j, "%s:%d", g[0].ip, g[0].port); setenv("DM_NET_JOIN", j, 1); res = 1; LOG("launcher: prueba: me uno a %s (%s)", j, g[0].name); continue; } }
+          if (aj && *aj && ng && g[0].ingame && net_compat(&g[0])) { shot(r, aj); char j[64]; snprintf(j, sizeof j, "%s:%d", g[0].ip, g[0].port); setenv("DM_NET_JOIN", j, 1); res = 1; LOG("launcher: prueba: me uno a %s (%s)", j, g[0].name); continue; } }
         SDL_RenderPresent(r);
         SDL_Event e; if (!SDL_WaitEventTimeout(&e, 250)) continue; int a = ui_action(&e, &stick, &st);
         if (a == 9) res = 0; else if (a == 6) res = 0;
         else if (a == 1) cur = (cur + nrow - 1) % nrow; else if (a == 2) cur = (cur + 1) % nrow;
         else if (a == 5 || a == 7) {
-            if (cur < ng) { char j[64]; snprintf(j, sizeof j, "%s:%d", g[cur].ip, g[cur].port); setenv("DM_NET_JOIN", j, 1); res = 1; }
+            if (cur < ng && !net_compat(&g[cur])) ;   // otra versión: no se puede unir (el anfitrión la rechazaría igual) | other version: can't join
+            else if (cur < ng) { char j[64]; snprintf(j, sizeof j, "%s:%d", g[cur].ip, g[cur].port); setenv("DM_NET_JOIN", j, 1); res = 1; }
             else if (cur == ng) { if (addr_edit(r)) { setenv("DM_NET_JOIN", g_net_addr, 1); res = 1; } }
             else res = 0; }
     }

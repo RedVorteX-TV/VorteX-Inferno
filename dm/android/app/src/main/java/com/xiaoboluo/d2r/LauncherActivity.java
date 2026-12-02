@@ -67,9 +67,11 @@ public class LauncherActivity extends Activity {
     private TextView gamesEmpty, hostInfo;
     private EditText addrEdit;
 
-    // Partidas anunciadas en la red local (D2RV|proto|puerto|en_partida|elysium|lleno|personaje|plataforma), por ip:puerto
+    // Partidas anunciadas en la red local (D2RV|proto|puerto|en_partida|elysium|lleno|personaje|plataforma|versión), por ip:puerto
     // Games announced on the local network, keyed by ip:port
-    private static final class Game { String ip, name, platform; int port, proto; boolean inGame, elysium, full; long seen; }
+    private static final class Game { String ip, name, platform, version = ""; int port, proto; boolean inGame, elysium, full; long seen;
+        // misma versión de D2R Vortex y mismo protocolo: si no, el anfitrión la rechazaría | same D2R Vortex version and protocol, or the host refuses
+        boolean compatible() { return proto == BuildConfig.DM_NET_PROTO && version.equals(BuildConfig.DM_VORTEX_VERSION); } }
     private final Map<String, Game> games = Collections.synchronizedMap(new LinkedHashMap<>());
     private volatile boolean listening;
     private DatagramSocket socket;
@@ -165,6 +167,7 @@ public class LauncherActivity extends Activity {
         joinPanel.addView(label(t("Partidas en tu red local (se actualiza sola)", "Games on your local network (updates by itself)"), 15, TEXT, false), gap(dp(8)));
         gamesList = new LinearLayout(this); gamesList.setOrientation(LinearLayout.VERTICAL); joinPanel.addView(gamesList);
         gamesEmpty = label(t("Buscando partidas…", "Looking for games…"), 14, DIM, false); joinPanel.addView(gamesEmpty);
+        joinPanel.addView(label(t("Tu versión: ", "Your version: ") + BuildConfig.DM_VORTEX_VERSION, 12, DIM, false));
         joinPanel.addView(label(t("O escribe la dirección (IP:puerto), por ejemplo por Tailscale o ZeroTier:",
                                   "Or type the address (IP:port), for example over Tailscale or ZeroTier:"), 14, DIM, false), gap(dp(10)));
         LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); row.setGravity(Gravity.CENTER_VERTICAL);
@@ -263,7 +266,7 @@ public class LauncherActivity extends Activity {
         if (f.length < 8 || !f[0].equals("D2RV")) return;
         Game g = new Game();
         try { g.proto = Integer.parseInt(f[1]); g.port = Integer.parseInt(f[2]); } catch (NumberFormatException e) { return; }
-        g.ip = ip; g.inGame = f[3].equals("1"); g.elysium = f[4].equals("1"); g.full = f[5].equals("1"); g.name = f[6]; g.platform = f[7]; g.seen = System.currentTimeMillis();
+        g.ip = ip; g.inGame = f[3].equals("1"); g.elysium = f[4].equals("1"); g.full = f[5].equals("1"); g.name = f[6]; g.platform = f[7]; if (f.length > 8) g.version = f[8]; g.seen = System.currentTimeMillis();
         games.put(ip + ":" + g.port, g);
     }
 
@@ -273,15 +276,16 @@ public class LauncherActivity extends Activity {
         synchronized (games) { games.values().removeIf(g -> now - g.seen > 4000); list.addAll(games.values()); }
         // No rehacer los botones si no ha cambiado nada (perdería el foco del mando) | don't rebuild unchanged rows (the controller would lose focus)
         StringBuilder sig = new StringBuilder();
-        for (Game g : list) sig.append(g.ip).append(g.port).append(g.inGame).append(g.full).append(g.name).append(';');
+        for (Game g : list) sig.append(g.ip).append(g.port).append(g.inGame).append(g.full).append(g.name).append(g.version).append(';');
         if (sig.toString().equals(gamesList.getTag())) return;
         gamesList.setTag(sig.toString());
         gamesList.removeAllViews();
         gamesEmpty.setVisibility(list.isEmpty() ? View.VISIBLE : View.GONE);
         for (Game g : list) {
             String state = g.full ? t("llena", "full") : g.inGame ? t("en partida", "in game") : t("en el menú", "in the menu");
-            Button bt = button((g.name.isEmpty() ? "?" : g.name) + "  ·  " + g.ip + ":" + g.port + "  ·  " + g.platform + "  ·  " + state + (g.elysium ? "  ·  Elysium" : ""), false);
-            bt.setEnabled(!g.full);
+            Button bt = button((g.name.isEmpty() ? "?" : g.name) + "  ·  " + g.ip + ":" + g.port + "  ·  " + g.platform + "  ·  " + state + (g.elysium ? "  ·  Elysium" : "")
+                    + (g.compatible() ? "" : "  ·  " + t("otra versión: ", "other version: ") + (g.version.isEmpty() ? t("antigua", "old") : g.version)), false);
+            bt.setEnabled(!g.full && g.compatible());
             bt.setOnClickListener(v -> play(null, g.ip + ":" + g.port));
             gamesList.addView(bt, gap(dp(6)));
         }

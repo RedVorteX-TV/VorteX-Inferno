@@ -3,7 +3,7 @@
 #  D2R Vortex para Linux ARM64 (ArmadaOS / AYN Odin 3) — instalador todo en uno
 #
 #  Uso:   bash run.sh                                   (busca tus .nsp y prod.keys y te pregunta)
-#         bash run.sh base.nsp update.nsp prod.keys     (o dándoselos directamente)
+#         bash run.sh base.nsp update.nsp dlc.nsp prod.keys   (o dándoselos directamente, en cualquier orden)
 #         bash run.sh --destino                         (volver a elegir dónde se instala: memoria interna o tarjeta SD)
 #         bash run.sh --destino=/run/media/…/SD         (o decírselo directamente; --destino=interna para la memoria interna)
 #
@@ -14,7 +14,8 @@
 #  Hace, en orden (si se corta, vuelve a ejecutarlo y sigue donde iba):
 #    1. Crea un contenedor toolbox/distrobox "d2r" (Fedora) e instala lo necesario (incluye hactool)
 #    2. Saca el código del port (va dentro de este archivo)
-#    E. Extrae de TUS .nsp (juego base + actualización 1.0.35.0) con TUS prod.keys: ExeFS + RomFS
+#    E. Comprueba TU DLC Reign of the Warlock y extrae de TUS .nsp (juego base + actualización 1.0.35.0)
+#       con TUS prod.keys: ExeFS + RomFS
 #    3. Genera el paquete de importación a partir de esos archivos
 #    4. Comprueba la reescritura del juego (tiene que salir todo OK)
 #    5. Construye la AppImage
@@ -225,14 +226,23 @@ OLDGH=$(cfg_get DM_HOME); [ -z "$OLDGH" ] && [ -d "$HOME/Games/D2R/D2R Mobile" ]
 if [ -n "$OLDGH" ] && [ -d "$OLDGH" ] && [ "$OLDGH" != "$GH" ] && ! [ -e "$GH" ]; then mkdir -p "$(dirname "$GH")"; mover "$OLDGH" "$GH"; fi
 ok "destino: $([ "$DESTINO" = interna ] && echo "memoria interna" || echo "$DESTINO") — datos en $(readlink -f "$DATOS" 2>/dev/null || echo "$DATOS"), partidas en $GH"
 
-# ---------------------------------------------------------------- E. extraer de tus .nsp
+# ---------------------------------------------------------------- E. extraer de tus .nsp y comprobar el DLC
+# Hacen falta tres .nsp tuyos: el juego base, la actualización 1.0.35.0 y el DLC Reign of the Warlock. Se reconocen por lo
+# que llevan dentro (nsp_ident.py lee las cabeceras con tu header_key), así que da igual el orden o cómo se llamen.
+# El DLC es solo el pase de la expansión (~100 KB; su contenido ya viene en el juego base): se comprueba que sea el de
+# Diablo II: Resurrected (título 0100726014353001) y se apunta en $DLCOK. Si el juego ya estaba extraído de antes y aún
+# no se había comprobado el DLC, solo se pide el DLC.
 UPD=$DM_ROOT/data/switch/3.4.95035/Update
 OLDUPD=$DM_ROOT/data/switch/3.3.94012/Update   # extracción de la 1.0.34.0 (versión anterior del port)
-if [ -f "$UPD/ExeFS/main" ] && [ -f "$UPD/RomFS/data/build_manifest.psv" ]; then
-  say "Paso E — los archivos del juego ya estaban extraídos ($UPD)"
+DLCOK=$DM_ROOT/data/switch/3.4.95035/dlc-warlock.ok
+NEED_X=1; [ -f "$UPD/ExeFS/main" ] && [ -f "$UPD/RomFS/data/build_manifest.psv" ] && NEED_X=0
+NEED_D=1; [ -f "$DLCOK" ] && NEED_D=0
+if [ $NEED_X = 0 ] && [ $NEED_D = 0 ]; then
+  say "Paso E — los archivos del juego ya estaban extraídos ($UPD) y el DLC Reign of the Warlock comprobado"
 else
+  [ $NEED_X = 0 ] && say "Paso E — los archivos del juego ya estaban extraídos; falta comprobar tu DLC Reign of the Warlock"
   free=$(gb_free "$(readlink -f "$DATOS")")
-  [ "$DESTINO" = interna ] || [ "$(gb_free "$HOME")" -ge 3 ] || die "en la memoria interna hacen falta al menos 3 GB libres (herramientas y paquete)"
+  [ $NEED_X = 0 ] || [ "$DESTINO" = interna ] || [ "$(gb_free "$HOME")" -ge 3 ] || die "en la memoria interna hacen falta al menos 3 GB libres (herramientas y paquete)"
   pick() {   # pick <patrón> <qué>  → elige un archivo de los encontrados
     local pat=$1 what=$2 i n; local -a L
     mapfile -t L < <(for b in "$PWD" "$(dirname "$(readlink -f "$0")")" "$HOME" /run/media /media /mnt /var/mnt; do [ -d "$b" ] && find "$b" -maxdepth 6 -type f -iname "$pat" 2>/dev/null; done | grep -v "$W" | sort -u)
@@ -246,28 +256,20 @@ else
   # Dónde está cada dato del juego base dentro de tu extracción lo dice una tabla que va con el port (solo nombres de
   # archivo y posiciones); si está a mano el .nsp de la 1.0.34 se usa ese en su lugar.
   MODO=completo; OLDNSP=
-  if [ -f "$OLDUPD/ExeFS/main" ] && [ -f "$OLDUPD/RomFS/data/build_manifest.psv" ]; then
+  if [ $NEED_X = 1 ] && [ -f "$OLDUPD/ExeFS/main" ] && [ -f "$OLDUPD/RomFS/data/build_manifest.psv" ]; then
     OLDNSP=${D2R_OLDNSP:-}
     [ -n "$OLDNSP" ] || OLDNSP=$(for b in "$PWD" "$(dirname "$(readlink -f "$0")")" "$HOME" /run/media /media /mnt /var/mnt; do [ -d "$b" ] && find "$b" -maxdepth 6 -type f -iname '*.nsp' 2>/dev/null; done | grep -v "$W" | grep -i -E 'v2228224|1\.0\.34' | head -1)
     [ -n "$OLDNSP" ] && [ -f "$OLDNSP" ] || OLDNSP=
     MODO=actualizar
   fi
-  if [ $# -ge 3 ]; then NSP_B=$1; NSP_U=$2; KEYS=$3
-  elif [ $# -eq 2 ] && [ $MODO = actualizar ]; then NSP_B=-; NSP_U=$1; KEYS=$2
-  elif [ -n "${D2R_UI:-}" ]; then die "faltan el .nsp de la actualización o el prod.keys"
-  else
-    if [ $MODO = actualizar ]; then
-      say "Tienes extraída la 1.0.34: solo hace falta la actualización 1.0.35 (no el juego base)"; NSP_B=-
-    else NSP_B=$(pick '*.nsp' "el .nsp del JUEGO BASE"); fi
-    NSP_U=$(pick '*.nsp' "el .nsp de la ACTUALIZACIÓN 1.0.35.0 (suele llevar v2293760)"); KEYS=$(pick 'prod.keys' "tu prod.keys")
+  # Argumentos: los paquetes (.nsp / .xci) en cualquier orden y el prod.keys
+  KEYS=; PK=()
+  for a in "$@"; do case "$a" in -) ;; *.nsp|*.NSP|*.xci|*.XCI) PK+=("$a");; *) KEYS=$a;; esac; done   # «-» = sin juego base (launcher)
+  if [ -z "$KEYS" ]; then
+    [ -z "${D2R_UI:-}" ] || die "falta el prod.keys"
+    KEYS=$(pick 'prod.keys' "tu prod.keys")
   fi
-  [ "$NSP_B" = - ] || [ $MODO = completo ] || say "Tienes extraída la 1.0.34: no hace falta el juego base, solo la actualización"
-  for f in "$NSP_U" "$KEYS"; do [ -f "$f" ] || die "no existe: $f"; done
-  if [ $MODO = completo ]; then
-    [ "$NSP_B" != - ] && [ -f "$NSP_B" ] || die "falta el .nsp del juego base"
-    [ "$(readlink -f "$NSP_B")" != "$(readlink -f "$NSP_U")" ] || die "has elegido el mismo .nsp dos veces"
-    [ "$free" -ge 20 ] || die "solo hay ${free} GB libres en $(readlink -f "$DATOS"); hacen falta ~20 GB (elige otro sitio con: bash run.sh --destino)"
-  fi
+  [ -f "$KEYS" ] || die "no existe: $KEYS"
   mkdir -p "$DM_ROOT"
   # Copia privada de tus claves (en /tmp, solo legible por ti, se borra al acabar); si hactool aún se queja de
   # alguna línea, se quita esa también y se reintenta. Tu prod.keys original no se toca.
@@ -277,7 +279,44 @@ else
   # con sus fuentes); sin finales de línea de Windows (\r), que hacen que hactool vea longitudes incorrectas.
   tr -d '\r' < "$KEYS" | grep -i -E '^[[:space:]]*(header_key|header_kek_source|header_key_source|aes_kek_generation_source|aes_key_generation_source|key_area_key_application_(source|[0-9a-f]{2})|titlekek_(source|[0-9a-f]{2})|master_key_[0-9a-f]{2})[[:space:]]*=' > "$KC"
   [ -s "$KC" ] || die "tu prod.keys no tiene las claves necesarias (header_key, master_key_XX…)"
-  if [ $MODO = actualizar ]; then
+  # Qué es cada paquete, por dentro | what each package is, from its contents
+  NSP_B=; NSP_U=; NSP_D=
+  clasifica() {   # clasifica <paquete>…  → NSP_B / NSP_U / NSP_D
+    local role ids p
+    while IFS=$'\t' read -r role ids p; do
+      [ -n "$p" ] || die "${role:-no se pudieron leer los paquetes}"
+      case "$role" in
+        base|xci) NSP_B=$p; ok "juego base: $(basename "$p")";;
+        update)   NSP_U=$p; ok "actualización: $(basename "$p")";;
+        warlock)  NSP_D=$p; ok "DLC Reign of the Warlock: $(basename "$p")";;
+        error)    die "no puedo leer $(basename "$p"): $ids";;
+        *)        say "$(basename "$p") no es de Diablo II: Resurrected ni de su DLC (título $ids): lo ignoro";;
+      esac
+    done < <(python3 -I "$SRC/dm/tools/nsp_ident.py" --keys "$KC" "$@" 2>&1)
+  }
+  [ ${#PK[@]} -eq 0 ] || clasifica "${PK[@]}"
+  falta() {   # falta <variable> <qué>: si no se dio, lo pide (con terminal) o falla (desde el launcher)
+    [ -z "${!1}" ] || return 0
+    [ -z "${D2R_UI:-}" ] || die "falta $2"
+    local f; f=$(pick '*.nsp' "$2"); [ -f "$f" ] || die "no existe: $f"; clasifica "$f"
+    [ -n "${!1}" ] || die "$(basename "$f") no es $2"
+  }
+  if [ $NEED_X = 1 ]; then
+    if [ $MODO = actualizar ]; then say "Tienes extraída la 1.0.34: no hace falta el juego base, solo la actualización"; NSP_B=-
+    else falta NSP_B "el .nsp del JUEGO BASE"; fi
+    case "$NSP_B" in *.xci|*.XCI) ;; *) falta NSP_U "el .nsp de la ACTUALIZACIÓN 1.0.35.0 (suele llevar v2293760)";; esac
+  fi
+  if [ $NEED_D = 1 ]; then
+    falta NSP_D "el .nsp del DLC Reign of the Warlock (título 0100726014353001: este port necesita que tengas la expansión; vuélcala de tu Switch como el juego)"
+    mkdir -p "$(dirname "$DLCOK")" && printf 'TITULO=0100726014353001\nNSP=%s\nFECHA=%s\n' "$(basename "$NSP_D")" "$(date -Iseconds)" > "$DLCOK" || die "no puedo guardar $DLCOK"
+    ok "DLC Reign of the Warlock comprobado"
+  fi
+  if [ $NEED_X = 1 ] && [ $MODO = completo ] && [ -n "$NSP_U" ]; then
+    [ "$(readlink -f "$NSP_B")" != "$(readlink -f "$NSP_U")" ] || die "has elegido el mismo .nsp dos veces"
+  fi
+  [ $NEED_X = 0 ] || [ $MODO = actualizar ] || [ "$free" -ge 20 ] || die "solo hay ${free} GB libres en $(readlink -f "$DATOS"); hacen falta ~20 GB (elige otro sitio con: bash run.sh --destino)"
+  if [ $NEED_X = 0 ]; then :
+  elif [ $MODO = actualizar ]; then
     say "Paso E — actualizando tu extracción 1.0.34 a la 1.0.35 (sin el juego base)"
     [ -n "$OLDNSP" ] && say "  1.0.34 de referencia: $OLDNSP"
     mkdir -p "$(dirname "$UPD")"
@@ -285,7 +324,7 @@ else
       ${OLDNSP:+--old-nsp "$OLDNSP"} --out "$UPD" 2>&1 | tee "$KC.out" | tee -a "$LOG"; rc=${PIPESTATUS[0]}
     if [ $rc -ne 0 ]; then
       grep -q -i 'wrong version\|otro juego\|another game' "$KC.out" && die "esa actualización no es de Diablo II Resurrected"
-      die "no se pudo actualizar desde la 1.0.34 (mira el mensaje de arriba). Alternativa: dale también el juego base: bash run.sh base.nsp actualización.nsp prod.keys"
+      die "no se pudo actualizar desde la 1.0.34 (mira el mensaje de arriba). Alternativa: dale también el juego base: bash run.sh base.nsp actualización.nsp dlc.nsp prod.keys"
     fi
     # comprobación de versión como en la extracción normal
     [ "$(sha256sum "$UPD/ExeFS/main" | cut -c1-64)" = bfe6f4d733ca56b9ca52fdda108f33284337b63d8490d166acc06d63aa2b4b5a ] || {
@@ -295,7 +334,7 @@ else
   say "Paso E — extrayendo el juego de tus .nsp"
   ulimit -s unlimited 2>/dev/null || ulimit -s 524288 2>/dev/null   # la lectura BKTR de hactool es recursiva
   for intento in $(seq 1 30); do
-    bash "$SRC/dm/tools/extract_game.sh" "$NSP_B" "$NSP_U" "$KC" 2>&1 | tee "$KC.out" | tee -a "$LOG"; rc=${PIPESTATUS[0]}
+    bash "$SRC/dm/tools/extract_game.sh" "$NSP_B" ${NSP_U:+"$NSP_U"} "$KC" 2>&1 | tee "$KC.out" | tee -a "$LOG"; rc=${PIPESTATUS[0]}
     out=$(cat "$KC.out")
     [ $rc -eq 0 ] && break
     bad=$(echo "$out" | grep -o '[A-Za-z0-9_]* in [^ ]* has the wrong length' | head -1 | cut -d' ' -f1)

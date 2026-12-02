@@ -152,7 +152,16 @@ Cambios fuera de esta carpeta: `tools/patch_nso.py` (objetivo `linux`), `tools/d
 
 ## Preparar el juego desde la AppImage
 
-Si la AppImage lleva dentro su `run.sh` (`build_appimage.sh --runsh`) y no encuentra paquete de importación, el launcher abre la pantalla **Preparar juego**: eliges con el mando el `.nsp` base, el de la actualización y tu `prod.keys` (los busca en tu carpeta personal y en la SD), y ejecuta ese `run.sh` sin terminal mostrando su avance. Al acabar abre la AppImage instalada en `~/Games/D2R`. `DM_RUNSH=<ruta>` usa otro `run.sh` (pruebas).
+Si la AppImage lleva dentro su `run.sh` (`build_appimage.sh --runsh`) y no encuentra paquete de importación, el launcher abre la pantalla **Preparar juego**: eliges con el mando el `.nsp` base, el de la actualización, el del **DLC Reign of the Warlock** y tu `prod.keys` (los busca en tu carpeta personal y en la SD), y ejecuta ese `run.sh` sin terminal mostrando su avance. Al acabar abre la AppImage instalada en `~/Games/D2R`. `DM_RUNSH=<ruta>` usa otro `run.sh` (pruebas).
+
+**El DLC Reign of the Warlock es obligatorio.** En Switch es solo el pase de la expansión (un `.nsp` pequeño, título
+`0100726014353001`; el contenido ya viene en el juego base), pero hace falta tenerlo: `run.sh` lo pide junto al juego y lo comprueba
+por dentro con `dm/tools/nsp_ident.py` (lee las cabeceras con tu `header_key`), así que los `.nsp` pueden ir en cualquier orden
+(`bash run.sh base.nsp update.nsp dlc.nsp prod.keys`). Queda apuntado en `~/dm-work/data/switch/3.4.95035/dlc-warlock.ok`; si el
+juego ya estaba extraído de antes, solo se pide el DLC.
+
+El script de `run.sh` está en `dm/linux/tools/installer_head.sh`; `dm/linux/tools/make_installer.sh` lo arma con el código del
+commit dentro, y `build_appimage.sh … --runsh <ese run.sh>` lo mete en la AppImage.
 
 ## Dónde se instala
 
