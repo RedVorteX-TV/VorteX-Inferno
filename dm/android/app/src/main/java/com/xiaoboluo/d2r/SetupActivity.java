@@ -27,16 +27,17 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
 public class SetupActivity extends Activity {
-    private static final int PICK = 41;
+    private static final int PICK = 41, PICK_DIR = 42;
     private static final int RED = 0xffc0392b, BG = 0xff120d0b, PANEL = 0xff1e1714, TEXT = 0xffeadfd6, DIM = 0xff9c8f86, OK = 0xff7fd07f, BAD = 0xffe0705f;
     private static final String[] ROLES = {SetupService.BASE, SetupService.UPDATE, SetupService.DLC, SetupService.KEYS};
 
     private SharedPreferences sp;
-    private LinearLayout rows, progressPanel;
+    private LinearLayout rows, progressPanel, where;
     private TextView status, phaseText, detailText;
     private ProgressBar bar;
     private Button pick, go, cancel, play;
@@ -57,7 +58,7 @@ public class SetupActivity extends Activity {
         refreshRows();
     }
 
-    @Override protected void onResume() { super.onResume(); ui.post(poll); }
+    @Override protected void onResume() { super.onResume(); if (where != null) showWhere(); ui.post(poll); }
     @Override protected void onPause() { ui.removeCallbacks(poll); super.onPause(); }
 
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
@@ -110,6 +111,15 @@ public class SetupActivity extends Activity {
         fp.addView(br, gap(dp(10)));
         if (again) fp.setVisibility(View.GONE);
 
+        // Dónde instalarlo | where to install it
+        LinearLayout wp = panel(); root.addView(wp, gap(dp(12)));
+        wp.addView(label(t("Dónde instalarlo", "Where to install it"), 18, TEXT, true));
+        wp.addView(label(t("Los datos del juego ocupan unos 9 GB. El paquete (~0,7 GB) va siempre en la memoria interna.",
+                           "The game data takes about 9 GB. The pack (~0.7 GB) always goes on internal storage."), 13, DIM, false));
+        where = new LinearLayout(this); where.setOrientation(LinearLayout.VERTICAL); wp.addView(where, gap(dp(6)));
+        if (again) wp.setVisibility(View.GONE);
+        showWhere();
+
         root.addView(label(t("Hacen falta unos 10 GB libres. Tarda entre 10 y 30 minutos según el móvil; puedes salir de la app mientras (sigue en segundo plano). Nada sale de tu teléfono.",
                              "About 10 GB of free space is needed. It takes 10 to 30 minutes depending on the phone; you can leave the app meanwhile (it keeps going). Nothing leaves your phone."), 13, DIM, false), gap(dp(10)));
 
@@ -134,6 +144,53 @@ public class SetupActivity extends Activity {
         back.setOnClickListener(v -> { startActivity(new Intent(this, LauncherActivity.class)); finish(); });
         root.addView(back, gap(dp(18)));
         return scroll;
+    }
+
+    // Opciones: carpeta privada de la app en cada almacenamiento (memoria interna, tarjeta SD…) y «Otra carpeta…»
+    // Options: the app's private folder on each storage volume (internal, SD card…) and "Another folder…"
+    private void showWhere() {
+        where.removeAllViews();
+        File cur = GameSetup.dataRoot(this);
+        File[] vols = getExternalFilesDirs(null);
+        boolean custom = !GameSetup.privateRoot(this, cur);
+        for (int i = 0; i < vols.length; i++) {
+            File v = vols[i];
+            if (v == null) continue;
+            boolean removable = i > 0 && android.os.Environment.isExternalStorageRemovable(v);
+            String name = i == 0 ? t("Memoria interna", "Internal storage") : removable ? t("Tarjeta SD", "SD card") : t("Almacenamiento ", "Storage ") + (i + 1);
+            boolean sel = !custom && cur != null && cur.getAbsolutePath().equals(v.getAbsolutePath());
+            Button b = button((sel ? "●  " : "○  ") + name + "  ·  " + GameSetup.gb(v.getUsableSpace()) + t(" libres", " free"), sel);
+            b.setOnClickListener(x -> { sp.edit().putString(GameSetup.ROOT, v.getAbsolutePath()).apply(); showWhere(); });
+            where.addView(b, gap(dp(6)));
+        }
+        Button other = button((custom ? "●  " + cur.getAbsolutePath() + "  ·  " + GameSetup.gb(cur.getParentFile() == null ? 0 : cur.getParentFile().getUsableSpace()) + t(" libres", " free")
+                                      : "○  " + t("Otra carpeta…", "Another folder…")), custom);
+        other.setOnClickListener(x -> {
+            if (!android.os.Environment.isExternalStorageManager()) {
+                status.setTextColor(DIM);
+                status.setText(t("Para usar otra carpeta, dale a D2R Vortex el permiso de acceso a todos los archivos y vuelve a pulsar «Otra carpeta…».",
+                                 "To use another folder, give D2R Vortex all-files access and tap \"Another folder…\" again."));
+                startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getPackageName())));
+                return;
+            }
+            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_DIR);
+        });
+        where.addView(other, gap(dp(6)));
+        if (custom) where.addView(label(t("Se crea la carpeta «D2R Vortex» dentro. Esta carpeta no se borra al desinstalar la app.",
+                                          "A \"D2R Vortex\" folder is created inside. It is not removed when the app is uninstalled."), 12, DIM, false));
+        else where.addView(label(t("Carpeta privada de la app: no necesita permisos; se borra si desinstalas la app.",
+                                   "The app's private folder: no permissions needed; it is removed if you uninstall the app."), 12, DIM, false));
+    }
+
+    // content://…/tree/primary:Juegos → /storage/emulated/0/Juegos ; tree/1234-ABCD:Juegos → /storage/1234-ABCD/Juegos
+    private static File treePath(Uri tree) {
+        try {
+            String id = android.provider.DocumentsContract.getTreeDocumentId(tree);
+            int c = id.indexOf(':');
+            String vol = c < 0 ? id : id.substring(0, c), rel = c < 0 ? "" : id.substring(c + 1);
+            File base = vol.equalsIgnoreCase("primary") ? android.os.Environment.getExternalStorageDirectory() : new File("/storage/" + vol);
+            return rel.isEmpty() ? base : new File(base, rel);
+        } catch (Exception e) { return null; }
     }
 
     private String roleName(String role) {
@@ -168,6 +225,15 @@ public class SetupActivity extends Activity {
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == PICK_DIR && res == RESULT_OK && data != null && data.getData() != null) {
+            File dir = treePath(data.getData());
+            File root = dir == null ? null : new File(dir, "D2R Vortex");
+            if (root == null || !(root.isDirectory() || root.mkdirs()) || !root.canWrite()) {
+                status.setTextColor(BAD); status.setText(t("No puedo escribir en esa carpeta. Elige otra.", "Cannot write to that folder. Pick another one."));
+            } else { sp.edit().putString(GameSetup.ROOT, root.getAbsolutePath()).apply(); status.setText(""); }
+            showWhere();
+            return;
+        }
         if (req != PICK || res != RESULT_OK || data == null) return;
         List<Uri> uris = new ArrayList<>();
         if (data.getClipData() != null) for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
@@ -243,6 +309,7 @@ public class SetupActivity extends Activity {
         cancel.setVisibility(active ? View.VISIBLE : View.GONE);
         play.setVisibility(ph == SetupService.Phase.DONE ? View.VISIBLE : View.GONE);
         pick.setEnabled(!active);
+        for (int i = 0; i < where.getChildCount(); i++) where.getChildAt(i).setEnabled(!active);
         go.setVisibility(ph == SetupService.Phase.DONE ? View.GONE : View.VISIBLE);
         go.setText(ph == SetupService.Phase.FAILED || ph == SetupService.Phase.CANCELLED ? t("Reintentar (sigue donde se quedó)", "Retry (continues where it stopped)") : go.getText());
         refreshRows();

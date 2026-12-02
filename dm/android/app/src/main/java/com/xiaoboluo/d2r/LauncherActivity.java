@@ -229,9 +229,47 @@ public class LauncherActivity extends Activity {
         Button yt = button(t("▶  Canal de YouTube: RedVorteX-TV", "▶  YouTube channel: RedVorteX-TV"), false);
         yt.setOnClickListener(v -> { try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(YOUTUBE))); } catch (android.content.ActivityNotFoundException ignored) { } });
         root.addView(yt, gap(dp(10)));
+        // Desinstalar el juego (lo preparado en el teléfono; las partidas se conservan salvo que se pida) | uninstall the prepared game
+        if (!SetupService.running && (GameSetup.packReady(this) || GameSetup.dataReady(this) || new java.io.File(getFilesDir(), "dm").exists()
+                || new java.io.File(getFilesDir(), "exefs").exists() || new java.io.File(getFilesDir(), "setup").exists())) {
+            Button un = button(t("Desinstalar el juego", "Uninstall the game"), false);
+            un.setOnClickListener(v -> confirmUninstall());
+            root.addView(un, gap(dp(10)));
+        }
         root.addView(label(t("D2R Vortex no está afiliado a Blizzard Entertainment ni a Nintendo. No incluye nada del juego.",
                              "D2R Vortex is not affiliated with Blizzard Entertainment or Nintendo. It includes no game content."), 12, DIM, false), gap(dp(14)));
         return scroll;
+    }
+
+    private void confirmUninstall() {
+        java.io.File root = GameSetup.dataRoot(this);
+        android.widget.CheckBox saves = new android.widget.CheckBox(this);
+        saves.setText(t("Borrar también mis partidas guardadas", "Also delete my saved games"));
+        saves.setPadding(dp(8), dp(8), dp(8), dp(8));
+        LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setPadding(dp(20), dp(8), dp(20), 0);
+        box.addView(saves);
+        new android.app.AlertDialog.Builder(this)
+            .setTitle(t("¿Desinstalar el juego?", "Uninstall the game?"))
+            .setMessage(t("Se borran el juego preparado y los datos extraídos (" + (root == null ? "" : root.getAbsolutePath()) + "), unos 10 GB. "
+                          + "Tus .nsp y tu prod.keys no se tocan. La app sigue instalada; para volver a jugar, «Preparar el juego».",
+                          "The prepared game and the extracted data (" + (root == null ? "" : root.getAbsolutePath()) + "), about 10 GB, are deleted. "
+                          + "Your .nsp files and prod.keys are not touched. The app stays installed; to play again, \"Prepare the game\"."))
+            .setView(box)
+            .setNegativeButton(t("Cancelar", "Cancel"), null)
+            .setPositiveButton(t("Desinstalar", "Uninstall"), (d, w) -> {
+                boolean alsoSaves = saves.isChecked();
+                new Thread(() -> {
+                    String err = null;
+                    try { GameSetup.uninstall(this, alsoSaves); } catch (Exception e) { err = e.getMessage(); }
+                    String fail = err;
+                    ui.post(() -> {
+                        android.widget.Toast.makeText(this, fail == null ? t("Juego desinstalado.", "Game uninstalled.") : t("No se pudo borrar todo: ", "Could not delete everything: ") + fail,
+                                                      android.widget.Toast.LENGTH_LONG).show();
+                        recreate();
+                    });
+                }, "d2rv-uninstall").start();
+            })
+            .show();
     }
 
     private LinearLayout updatePanel;

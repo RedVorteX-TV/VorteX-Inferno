@@ -178,9 +178,21 @@ public class SetupService extends Service {
     // Extracted before: after an app update only the steps are redone, without asking for the .nsp files again
     static boolean extracted(Context c) { return GameSetup.dataReady(c) && new File(exefs(c), "main").isFile() && new File(exefs(c), "sdk").isFile(); }
 
+    // El paquete y las herramientas van siempre en la memoria interna (~1,5 GB mientras se prepara) | the pack and tools always use internal storage
+    private void checkInternal() throws Fail {
+        long free = getFilesDir().getUsableSpace();
+        if (free < (1500L << 20))
+            throw new Fail(t("La memoria interna necesita unos 1,6 GB libres para preparar el juego (hay " + GameSetup.gb(free) + "), aunque los datos vayan a otro sitio.",
+                             "Internal storage needs about 1.6 GB free to prepare the game (there is " + GameSetup.gb(free) + "), even if the data goes elsewhere."));
+    }
+
     private void run() throws Exception {
         File work = GameSetup.work(this), data = GameSetup.data(this), exefs = exefs(this);
         if (data == null) throw new Fail(t("No hay almacenamiento disponible.", "No storage available."));
+        if (!GameSetup.privateRoot(this, GameSetup.dataRoot(this)) && !android.os.Environment.isExternalStorageManager())
+            throw new Fail(t("Para instalar en esa carpeta hace falta el permiso de acceso a todos los archivos. Dáselo o elige otra ubicación.",
+                             "Installing in that folder needs all-files access. Grant it or choose another location."));
+        if (extracted(this)) checkInternal();
         for (File d : new File[]{work, data, exefs}) if (!d.isDirectory() && !d.mkdirs()) throw new Fail(t("No puedo crear las carpetas de trabajo.", "Cannot create the work folders."));
         if (!extracted(this)) {
             SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
@@ -220,9 +232,10 @@ public class SetupService extends Service {
         if (j != null) for (String l : j.split("\n")) if (!l.isEmpty()) done.add(l);
         long need = 0; for (Map.Entry<String, Long> e : size.entrySet()) if (!done.contains(e.getKey())) need += e.getValue();
         long free = data.getUsableSpace();
-        if (free < need + (1500L << 20))
-            throw new Fail(t(String.format(Locale.ROOT, "No hay espacio suficiente: hacen falta unos %.1f GB libres y hay %.1f GB.", (need + (1500L << 20)) / 1e9, free / 1e9),
-                             String.format(Locale.ROOT, "Not enough space: about %.1f GB free is needed and there is %.1f GB.", (need + (1500L << 20)) / 1e9, free / 1e9)));
+        if (free < need + (200L << 20))
+            throw new Fail(t("No hay espacio suficiente donde has elegido instalarlo: hacen falta unos " + GameSetup.gb(need + (200L << 20)) + " libres y hay " + GameSetup.gb(free) + ".",
+                             "Not enough space where you chose to install it: about " + GameSetup.gb(need + (200L << 20)) + " free is needed and there is " + GameSetup.gb(free) + "."));
+        checkInternal();
         try (ParcelFileDescriptor base = open(BASE); ParcelFileDescriptor upd = open(UPDATE)) {
             String[] err = new String[1];
             long h = PackReader.nativeOpen(base.getFd(), upd.getFd(), keys, null, err);

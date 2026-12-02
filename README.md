@@ -72,7 +72,8 @@ The APK prepares the game by itself on the phone, like "Prepare the game" on Lin
 4. Tap **"Prepare the game"**. It extracts the game from your `.nsp` files checking every file, adapts the program for Android, generates the interface and translates the shaders. It takes 10 to 30 minutes depending on the phone and keeps going if you leave the app.
 5. When it is done, go back to the launcher and tap **Play**.
 
-- About **10 GB of free space** is needed. The game stays in the app's private folder (no "all files" permission needed). Afterwards you can delete your `.nsp` files from the phone.
+- About **10 GB of free space** is needed. Before starting you choose **where to install it**: internal storage or SD card (the app's private folder, no special permissions) or another folder (asks for "all files" access). The pack (~0.7 GB) always goes on internal storage. Afterwards you can delete your `.nsp` files from the phone.
+- **Uninstall the game:** button in the launcher. It deletes the prepared game and the extracted data; your saves are kept unless you tick the option.
 - When you **update the app** you do not pick the `.nsp` files again: if needed, it only rebuilds the pack in a few minutes.
 - If it stops (out of space, cancelled…), retrying continues where it stopped.
 - **Advanced alternative:** you can still make the pack on Linux with `bash ~/d2r-build/src/dm/linux/tools/android_pack.sh` (or on a PC with `dm/tools/d2rm_android.py`), copy the `S2X` folder into `Download/` and use "play anyway" in the launcher.

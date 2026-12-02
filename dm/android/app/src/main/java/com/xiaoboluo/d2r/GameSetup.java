@@ -20,8 +20,55 @@ final class GameSetup {
 
     static File runtime(Context c) { return new File(c.getFilesDir(), "dm"); }
     static File work(Context c) { return new File(c.getFilesDir(), "setup"); }
-    static File dataRoot(Context c) { File e = c.getExternalFilesDir(null); return e == null ? null : e; }
+    // Dónde van los datos del juego (~9 GB): lo elige el jugador en «Preparar el juego» (SetupActivity). Por defecto la carpeta privada de la
+    // app en la memoria interna; también la de la tarjeta SD, o una carpeta cualquiera («<carpeta>/D2R Vortex», necesita el permiso de todos
+    // los archivos). El paquete (files/dm, ~0,7 GB) y el ExeFS van siempre en la memoria interna.
+    // Where the game data (~9 GB) goes: chosen by the player in SetupActivity. Default: the app's private folder on internal storage; also the
+    // SD card's, or any folder ("<folder>/D2R Vortex", needs all-files access). The pack and ExeFS always stay on internal storage.
+    static final String ROOT = "root";
+    static File dataRoot(Context c) {
+        String r = c.getSharedPreferences(SetupService.PREFS, Context.MODE_PRIVATE).getString(ROOT, null);
+        if (r != null) return new File(r);
+        File e = c.getExternalFilesDir(null);
+        return e == null ? null : e;
+    }
     static File data(Context c) { File r = dataRoot(c); return r == null ? null : new File(r, "data"); }
+
+    // ¿Es una carpeta privada de la app (no necesita permisos y se borra al desinstalar la app)? | an app-private folder?
+    static boolean privateRoot(Context c, File root) {
+        if (root == null) return true;
+        for (File f : c.getExternalFilesDirs(null)) if (f != null && f.getAbsolutePath().equals(root.getAbsolutePath())) return true;
+        return false;
+    }
+
+    // Borra el juego preparado (paquete, ExeFS, datos extraídos, herramientas). Las partidas (files/save) solo si se pide.
+    // Removes the prepared game (pack, ExeFS, extracted data, tools). Saves (files/save) only when asked.
+    static void uninstall(Context c, boolean saves) throws IOException {
+        File root = dataRoot(c);
+        deleteTree(new File(c.getFilesDir(), "dm"));
+        deleteTree(new File(c.getFilesDir(), "dm.part"));
+        deleteTree(new File(c.getFilesDir(), "exefs"));
+        deleteTree(new File(c.getFilesDir(), "setup"));
+        deleteTree(new File(c.getFilesDir(), "py"));
+        deleteTree(new File(c.getFilesDir(), "romfs"));
+        deleteTree(new File(c.getFilesDir(), "temp"));
+        if (root != null) {
+            deleteTree(new File(root, "data"));
+            File[] left = root.listFiles();
+            if (!privateRoot(c, root) && left != null && left.length == 0) root.delete();   // «<carpeta>/D2R Vortex» vacía | empty folder we made
+        }
+        File ext = c.getExternalFilesDir(null);
+        if (ext != null) deleteTree(new File(ext, "dm"));
+        if (saves) deleteTree(new File(c.getFilesDir(), "save"));
+        android.content.SharedPreferences sp = c.getSharedPreferences(SetupService.PREFS, Context.MODE_PRIVATE);
+        for (String k : new String[]{SetupService.BASE, SetupService.UPDATE, SetupService.DLC, SetupService.KEYS}) {
+            String u = sp.getString(k, null);
+            if (u != null) { try { c.getContentResolver().releasePersistableUriPermission(android.net.Uri.parse(u), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { } }
+        }
+        sp.edit().clear().apply();
+    }
+
+    static String gb(long bytes) { return String.format(java.util.Locale.ROOT, "%.1f GB", bytes / 1e9); }
 
     static String read(File f) {
         try { return new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8); } catch (IOException e) { return null; }

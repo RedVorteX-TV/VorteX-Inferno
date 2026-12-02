@@ -72,7 +72,8 @@ El APK prepara el juego él solo en el teléfono, igual que «Preparar el juego�
 4. Pulsa **«Preparar el juego»**. Extrae el juego de tus `.nsp` comprobando cada archivo, adapta el programa para Android, genera la interfaz y traduce los sombreadores. Tarda entre 10 y 30 minutos según el móvil y sigue aunque salgas de la app.
 5. Al terminar, vuelve al launcher y dale a **Jugar**.
 
-- Hacen falta unos **10 GB libres**. El juego queda en la carpeta privada de la app (no hace falta el permiso de «todos los archivos»). Después puedes borrar tus `.nsp` del teléfono.
+- Hacen falta unos **10 GB libres**. Antes de empezar eliges **dónde instalarlo**: memoria interna o tarjeta SD (carpeta privada de la app, sin permisos especiales) u otra carpeta (pide el permiso de «todos los archivos»). El paquete (~0,7 GB) va siempre en la memoria interna. Después puedes borrar tus `.nsp` del teléfono.
+- **Desinstalar el juego:** botón en el launcher. Borra el juego preparado y los datos extraídos; tus partidas se conservan salvo que marques lo contrario.
 - Al **actualizar la app** no hay que volver a elegir los `.nsp`: si hace falta, solo rehace el paquete en unos minutos.
 - Si se corta (falta de espacio, cancelas…), al reintentar sigue donde se quedó.
 - **Alternativa avanzada:** también puedes hacer el paquete en Linux con `bash ~/d2r-build/src/dm/linux/tools/android_pack.sh` (o en un PC con `dm/tools/d2rm_android.py`), copiar la carpeta `S2X` a `Download/` y usar «Jugar igualmente» en el launcher.
