@@ -7,7 +7,7 @@
 #   --appdir-only  只出 AppDir（与 .tar.gz），不打 AppImage
 #   --runsh     把这份 run.sh 放进 AppImage（usr/share/d2r-mobile/run.sh）：启动器的「Preparar juego」用它从玩家的 .nsp 做导入包
 # 在 ARM64 机器上直接编（要 clang 或 gcc、cmake、pkg-config、python3、SDL2 与 Vulkan 的开发包）；在 x86_64 上用 clang + lld 交叉编译（Debian / Ubuntu 主机，
-# 或任何有 Docker 的机器：dm/linux/docker/build.sh）。产物：<out>/d2r-vortex-<代号>-aarch64.AppImage。
+# 或任何有 Docker 的机器：dm/linux/docker/build.sh）。产物：<out>/vortex-inferno-<代号>-aarch64.AppImage。
 # Build the Linux ARM64 AppImage (no game content): players make the import pack from their own game files (dm/tools/d2rm_android.py --target linux) and the
 # AppImage reads it at run time.
 #   build_appimage.sh --gen <output dir>/linux/build-gen [--out <dir>] [--sysroot <dir>] [--runtime <runtime-aarch64>] [--appdir-only] [--jobs N]
@@ -18,7 +18,7 @@
 #   --appdir-only  produce only the AppDir (and a .tar.gz), no AppImage
 #   --runsh     put this run.sh in the AppImage (usr/share/d2r-mobile/run.sh): the launcher's "Preparar juego" uses it to make the pack from the player's .nsp
 # Builds natively on ARM64 (needs clang or gcc, cmake, pkg-config, python3, SDL2 and Vulkan development packages) or cross-compiles with clang + lld on x86_64
-# (Debian / Ubuntu hosts, or any machine with Docker: dm/linux/docker/build.sh). Output: <out>/d2r-vortex-<code>-aarch64.AppImage.
+# (Debian / Ubuntu hosts, or any machine with Docker: dm/linux/docker/build.sh). Output: <out>/vortex-inferno-<code>-aarch64.AppImage.
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); LX=$(cd "$HERE/.." && pwd); DM=$(cd "$LX/.." && pwd)
 ROOT=${DM_ROOT:-$HOME/dm-work}
@@ -75,7 +75,7 @@ cp "$B/d2r-mobile" "$A/usr/bin/"
 [ -n "${STRIP:-}" ] && "$STRIP" --strip-debug "$A/usr/bin/d2r-mobile" || t "sin strip / no strip tool, keeping debug info"
 cp "$LX/appimage/AppRun" "$A/AppRun"; chmod +x "$A/AppRun"
 cp "$LX/appimage/d2r-mobile.desktop" "$A/d2r-mobile.desktop"; cp "$LX/appimage/d2r-mobile.desktop" "$A/usr/share/applications/"
-ICON=$DM/branding/d2r-vortex-1024.png
+ICON=$DM/branding/vortex-inferno-1024.png
 python3 - "$ICON" "$A/d2r-mobile.png" <<'PY' 2>/dev/null || cp "$ICON" "$A/d2r-mobile.png"
 import sys; from PIL import Image; Image.open(sys.argv[1]).convert('RGBA').resize((256, 256), Image.LANCZOS).save(sys.argv[2])
 PY
@@ -94,7 +94,7 @@ if [ -n "$RUNSH" ]; then   # preparador integrado (lleva dentro el código fuent
   mkdir -p "$A/usr/share/d2r-mobile"; cp "$RUNSH" "$A/usr/share/d2r-mobile/run.sh"; chmod +x "$A/usr/share/d2r-mobile/run.sh"
   t "run.sh incluido / bundled ($(du -h "$RUNSH" | cut -f1))"
 fi
-NAME=d2r-vortex-$P-aarch64
+NAME=vortex-inferno-$P-aarch64
 tar -C "$OUT" -czf "$OUT/$NAME.AppDir.tar.gz" AppDir
 if [ $APPDIR_ONLY = 1 ]; then t "listo / done: $A ($OUT/$NAME.AppDir.tar.gz)"; exit 0; fi
 

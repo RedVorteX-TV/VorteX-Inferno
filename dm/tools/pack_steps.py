@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-# D2R Vortex: pasos del paquete que corren en el teléfono (lanzador de Android) y en un PC para comprobarlos. Viene de D2R-Rakanishu
-# (N1v0k, MIT) y se adapta al paquete de D2R Vortex: rewrite (out/), art (derived.tsv), overlay (overlay/, overlay_variants/) y shaders
-# (shaders/). Los pasos app y pictures de Rakanishu no existen aquí. | D2R Vortex pack steps run on the phone; from D2R-Rakanishu (MIT),
-# adapted to the D2R Vortex pack: rewrite, art, overlay and shaders. Rakanishu's app and pictures steps do not exist here.
+# VorteX Inferno: pasos del paquete que corren en el teléfono (lanzador de Android) y en un PC para comprobarlos. Viene de D2R-Rakanishu
+# (N1v0k, MIT) y se adapta al paquete de VorteX Inferno: rewrite (out/), art (derived.tsv), overlay (overlay/, overlay_variants/) y shaders
+# (shaders/). Los pasos app y pictures de Rakanishu no existen aquí. | VorteX Inferno pack steps run on the phone; from D2R-Rakanishu (MIT),
+# adapted to the VorteX Inferno pack: rewrite, art, overlay and shaders. Rakanishu's app and pictures steps do not exist here.
 
 
 

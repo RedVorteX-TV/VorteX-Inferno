@@ -184,7 +184,7 @@ static int prepare(char *why, size_t wn) {
     const char *gd = getenv("DM_GAME_DATA");
     if (gd && *gd) snprintf(g_src, sizeof g_src, "%s", gd); else snprintf(g_src, sizeof g_src, "%s/data", g_home);
     static const char port_tag[] = "D2RARM-PORT-VERSION=" DM_LINUX_PORT_VERSION;   // run.sh lo busca en la AppImage | run.sh looks for it in the AppImage
-    LOG("boot: D2R Vortex Linux %s (%s)，目录 %s，导入包 %s，资源 %s", DM_PRODUCT_CODE, port_tag, g_home, g_runtime, g_src);
+    LOG("boot: VorteX Inferno Linux %s (%s)，目录 %s，导入包 %s，资源 %s", DM_PRODUCT_CODE, port_tag, g_home, g_runtime, g_src);
     char romfs[1200], save[1200], temp[1200], p[1400];
     snprintf(romfs, sizeof romfs, "%s/romfs", g_home); snprintf(save, sizeof save, "%s/save", g_home); snprintf(temp, sizeof temp, "%s/temp", g_home);
     mkdirs(save); mkdirs(temp);
@@ -279,7 +279,7 @@ static int run_dialog(char *const argv[], char *out, int cap) {
 int front_linux_text_input(const char *title, const char *sub, const char *guide, const char *initial, int max_chars, char *out, int out_cap) {
     (void)max_chars;
     char text[1024]; snprintf(text, sizeof text, "%s%s%s", sub ? sub : "", sub && *sub && guide && *guide ? "\n" : "", guide ? guide : "");
-    const char *t = title && *title ? title : "D2R Vortex", *init = initial ? initial : "";
+    const char *t = title && *title ? title : "VorteX Inferno", *init = initial ? initial : "";
     if (!getenv("DM_LINUX_NO_DIALOG")) {
         char *kd[] = {"kdialog", "--title", (char *)t, "--inputbox", text, (char *)init, NULL};
         char et[1100]; snprintf(et, sizeof et, "--entry-text=%s", init); char tt[1100]; snprintf(tt, sizeof tt, "--text=%s", *text ? text : t); char ti[300]; snprintf(ti, sizeof ti, "--title=%s", t);
@@ -459,7 +459,7 @@ static void window_changed(void) {
 static void show_error(const char *msg) {
     LOG("【红】%s", msg);
     char m[2048]; snprintf(m, sizeof m, "%s\n\nRegistro / Log: %s/boot.log", msg, g_home);
-    if (SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "D2R Vortex", m, g_window)) fprintf(stderr, "%s\n", m);
+    if (SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "VorteX Inferno", m, g_window)) fprintf(stderr, "%s\n", m);
 }
 
 int main(int argc, char **argv) {
@@ -469,7 +469,7 @@ int main(int argc, char **argv) {
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");         // 触屏不再合成鼠标事件（不然点一下报两次）| touches stop synthesizing mouse events (or a tap would be reported twice)
     SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "0");
 #ifdef SDL_HINT_APP_NAME
-    SDL_SetHint(SDL_HINT_APP_NAME, "D2R Vortex");
+    SDL_SetHint(SDL_HINT_APP_NAME, "VorteX Inferno");
 #endif
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS)) { LOG("【红】SDL_Init: %s", SDL_GetError()); return 1; }
     // 启动器（launcher_linux.c）：选项变成环境变量，要在 prepare 与读 DM_WINDOWED 之前 | launcher: its choices become environment variables, before prepare and before DM_WINDOWED is read
@@ -480,7 +480,7 @@ int main(int argc, char **argv) {
     int windowed = ws && *ws == '1';
     Uint32 flags = SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (windowed ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
     if (rc) { show_error(why); SDL_Quit(); return 2; }   // 还没有窗口：消息框自己成窗 | no window yet: the message box is its own window
-    g_window = SDL_CreateWindow("D2R Vortex", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1280, 720, flags);
+    g_window = SDL_CreateWindow("VorteX Inferno", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1280, 720, flags);
     if (!g_window) { char m[600]; snprintf(m, sizeof m, "No se pudo crear la ventana Vulkan / Cannot create the Vulkan window:\n%s", SDL_GetError()); show_error(m); return 1; }
     SDL_ShowCursor(windowed ? SDL_ENABLE : SDL_DISABLE);
     for (int i = 0; i < SDL_NumJoysticks(); i++) pad_open(i);

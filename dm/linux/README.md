@@ -51,14 +51,14 @@ Both must end in `OK`.
 - **Debian / Ubuntu x86_64** (clang + lld cross build): `sudo apt install clang lld llvm cmake pkg-config python3 python3-pil squashfs-tools curl`, then `dm/linux/tools/build_appimage.sh --gen <output>/linux/build-gen --out ./dist` (downloads a Debian 12 ARM64 sysroot, ~90 MB, the first time)
 - **Native ARM64** (e.g. `distrobox create -i debian:bookworm` on the handheld): install `clang lld cmake pkg-config python3 python3-pil libsdl2-dev libvulkan-dev squashfs-tools curl file`, then the same command
 
-Result: `dist/d2r-vortex-<code>-aarch64.AppImage`. The script downloads the AppImage `type2-runtime` (aarch64) from GitHub; offline, pass it with `--runtime <file>`. `--appdir-only` stops at the `AppDir` (plus a `.tar.gz`).
+Result: `dist/vortex-inferno-<code>-aarch64.AppImage`. The script downloads the AppImage `type2-runtime` (aarch64) from GitHub; offline, pass it with `--runtime <file>`. `--appdir-only` stops at the `AppDir` (plus a `.tar.gz`).
 
 ## Step 3 — Install on the handheld
 
 Portable layout (recommended, e.g. on the SD card):
 
 ```
-d2r-vortex-<code>-aarch64.AppImage
+vortex-inferno-<code>-aarch64.AppImage
 D2R Mobile/
   dm/      ← <output>/linux/dm  (import pack)
   data/    ← your Switch RomFS/data (the .data files and .build.config)

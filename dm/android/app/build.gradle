@@ -10,7 +10,7 @@ plugins { id 'com.android.application' }
 
 def prebuilt = project.findProperty('dmPrebuiltJni')
 
-// D2R Vortex: «Preparar el juego» en el teléfono necesita el Python para Android (-PdmPythonRuntime=<salida de ../python/build_runtime.sh>)
+// VorteX Inferno: «Preparar el juego» en el teléfono necesita el Python para Android (-PdmPythonRuntime=<salida de ../python/build_runtime.sh>)
 // y el traductor de sombreadores (-PdmShaderXlate=<salida de ../shaders/build_xlate.sh android>). Sin ellos el APK solo sirve con un paquete
 // hecho en el PC. | The on-phone builder needs the Android Python runtime and the shader translator; without them only a PC-made pack works.
 def pyRuntime = project.findProperty('dmPythonRuntime')
@@ -38,7 +38,7 @@ def generateStartupStrings = tasks.register('generateStartupStrings', Exec) {
 // Reuse the existing iOS icon as a generated Android resource without duplicating the image.
 def launcherIcon = layout.buildDirectory.dir('generated/launcherIcon')
 def generateLauncherIcon = tasks.register('generateLauncherIcon', Copy) {
-    from('../../branding/d2r-vortex-1024.png')
+    from('../../branding/vortex-inferno-1024.png')
     into(launcherIcon.map { it.dir('mipmap-nodpi') })
     rename { 'ic_launcher.png' }
 }
@@ -48,12 +48,12 @@ android {
     compileSdk 36
     ndkVersion '29.0.14206865'
     defaultConfig {
-        applicationId project.findProperty('dmAppId') ?: 'tv.redvortex.d2rvortex'   // D2R Vortex: id propio, se instala junto a D2R Mobile sin pisarlo | own id, installs beside D2R Mobile
+        applicationId project.findProperty('dmAppId') ?: 'tv.redvortex.d2rvortex'   // VorteX Inferno: id propio, se instala junto a D2R Mobile sin pisarlo | own id, installs beside D2R Mobile
         // 产物代号（dm/PRODUCT 首行）：导入包的 pack_info.txt 要与它相同（DmActivity.ensureImported）
         // Product code (first line of dm/PRODUCT): an import pack's pack_info.txt must match it (DmActivity.ensureImported)
         buildConfigField 'String', 'DM_PRODUCT', "\"${file('../../PRODUCT').readLines()[0].trim()}\""
-        // Versión de D2R Vortex y del protocolo del multijugador: del MISMO archivo que usa el código nativo (Linux y Android iguales)
-        // D2R Vortex version and multiplayer protocol: read from the SAME header the native code uses (Linux and Android identical)
+        // Versión de VorteX Inferno y del protocolo del multijugador: del MISMO archivo que usa el código nativo (Linux y Android iguales)
+        // VorteX Inferno version and multiplayer protocol: read from the SAME header the native code uses (Linux and Android identical)
         def vh = file('../../host/dm_vortex_version.h').text
         def vortexVer = (vh =~ /#define DM_VORTEX_VERSION "([^"]+)"/)[0][1]
         def netProto = (vh =~ /#define DM_NET_PROTO (\d+)/)[0][1]
@@ -63,7 +63,7 @@ android {
         targetSdk 36
         // 跟发布版本走：versionName = 发布版本号，versionCode = 主 × 10000 + 次 × 100 + 修订（2.0.0 → 20000），只增不减，旧版才能被覆盖升级
         // Follows the release: versionName = release version, versionCode = major × 10000 + minor × 100 + patch (2.0.0 → 20000), only ever increasing so older installs upgrade in place
-        // D2R Vortex: versionName = DM_VORTEX_VERSION (la misma que Linux); versionCode por encima de los APK de prueba anteriores
+        // VorteX Inferno: versionName = DM_VORTEX_VERSION (la misma que Linux); versionCode por encima de los APK de prueba anteriores
         versionCode 20404
         versionName vortexVer
         ndk { abiFilters 'arm64-v8a' }

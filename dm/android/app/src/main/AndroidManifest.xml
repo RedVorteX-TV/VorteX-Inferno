@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- D2R Vortex añade los permisos de red del multijugador (abajo). | D2R Vortex adds the multiplayer network permissions (below). -->
+<!-- VorteX Inferno añade los permisos de red del multijugador (abajo). | VorteX Inferno adds the multiplayer network permissions (below). -->
 <!-- 两个权限：所有文件访问（读玩家放在 Download/S2X/D2R Mobile/data 的游戏资源）；震动（自定义页「高价值物品掉落时震动」，#289，
      普通权限，装好即有，不弹窗）。不联网、不要别的权限。 -->
 <!-- Two permissions: all files access (to read the game resources the player puts in Download/S2X/D2R Mobile/data); vibration (the Custom
@@ -7,14 +7,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- D2R Vortex: multijugador por la red local / VPN (dm_netprobe.c) y lista de partidas anunciadas por UDP (LauncherActivity) -->
-    <!-- D2R Vortex: multiplayer over the local network / VPN and the list of games announced over UDP -->
+    <!-- VorteX Inferno: multijugador por la red local / VPN (dm_netprobe.c) y lista de partidas anunciadas por UDP (LauncherActivity) -->
+    <!-- VorteX Inferno: multiplayer over the local network / VPN and the list of games announced over UDP -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
-    <!-- D2R Vortex: «Preparar el juego» en el teléfono (SetupService) sigue en segundo plano con su aviso y sin que el móvil se duerma -->
-    <!-- D2R Vortex: on-phone "Prepare the game" (SetupService) keeps running in the background with its notification, phone kept awake -->
+    <!-- VorteX Inferno: «Preparar el juego» en el teléfono (SetupService) sigue en segundo plano con su aviso y sin que el móvil se duerma -->
+    <!-- VorteX Inferno: on-phone "Prepare the game" (SetupService) keeps running in the background with its notification, phone kept awake -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -29,7 +29,7 @@
         android:isGame="true"
         android:allowBackup="false"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
-        <!-- D2R Vortex: el launcher (idioma, multijugador, Jugar) abre DmActivity con lo elegido | the launcher opens DmActivity with the choices -->
+        <!-- VorteX Inferno: el launcher (idioma, multijugador, Jugar) abre DmActivity con lo elegido | the launcher opens DmActivity with the choices -->
         <activity
             android:name=".LauncherActivity"
             android:exported="true"
@@ -41,7 +41,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- D2R Vortex: preparar el juego a partir de tus .nsp y prod.keys | prepare the game from your .nsp files and prod.keys -->
+        <!-- VorteX Inferno: preparar el juego a partir de tus .nsp y prod.keys | prepare the game from your .nsp files and prod.keys -->
         <activity
             android:name=".SetupActivity"
             android:exported="false"

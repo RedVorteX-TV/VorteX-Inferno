@@ -445,7 +445,7 @@ static void settings_lang_apply2(const char *save_dir, int pre) {
     // Linux: DM_VOICE (launcher «Voces») = auto (como el texto) / es / en | Linux: DM_VOICE (launcher "Voices") = auto (follow the text) / es / en
     // Linux: DM_GAME_LANG (launcher «Idioma del juego») = índice de idioma del juego; manda sobre la fila de idioma del juego | game language index; wins over the in-game row
     int vforce = -1, vauto = 0, gforce = -1;
-#if defined(DM_LINUX) || defined(__ANDROID__)   // D2R Vortex: también el launcher de Android | also the Android launcher
+#if defined(DM_LINUX) || defined(__ANDROID__)   // VorteX Inferno: también el launcher de Android | also the Android launcher
     { const char *dv = getenv("DM_VOICE"); if (dv && !strcmp(dv, "en")) vforce = 0; else if (dv && !strcmp(dv, "es")) vforce = -3; else if (dv && !strcmp(dv, "auto")) vauto = 1; }
     { const char *gl = getenv("DM_GAME_LANG"); if (gl && *gl >= '0' && *gl <= '9') { gforce = atoi(gl); if (gforce > 12) gforce = -1; } }
 #endif

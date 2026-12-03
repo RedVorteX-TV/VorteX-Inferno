@@ -1,8 +1,10 @@
-# D2R Vortex
+# VorteX Inferno
+
+*(antes «D2R Vortex»)*
 
 **Diablo II: Resurrected (versión de Nintendo Switch con la expansión Reign of the Warlock) funcionando de forma nativa en consolas portátiles Linux ARM64 —como la AYN Odin 3 con ArmadaOS— y en Android ARM64, con tus propios archivos del juego.**
 
-D2R Vortex es un fork de [d2r-mobile](https://github.com/jhaizhou-ops/d2r-mobile) (jhaizhou-ops, licencia MIT). Parte de su capa de compatibilidad y añade el soporte de Linux ARM64, la actualización 1.0.35 del juego, un multijugador experimental por red local o VPN y varias mejoras de juego.
+VorteX Inferno es un fork de [d2r-mobile](https://github.com/jhaizhou-ops/d2r-mobile) (jhaizhou-ops, licencia MIT). Parte de su capa de compatibilidad y añade el soporte de Linux ARM64, la actualización 1.0.35 del juego, un multijugador experimental por red local o VPN y varias mejoras de juego.
 
 English: [README.md](README.md) · Canal de YouTube del proyecto: [RedVorteX-TV](https://youtube.com/@redvortex-tv)
 
@@ -16,7 +18,7 @@ English: [README.md](README.md) · Canal de YouTube del proyecto: [RedVorteX-TV]
 - **Los servicios que el juego espera** (sistema de archivos, gráficos, audio, mandos) los da un pequeño *host*. La API gráfica de Switch (NVN) está reimplementada sobre **Vulkan**.
 - **Nada del juego va en este repositorio, en la AppImage ni en el APK.** Tú generas en tu dispositivo, con tus archivos, un *paquete de importación* (programa del juego reescrito, shaders traducidos, overlay de la interfaz). Ese paquete es contenido del juego: es solo para ti.
 
-## Qué añade D2R Vortex sobre d2r-mobile
+## Qué añade VorteX Inferno sobre d2r-mobile
 
 | Novedad | Detalle |
 |---|---|
@@ -44,19 +46,19 @@ Controles táctiles completos y soporte de mando, Greater Rift de 100 niveles, B
 | **Juego** | Obligatorio | Versión de Switch **1.0.35** (`v2293760`, juego 3.4.95035) + juego base + DLC **Reign of the Warlock** |
 
 - La **1.0.34** solo funciona con la versión anterior del port para Linux, que se queda como está y **ya no recibe mantenimiento**. Todo lo nuevo es para la 1.0.35.
-- Para el **multijugador**, todos los jugadores tienen que llevar **la misma versión de D2R Vortex** (Linux y Android de la misma *release*). El anfitrión rechaza la conexión si no coinciden la versión del juego o la del protocolo del multijugador; las demás diferencias entre versiones no se detectan y pueden dar fallos.
+- Para el **multijugador**, todos los jugadores tienen que llevar **la misma versión de VorteX Inferno** (Linux y Android de la misma *release*). El anfitrión rechaza la conexión si no coinciden la versión del juego o la del protocolo del multijugador; las demás diferencias entre versiones no se detectan y pueden dar fallos.
 - Otros sistemas de d2r-mobile (iOS, macOS, HarmonyOS) **no están soportados** en este fork.
 
 ## Instalación en Linux (Odin 3 con ArmadaOS)
 
-1. Descarga de *Releases* `run_1035.sh` y `d2r-vortex-…-aarch64.AppImage`, y déjalos en la misma carpeta.
+1. Descarga de *Releases* `run_1035.sh` y `vortex-inferno-…-aarch64.AppImage`, y déjalos en la misma carpeta.
 2. Pon en la consola tus archivos: el juego base (`.nsp`), la actualización 1.0.35 (`.nsp`), el DLC Reign of the Warlock (`.nsp`) y tu `prod.keys`.
 3. Ejecuta:
    ```sh
-   bash run_1035.sh --appimage=d2r-vortex-3.4.95035-r46-aarch64.AppImage
+   bash run_1035.sh --appimage=vortex-inferno-3.4.95035-r46-aarch64.AppImage
    ```
    O abre directamente la AppImage: si el juego no está preparado, el launcher muestra **«Preparar el juego»** y lo hace todo eligiendo los archivos con el mando.
-4. Al acabar queda instalada en `~/Games/D2R/d2r-vortex.AppImage` (con acceso en el menú de aplicaciones; sirve para añadirla a Steam).
+4. Al acabar queda instalada en `~/Games/D2R/vortex-inferno.AppImage` (con acceso en el menú de aplicaciones; sirve para añadirla a Steam).
 
 **Si vienes de la 1.0.34:** el instalador detecta tu extracción anterior y solo te pide la actualización 1.0.35.
 
@@ -67,7 +69,7 @@ Más detalles del port de Linux (cómo funciona, compilarlo tú, problemas conoc
 El APK prepara el juego él solo en el teléfono, igual que «Preparar el juego» en Linux; no hace falta PC.
 
 1. Copia al teléfono tus archivos sacados de tu Switch: el juego base (`.nsp`), la actualización 1.0.35 (`.nsp`, `v2293760`), el DLC Reign of the Warlock (`.nsp`) y tu `prod.keys`.
-2. Instala `D2RVortex-android.apk` (de *Releases*) y ábrelo.
+2. Instala `VorteX-Inferno-android.apk` (de *Releases*) y ábrelo.
 3. Pulsa **«Preparar el juego»** y sigue los pasos: **1) tu prod.keys** (va primero: sin él no se reconocen los `.nsp`), 2) juego base, 3) actualización 1.0.35 y 4) DLC. Cada archivo se comprueba al elegirlo; también hay un atajo para elegir los cuatro a la vez.
 4. Pulsa **«Preparar el juego»**. Extrae el juego de tus `.nsp` comprobando cada archivo, adapta el programa para Android, genera la interfaz y traduce los sombreadores. Tarda entre 10 y 30 minutos según el móvil y sigue aunque salgas de la app.
 5. Al terminar, vuelve al launcher y dale a **Jugar**.
@@ -105,7 +107,7 @@ Algunas herramientas compartidas por Linux y Android (generador del overlay, con
 
 ## Aviso legal
 
-**Necesitas tener el juego, incluida la expansión Reign of the Warlock.** D2R Vortex es un proyecto independiente y sin ánimo de lucro. No está afiliado, patrocinado ni respaldado por Blizzard Entertainment ni por Nintendo. Diablo y Blizzard Entertainment son marcas de Blizzard Entertainment, Inc.; Nintendo Switch es una marca de Nintendo.
+**Necesitas tener el juego, incluida la expansión Reign of the Warlock.** VorteX Inferno es un proyecto independiente y sin ánimo de lucro. No está afiliado, patrocinado ni respaldado por Blizzard Entertainment ni por Nintendo. Diablo y Blizzard Entertainment son marcas de Blizzard Entertainment, Inc.; Nintendo Switch es una marca de Nintendo.
 
 Este repositorio, la AppImage y el APK no contienen archivos del juego ni claves, y no enlazan a ninguna descarga de ellos. Úsalo solo con una copia que sea tuya y con claves sacadas de tu propia consola. El paquete que generas contiene contenido del juego: no lo compartas.
 

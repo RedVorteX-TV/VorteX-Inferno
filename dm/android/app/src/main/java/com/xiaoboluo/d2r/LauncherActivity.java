@@ -1,9 +1,9 @@
 package com.xiaoboluo.d2r;
 
-// Launcher de D2R Vortex en Android: idioma del juego, multijugador (crear / unirse) y Jugar. Equivale al launcher de Linux
+// Launcher de VorteX Inferno en Android: idioma del juego, multijugador (crear / unirse) y Jugar. Equivale al launcher de Linux
 // (dm/linux/launcher_linux.c) y le pasa lo elegido a DmActivity, que lo pone en el entorno antes de cargar el juego.
 // No usa arte ni textos del juego: solo vistas de Android. Se maneja con la pantalla táctil o con el mando (cruceta + A).
-// D2R Vortex launcher on Android: game language, multiplayer (host / join) and Play. The counterpart of the Linux launcher; it hands
+// VorteX Inferno launcher on Android: game language, multiplayer (host / join) and Play. The counterpart of the Linux launcher; it hands
 // the choices to DmActivity, which sets them in the environment before loading the game. It uses no game art or text, only Android views.
 
 import android.app.Activity;
@@ -103,7 +103,7 @@ public class LauncherActivity extends Activity {
     // Partidas anunciadas en la red local (D2RV|proto|puerto|en_partida|elysium|lleno|personaje|plataforma|versión), por ip:puerto
     // Games announced on the local network, keyed by ip:port
     private static final class Game { String ip, name, platform, version = ""; int port, proto; boolean inGame, elysium, full; long seen;
-        // misma versión de D2R Vortex y mismo protocolo: si no, el anfitrión la rechazaría | same D2R Vortex version and protocol, or the host refuses
+        // misma versión de VorteX Inferno y mismo protocolo: si no, el anfitrión la rechazaría | same VorteX Inferno version and protocol, or the host refuses
         boolean compatible() { return proto == BuildConfig.DM_NET_PROTO && version.equals(BuildConfig.DM_VORTEX_VERSION); } }
     private final Map<String, Game> games = Collections.synchronizedMap(new LinkedHashMap<>());
     private volatile boolean listening;
@@ -162,7 +162,7 @@ public class LauncherActivity extends Activity {
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(32), dp(20), dp(32), dp(20));
         scroll.addView(root);
 
-        TextView title = label("D2R Vortex", 30, TEXT, true); root.addView(title);
+        TextView title = label("VorteX Inferno", 30, TEXT, true); root.addView(title);
         root.addView(label(t("Port no oficial basado en d2r-mobile. Usa tus propios archivos del juego.",
                              "Unofficial port based on d2r-mobile. Uses your own game files."), 14, DIM, false));
 
@@ -296,8 +296,8 @@ public class LauncherActivity extends Activity {
             un.setOnClickListener(v -> confirmUninstall());
             root.addView(un, gap(dp(10)));
         }
-        root.addView(label(t("D2R Vortex no está afiliado a Blizzard Entertainment ni a Nintendo. No incluye nada del juego.",
-                             "D2R Vortex is not affiliated with Blizzard Entertainment or Nintendo. It includes no game content."), 12, DIM, false), gap(dp(14)));
+        root.addView(label(t("VorteX Inferno no está afiliado a Blizzard Entertainment ni a Nintendo. No incluye nada del juego.",
+                             "VorteX Inferno is not affiliated with Blizzard Entertainment or Nintendo. It includes no game content."), 12, DIM, false), gap(dp(14)));
         return scroll;
     }
 

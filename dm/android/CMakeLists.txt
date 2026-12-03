@@ -134,7 +134,7 @@ add_custom_command(TARGET dm POST_BUILD
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_armv80.py ${DM_LLVM_OBJDUMP} $<TARGET_FILE:dm>
   VERBATIM)
 
-# ---------------------------------------------------------------- D2R Vortex: constructor del paquete en el teléfono (de D2R-Rakanishu, N1v0k, MIT)
+# ---------------------------------------------------------------- VorteX Inferno: constructor del paquete en el teléfono (de D2R-Rakanishu, N1v0k, MIT)
 # libpackbuild: lee tus .nsp (base + actualización) con tu prod.keys y extrae ExeFS y RomFS/data; libdeswizzle y libdmsh_shaders: las usan los pasos
 # Python del paquete (texturas y shaders) | the on-phone pack builder: reads your .nsp files with your keys; the Python steps use deswizzle and dmsh_shaders
 add_library(packbuild SHARED ${CMAKE_CURRENT_SOURCE_DIR}/packbuild_jni.c ${HOST}/dump_reader.c ${HOST}/rd_crypto.c ${HOST}/rd_crypto_arm.c)

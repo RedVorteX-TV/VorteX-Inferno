@@ -98,8 +98,8 @@ public class SetupActivity extends Activity {
         root.addView(label(again
             ? t("Tus archivos del juego ya están extraídos. Esta versión de la app necesita rehacer el paquete del juego (unos minutos); no hace falta volver a elegir los .nsp.",
                 "Your game files are already extracted. This app version needs to rebuild the game pack (a few minutes); no need to pick the .nsp files again.")
-            : t("D2R Vortex no incluye nada del juego. Sigue los pasos con tus archivos sacados de TU Switch. Lo primero es tu prod.keys: sin él no se pueden reconocer los .nsp.",
-                "D2R Vortex includes nothing from the game. Follow the steps with the files dumped from YOUR Switch. Your prod.keys comes first: without it the .nsp files cannot be recognised."), 15, DIM, false), gap(dp(6)));
+            : t("VorteX Inferno no incluye nada del juego. Sigue los pasos con tus archivos sacados de TU Switch. Lo primero es tu prod.keys: sin él no se pueden reconocer los .nsp.",
+                "VorteX Inferno includes nothing from the game. Follow the steps with the files dumped from YOUR Switch. Your prod.keys comes first: without it the .nsp files cannot be recognised."), 15, DIM, false), gap(dp(6)));
 
         LinearLayout fp = panel(); root.addView(fp, gap(dp(14)));
         rows = new LinearLayout(this); rows.setOrientation(LinearLayout.VERTICAL); fp.addView(rows);
@@ -174,16 +174,16 @@ public class SetupActivity extends Activity {
         other.setOnClickListener(x -> {
             if (!android.os.Environment.isExternalStorageManager()) {
                 status.setTextColor(DIM);
-                status.setText(t("Para usar otra carpeta, dale a D2R Vortex el permiso de acceso a todos los archivos y vuelve a pulsar «Otra carpeta…».",
-                                 "To use another folder, give D2R Vortex all-files access and tap \"Another folder…\" again."));
+                status.setText(t("Para usar otra carpeta, dale a VorteX Inferno el permiso de acceso a todos los archivos y vuelve a pulsar «Otra carpeta…».",
+                                 "To use another folder, give VorteX Inferno all-files access and tap \"Another folder…\" again."));
                 startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getPackageName())));
                 return;
             }
             startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_DIR);
         });
         where.addView(other, gap(dp(6)));
-        if (custom) where.addView(label(t("Se crea la carpeta «D2R Vortex» dentro. Esta carpeta no se borra al desinstalar la app.",
-                                          "A \"D2R Vortex\" folder is created inside. It is not removed when the app is uninstalled."), 12, DIM, false));
+        if (custom) where.addView(label(t("Se crea la carpeta «VorteX Inferno» dentro. Esta carpeta no se borra al desinstalar la app.",
+                                          "A \"VorteX Inferno\" folder is created inside. It is not removed when the app is uninstalled."), 12, DIM, false));
         else where.addView(label(t("Carpeta privada de la app: no necesita permisos; se borra si desinstalas la app.",
                                    "The app's private folder: no permissions needed; it is removed if you uninstall the app."), 12, DIM, false));
     }
@@ -277,7 +277,7 @@ public class SetupActivity extends Activity {
         super.onActivityResult(req, res, data);
         if (req == PICK_DIR && res == RESULT_OK && data != null && data.getData() != null) {
             File dir = treePath(data.getData());
-            File root = dir == null ? null : new File(dir, "D2R Vortex");
+            File root = dir == null ? null : new File(dir, "VorteX Inferno");
             if (root == null || !(root.isDirectory() || root.mkdirs()) || !root.canWrite()) {
                 status.setTextColor(BAD); status.setText(t("No puedo escribir en esa carpeta. Elige otra.", "Cannot write to that folder. Pick another one."));
             } else { sp.edit().putString(GameSetup.ROOT, root.getAbsolutePath()).apply(); status.setText(""); }

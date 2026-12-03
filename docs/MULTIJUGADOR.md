@@ -1,4 +1,4 @@
-# Multijugador (D2R Vortex) — experimental
+# Multijugador (VorteX Inferno) — experimental
 
 Puente de red propio en `dm/host/dm_netprobe.c`. El juego de Switch no trae TCP/IP utilizable, así que el port conecta
 el servidor de partida que ya corre dentro del juego del anfitrión con el cliente del invitado.
@@ -14,14 +14,14 @@ el servidor de partida que ya corre dentro del juego del anfitrión con el clien
 Variables equivalentes (para otras plataformas o pruebas): `DM_NET_HOST=<puerto>`, `DM_NET_JOIN=<ip:puerto>`,
 `DM_NET_ANNOUNCE=0` (no anunciar), `DM_NETPROBE=<archivo>` (registro de tráfico).
 
-Requisitos: misma versión del juego (`GAME_BUILD_ID`), del protocolo del puente (`DM_NET_PROTO`) y de **D2R Vortex**
+Requisitos: misma versión del juego (`GAME_BUILD_ID`), del protocolo del puente (`DM_NET_PROTO`) y de **VorteX Inferno**
 (`DM_VORTEX_VERSION`). Un invitado cada vez.
 
-### Versión de D2R Vortex
+### Versión de VorteX Inferno
 
 Está en `dm/host/dm_vortex_version.h`, un único archivo que compilan Linux y Android: las dos plataformas tienen
 **la misma** versión y pueden jugar juntas si coincide. El anfitrión rechaza a un invitado con otra versión
-(«versión de D2R Vortex distinta (anfitrión X, invitado Y)») y el lanzador marca esas partidas como «otra versión» y no deja
+(«versión de VorteX Inferno distinta (anfitrión X, invitado Y)») y el lanzador marca esas partidas como «otra versión» y no deja
 unirse. **Hay que subirla en cada cambio que se publique** (y al traer cambios del port original), para que nunca se
 mezclen copias con reglas, objetos o arreglos distintos. No es la versión del paquete de Linux (`dm/linux/PORT_VERSION`)
 ni el `versionName` de Android, que son de cada plataforma.

@@ -334,9 +334,9 @@ public class DmActivity extends Activity implements SurfaceHolder.Callback, Disp
 
     private void startHost() {
         if (bootFailure != 0) { showBootFailure(); return; }
-        // D2R Vortex: juego preparado en el teléfono (SetupService): datos en la carpeta privada de la app y paquete en files/dm, sin
+        // VorteX Inferno: juego preparado en el teléfono (SetupService): datos en la carpeta privada de la app y paquete en files/dm, sin
         // permiso de «todos los archivos». Si además se concedió, se siguen atendiendo la exportación / importación de partidas en Download.
-        // D2R Vortex: game prepared on the phone (SetupService): data in the app's private folder and the pack in files/dm, no "all files"
+        // VorteX Inferno: game prepared on the phone (SetupService): data in the app's private folder and the pack in files/dm, no "all files"
         // permission needed. If it was granted anyway, save export / import in Download still works.
         boolean phoneBuilt = GameSetup.ready(this);
         if (started || importing || !resumed || (!phoneBuilt && !ensureFileAccess())) return;
@@ -351,8 +351,8 @@ public class DmActivity extends Activity implements SurfaceHolder.Callback, Disp
             File ext = getExternalFilesDir(null), internal = new File(getFilesDir(), "dm");
             File runtime = new File(internal, "out/main.patched.bin").canRead() || ext == null ? internal : new File(ext, "dm");
             try { Os.setenv("DM_DERIVED", new File(runtime, "derived.tsv").getAbsolutePath(), true); } catch (ErrnoException e) { showStartError(getString(R.string.dmAndroidStorage)); return; }
-            // D2R Vortex: lo elegido en el launcher (LauncherActivity) al entorno antes de cargar el juego: multijugador (dm_netprobe.c) e idioma
-            // D2R Vortex: the launcher's choices go into the environment before the game loads: multiplayer (dm_netprobe.c) and language
+            // VorteX Inferno: lo elegido en el launcher (LauncherActivity) al entorno antes de cargar el juego: multijugador (dm_netprobe.c) e idioma
+            // VorteX Inferno: the launcher's choices go into the environment before the game loads: multiplayer (dm_netprobe.c) and language
             Intent in = getIntent();
             String[][] env = {{"DM_NET_HOST", in.getStringExtra(LauncherActivity.EXTRA_NET_HOST)}, {"DM_NET_JOIN", in.getStringExtra(LauncherActivity.EXTRA_NET_JOIN)},
                               {"DM_GAME_LANG", in.getStringExtra(LauncherActivity.EXTRA_GAME_LANG)}};

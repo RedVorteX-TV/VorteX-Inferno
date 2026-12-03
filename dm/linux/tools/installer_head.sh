@@ -1,6 +1,6 @@
 #!/bin/bash
 # =====================================================================================
-#  D2R Vortex para Linux ARM64 (ArmadaOS / AYN Odin 3) — instalador todo en uno
+#  VorteX Inferno para Linux ARM64 (ArmadaOS / AYN Odin 3) — instalador todo en uno
 #
 #  Uso:   bash run.sh                                   (busca tus .nsp y prod.keys y te pregunta)
 #         bash run.sh base.nsp update.nsp dlc.nsp prod.keys   (o dándoselos directamente, en cualquier orden)
@@ -8,7 +8,7 @@
 #         bash run.sh --destino=/run/media/…/SD         (o decírselo directamente; --destino=interna para la memoria interna)
 #
 #  Si junto a este run.sh (o en Descargas) está la AppImage publicada de esta misma versión
-#  (d2r-vortex-…-aarch64.AppImage), se usa esa y no se compila nada en el paso 5.
+#  (vortex-inferno-…-aarch64.AppImage), se usa esa y no se compila nada en el paso 5.
 #  D2R_APPIMAGE=/ruta/a/la.AppImage para indicarla tú; D2R_BUILD=1 para compilar siempre.
 #
 #  Hace, en orden (si se corta, vuelve a ejecutarlo y sigue donde iba):
@@ -19,7 +19,7 @@
 #    3. Genera el paquete de importación a partir de esos archivos
 #    4. Comprueba la reescritura del juego (tiene que salir todo OK)
 #    5. Construye la AppImage
-#    6. Deja todo listo en el destino:  d2r-vortex-…AppImage + "D2R Mobile/"
+#    6. Deja todo listo en el destino:  vortex-inferno-…AppImage + "D2R Mobile/"
 #
 #  No descarga ni comparte nada del juego: solo lee tus .nsp y tus claves, en esta consola.
 #  Espacio: ~20 GB libres donde lo instales (se quedan ~9 GB: los datos del juego extraídos). En la SD van los datos del juego
@@ -95,7 +95,7 @@ if ! in_box && [ -z "${D2R_NO_BOX:-}" ]; then
     PRE=${D2R_APPIMAGE:-}
     if [ -z "$PRE" ]; then
       for d in "$(dirname "$(readlink -f "$0")")" "$PWD" "$HOME/Descargas" "$HOME/Downloads"; do
-        f=$(ls -t "$d"/d2r-vortex-*-aarch64.AppImage "$d"/D2RMobile-*-aarch64.AppImage 2>/dev/null | head -1); [ -n "$f" ] && { PRE=$f; break; }
+        f=$(ls -t "$d"/vortex-inferno-*-aarch64.AppImage "$d"/d2r-vortex-*-aarch64.AppImage "$d"/D2RMobile-*-aarch64.AppImage 2>/dev/null | head -1); [ -n "$f" ] && { PRE=$f; break; }
       done
     fi
     [ -n "$PRE" ] && ARGS=("--appimage=$(readlink -f "$PRE")" "${ARGS[@]}")
@@ -406,7 +406,7 @@ if [ -z "$AI" ]; then
   bash "$SRC/dm/linux/tools/build_appimage.sh" --gen "$OUTP/linux/build-gen" --out "$DIST" --runsh "$(readlink -f "$0")" 2>&1 | tee -a "$LOG"
   [ "${PIPESTATUS[0]}" -eq 0 ] || die "falló la construcción de la AppImage"
   # la de ESTA versión: en dist/ pueden quedar las de versiones anteriores | THIS version's: older ones may remain in dist/
-  AI=$DIST/d2r-vortex-$P-aarch64.AppImage; [ -f "$AI" ] || die "no aparece la AppImage $(basename "$AI")"
+  AI=$DIST/vortex-inferno-$P-aarch64.AppImage; [ -f "$AI" ] || die "no aparece la AppImage $(basename "$AI")"
   ok "$(basename "$AI")"
 fi
 
@@ -414,7 +414,7 @@ fi
 DEST=$HOME/Games/D2R
 say "Paso 6/6 — dejándolo listo en $DEST"
 mkdir -p "$GH" || die "no puedo crear $GH"
-AIN="d2r-vortex-$P-aarch64.AppImage"
+AIN="vortex-inferno-$P-aarch64.AppImage"
 # Copia a un temporal y renombra: si esa AppImage está abierta ahora mismo (el launcher que lanzó esto), sigue funcionando
 # Copy to a temporary name and rename: if that AppImage is running right now (the launcher that started this), it keeps working
 if ! [ "$AI" -ef "$DEST/$AIN" ]; then
@@ -423,16 +423,16 @@ fi
 chmod +x "$DEST/$AIN" 2>/dev/null
 # nombre fijo que no cambia entre versiones: apunta Steam aquí una vez y no hay que tocarlo más.
 # Enlace duro (el mismo archivo con dos nombres), no simbólico: el selector de archivos de Steam no muestra los simbólicos.
-# d2r-vortex.AppImage es el nombre fijo; D2RMobile.AppImage (el de versiones anteriores) se mantiene igual para que los
+# vortex-inferno.AppImage es el nombre fijo; d2r-vortex.AppImage y D2RMobile.AppImage (los de versiones anteriores) se mantienen para que los
 # accesos de Steam que ya apuntan ahí sigan funcionando | fixed name, plus the old name so existing Steam shortcuts keep working
-for FIX in d2r-vortex.AppImage D2RMobile.AppImage; do
+for FIX in vortex-inferno.AppImage d2r-vortex.AppImage D2RMobile.AppImage; do
   if ! [ "$DEST/$AIN" -ef "$DEST/$FIX" ]; then
     { ln -f "$DEST/$AIN" "$DEST/.$FIX.new" 2>/dev/null || cp -f "$DEST/$AIN" "$DEST/.$FIX.new"; } \
       && mv -f "$DEST/.$FIX.new" "$DEST/$FIX" || die "no puedo crear $DEST/$FIX"
   fi
 done
 # las AppImage numeradas de versiones anteriores ya no sirven con el paquete nuevo | older numbered AppImages no longer match the new pack
-for f in "$DEST"/D2RMobile-*-aarch64.AppImage "$DEST"/d2r-vortex-*-aarch64.AppImage; do
+for f in "$DEST"/D2RMobile-*-aarch64.AppImage "$DEST"/d2r-vortex-*-aarch64.AppImage "$DEST"/vortex-inferno-*-aarch64.AppImage; do
   [ -f "$f" ] && ! [ "$f" -ef "$DEST/$AIN" ] && rm -f "$f" && say "quito $(basename "$f") (versión anterior)"
 done
 rm -rf "$GH/dm"; cp -a "$OUTP/linux/dm" "$GH/dm" || die "no puedo copiar el paquete"
@@ -449,8 +449,8 @@ mkdir -p "$HOME/.local/share/applications"
 cat > "$HOME/.local/share/applications/d2r-mobile.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=D2R Vortex
-Exec="$DEST/d2r-vortex.AppImage"
+Name=VorteX Inferno
+Exec="$DEST/vortex-inferno.AppImage"
 Path=$DEST
 Icon=applications-games
 Categories=Game;
@@ -458,9 +458,9 @@ Terminal=false
 EOF
 echo
 ok "¡Listo!"
-echo "   Abrir:   $DEST/d2r-vortex.AppImage   (o «D2R Vortex» en el menú de aplicaciones)"
-echo "   Steam:   apunta el acceso a $DEST/d2r-vortex.AppImage (ese nombre no cambia entre versiones; D2RMobile.AppImage sigue valiendo)"
+echo "   Abrir:   $DEST/vortex-inferno.AppImage   (o «VorteX Inferno» en el menú de aplicaciones)"
+echo "   Steam:   apunta el acceso a $DEST/vortex-inferno.AppImage (ese nombre no cambia entre versiones; d2r-vortex.AppImage y D2RMobile.AppImage siguen valiendo)"
 echo "   Partidas: $GH/save"
 echo "   Si falla: $GH/boot.log"
-echo "   Android: bash \"$SRC/dm/linux/tools/android_pack.sh\"   (prepara el paquete para el APK de D2R Vortex)"
+echo "   Android: bash \"$SRC/dm/linux/tools/android_pack.sh\"   (prepara el paquete para el APK de VorteX Inferno)"
 exit 0

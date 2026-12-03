@@ -1,10 +1,10 @@
 package com.xiaoboluo.d2r;
 
-// Comprobación de actualizaciones: mira la última release de GitHub de D2R Vortex (como mucho una vez cada 6 horas, en segundo plano)
+// Comprobación de actualizaciones: mira la última release de GitHub de VorteX Inferno (como mucho una vez cada 6 horas, en segundo plano)
 // y, si su etiqueta es una versión mayor que DM_VORTEX_VERSION (dm/host/dm_vortex_version.h), el launcher lo avisa con un botón que abre
 // la descarga del .apk de esa release (o su página). No descarga ni instala nada por su cuenta y no envía ningún dato: es una petición
 // pública a la API de GitHub. Convención de etiquetas: «v» + DM_VORTEX_VERSION, p. ej. v1.1.0 (la misma que usa el launcher de Linux).
-// Update check: looks at D2R Vortex's latest GitHub release (at most every 6 hours, in the background); if its tag is a higher version than
+// Update check: looks at VorteX Inferno's latest GitHub release (at most every 6 hours, in the background); if its tag is a higher version than
 // DM_VORTEX_VERSION, the launcher shows a button that opens that release's .apk download (or its page). It downloads and installs nothing by
 // itself and sends no data. Tag convention: "v" + DM_VORTEX_VERSION, e.g. v1.1.0 (the same as the Linux launcher).
 
@@ -18,7 +18,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 final class UpdateCheck {
-    static final String REPO = "RedVorteX-TV/D2R-VorteX";
+    static final String REPO = "RedVorteX-TV/VorteX-Inferno";
     private static final String API = "https://api.github.com/repos/" + REPO + "/releases/latest";
     private static final long EVERY_MS = 6 * 3600 * 1000L;
 
@@ -46,7 +46,7 @@ final class UpdateCheck {
                 HttpURLConnection h = (HttpURLConnection) new URL(API).openConnection();
                 h.setConnectTimeout(8000); h.setReadTimeout(8000);
                 h.setRequestProperty("Accept", "application/vnd.github+json");
-                h.setRequestProperty("User-Agent", "D2R-Vortex-Android/" + BuildConfig.DM_VORTEX_VERSION);
+                h.setRequestProperty("User-Agent", "VorteX-Inferno-Android/" + BuildConfig.DM_VORTEX_VERSION);
                 int code = h.getResponseCode();
                 // 404: no hay releases todavía (o el repositorio no es público): no es un error para el jugador | no releases yet, or the repo is not public
                 if (code != 200) { p.edit().putLong("checked", System.currentTimeMillis()).apply(); return; }

@@ -39,7 +39,7 @@ All at once: `python3 -m pip install pillow numpy lz4 capstone unicorn` (`./setu
 
 Players do not build the Android version: they install the APK from the release page and make the import pack with `dm/tools/d2rm_android.py` (which needs Python packages, the .NET SDK and `spirv-opt` / `spirv-val` / `glslc` from the Vulkan SDK; see the top of the script). Building the APK yourself needs the tools below (the port's authors build and test it on Linux / WSL2), with the versions listed in [dm/android/README.md](../dm/android/README.md); on Linux / WSL you can instead use the build environment in `dm/android/docker/`, which pins every version, and skip installing the tools below.
 
-**D2R Vortex — game builder inside the APK.** The APK prepares the game on the phone from the player's `.nsp` files and `prod.keys` (from D2R-Rakanishu, N1v0k, MIT). For that it carries, built from source by the scripts named here, with every download pinned by SHA-256:
+**VorteX Inferno — game builder inside the APK.** The APK prepares the game on the phone from the player's `.nsp` files and `prod.keys` (from D2R-Rakanishu, N1v0k, MIT). For that it carries, built from source by the scripts named here, with every download pinned by SHA-256:
 
 | Component | Version | License | Built by |
 |---|---|---|---|

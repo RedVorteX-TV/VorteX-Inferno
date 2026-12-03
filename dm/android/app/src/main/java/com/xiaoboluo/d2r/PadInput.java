@@ -152,10 +152,10 @@ final class PadInput {
 
     // 系统手柄的面键按菱形报告（下方 = BUTTON_A），与宿主"下 = A 确认"一致；肩键 / 扳机 / 摇杆按 / 菜单 / 十字键逐个对位。
     // The system reports face buttons by diamond position (bottom = BUTTON_A), matching the host's "bottom = A confirm".
-    // D2R Vortex: igual que Linux (main_linux.c pad_face / dm_padmap.h): los iconos se dibujan por posición (el X del juego = botón de arriba),
+    // VorteX Inferno: igual que Linux (main_linux.c pad_face / dm_padmap.h): los iconos se dibujan por posición (el X del juego = botón de arriba),
     // así que con iconos de Xbox o Switch en un mando que Android da por posición (abajo A, derecha B, izquierda X, arriba Y) se cambian X/Y;
     // con iconos de PlayStation no. Mando de Nintendo (letras de Switch) con iconos de Xbox: se cambian A/B.
-    // D2R Vortex: same as Linux: glyphs are drawn by position, so with Xbox or Switch glyphs on a pad Android reports by position X/Y swap;
+    // VorteX Inferno: same as Linux: glyphs are drawn by position, so with Xbox or Switch glyphs on a pad Android reports by position X/Y swap;
     // with PlayStation glyphs they do not. A Nintendo pad (Switch letters) with Xbox glyphs swaps A/B.
     private static long keyBit(int code, int glyph, boolean nintendo) {
         boolean swapXY = !nintendo && glyph != GLYPH_PS, swapAB = nintendo && glyph == GLYPH_XBOX;
@@ -182,9 +182,9 @@ final class PadInput {
     }
 
     // 厂商 → 键帽样式（iOS 按 GCProductCategory 认，Android 只能按厂商号） | Vendor -> glyph style (Android only has the vendor id)
-    // D2R Vortex: como en Linux, por defecto iconos de Xbox (los mandos integrados de las portátiles Android son casi todos de ese tipo);
+    // VorteX Inferno: como en Linux, por defecto iconos de Xbox (los mandos integrados de las portátiles Android son casi todos de ese tipo);
     // PlayStation para Sony y Switch para Nintendo. El launcher puede fijarlos (glyphOverride: xbox / ps / switch).
-    // D2R Vortex: as on Linux, Xbox glyphs by default (built-in pads of Android handhelds are nearly all that layout); PlayStation for Sony,
+    // VorteX Inferno: as on Linux, Xbox glyphs by default (built-in pads of Android handhelds are nearly all that layout); PlayStation for Sony,
     // Switch for Nintendo. The launcher can force them (glyphOverride).
     static volatile String glyphOverride;
     private static boolean nintendo(InputDevice dev) { return dev != null && dev.getVendorId() == 0x057e; }
@@ -207,9 +207,9 @@ final class PadInput {
         return v * 32767f;
     }
 
-    // D2R Vortex: zona muerta circular del launcher (como DM_PAD_DEADZONE en Linux, por defecto 15 %). Ya en modo mando el stick cuenta desde
+    // VorteX Inferno: zona muerta circular del launcher (como DM_PAD_DEADZONE en Linux, por defecto 15 %). Ya en modo mando el stick cuenta desde
     // la zona muerta; para quitarle el control a la pantalla táctil sigue haciendo falta empujarlo un 25 %.
-    // D2R Vortex: the launcher's radial deadzone (as DM_PAD_DEADZONE on Linux, default 15%). In controller mode the stick counts from the
+    // VorteX Inferno: the launcher's radial deadzone (as DM_PAD_DEADZONE on Linux, default 15%). In controller mode the stick counts from the
     // deadzone; taking over from the touch screen still needs a 25% push.
     static volatile float deadzone = (float) IN;
     private static boolean stickOn(boolean was, float x, float y) {

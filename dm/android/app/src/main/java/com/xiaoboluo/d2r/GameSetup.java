@@ -21,10 +21,10 @@ final class GameSetup {
     static File runtime(Context c) { return new File(c.getFilesDir(), "dm"); }
     static File work(Context c) { return new File(c.getFilesDir(), "setup"); }
     // Dónde van los datos del juego (~9 GB): lo elige el jugador en «Preparar el juego» (SetupActivity). Por defecto la carpeta privada de la
-    // app en la memoria interna; también la de la tarjeta SD, o una carpeta cualquiera («<carpeta>/D2R Vortex», necesita el permiso de todos
+    // app en la memoria interna; también la de la tarjeta SD, o una carpeta cualquiera («<carpeta>/VorteX Inferno», necesita el permiso de todos
     // los archivos). El paquete (files/dm, ~0,7 GB) y el ExeFS van siempre en la memoria interna.
     // Where the game data (~9 GB) goes: chosen by the player in SetupActivity. Default: the app's private folder on internal storage; also the
-    // SD card's, or any folder ("<folder>/D2R Vortex", needs all-files access). The pack and ExeFS always stay on internal storage.
+    // SD card's, or any folder ("<folder>/VorteX Inferno", needs all-files access). The pack and ExeFS always stay on internal storage.
     static final String ROOT = "root";
     static File dataRoot(Context c) {
         String r = c.getSharedPreferences(SetupService.PREFS, Context.MODE_PRIVATE).getString(ROOT, null);
@@ -55,7 +55,7 @@ final class GameSetup {
         if (root != null) {
             deleteTree(new File(root, "data"));
             File[] left = root.listFiles();
-            if (!privateRoot(c, root) && left != null && left.length == 0) root.delete();   // «<carpeta>/D2R Vortex» vacía | empty folder we made
+            if (!privateRoot(c, root) && left != null && left.length == 0) root.delete();   // «<carpeta>/VorteX Inferno» vacía | empty folder we made
         }
         File ext = c.getExternalFilesDir(null);
         if (ext != null) deleteTree(new File(ext, "dm"));

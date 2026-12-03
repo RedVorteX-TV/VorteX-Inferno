@@ -1,6 +1,6 @@
 #!/bin/bash
 # =====================================================================================
-#  D2R Vortex — paquete del juego para Android, hecho en la Odin (ArmadaOS) desde tu instalación de Linux
+#  VorteX Inferno — paquete del juego para Android, hecho en la Odin (ArmadaOS) desde tu instalación de Linux
 #
 #  Uso (desde la raíz del repositorio, o con este script dentro de él):
 #      bash dm/linux/tools/android_pack.sh [destino]
@@ -9,12 +9,12 @@
 #  reescribe main y sdk para Android con TUS archivos (~/dm-work/data/switch/3.4.95035/Update) y lo junta con los
 #  shaders, el overlay y las tablas del paquete de Linux que ya tienes instalado. No se compila nada más.
 #
-#  Deja en [destino] (por defecto la tarjeta SD si hay una montada, si no ~/D2R-Vortex-Android):
+#  Deja en [destino] (por defecto la tarjeta SD si hay una montada, si no ~/VorteX-Inferno-Android):
 #      S2X/D2R Mobile/android/   el paquete de importación (lo importa la app al abrirla)
 #      S2X/D2R Mobile/data/      tus archivos del juego (RomFS/data, ~9 GB)
 #  En Android, copia la carpeta S2X entera a Download/ (Download/S2X/D2R Mobile/...), instala el APK y ábrelo.
 #
-#  Requisitos: haber instalado antes D2R Vortex para Linux con ESTA misma versión del código (el paquete de Linux
+#  Requisitos: haber instalado antes VorteX Inferno para Linux con ESTA misma versión del código (el paquete de Linux
 #  y el APK tienen que ser de la misma versión), y python3 con lz4 y capstone (el contenedor «d2r» del instalador los trae).
 #  Nada del juego sale de tu consola: solo se copia a donde tú le digas. El paquete contiene contenido del juego: no lo compartas.
 # =====================================================================================
@@ -36,7 +36,7 @@ if ! python3 -c "import lz4, capstone" 2>/dev/null; then
 fi
 
 GAME=${DM_ROOT:-$HOME/dm-work}/data/switch/3.4.95035/Update
-[ -f "$GAME/ExeFS/main" ] && [ -f "$GAME/RomFS/data/.build.config" ] || die "no están tus archivos del juego 1.0.35 en $GAME (instala antes D2R Vortex para Linux)"
+[ -f "$GAME/ExeFS/main" ] && [ -f "$GAME/RomFS/data/.build.config" ] || die "no están tus archivos del juego 1.0.35 en $GAME (instala antes VorteX Inferno para Linux)"
 
 # Paquete de Linux instalado (con la misma versión del código que este script)
 LP=""
@@ -44,7 +44,7 @@ CFGH=$(sed -n 's/^DM_HOME=//p' "$HOME/.config/d2r-mobile/ubicacion" 2>/dev/null 
 for c in "${CFGH:-/nonexistent}/dm" "$HOME/Games/D2R/D2R Vortex/dm" "$HOME/Games/D2R/D2R Mobile/dm" /run/media/"$USER"/*/D2R/"D2R Vortex"/dm /run/media/"$USER"/*/D2R/"D2R Mobile"/dm; do
   [ -f "$c/pack_info.txt" ] && { LP=$c; break; }
 done
-[ -n "$LP" ] || die "no encuentro el paquete de Linux (…/D2R Vortex/dm/pack_info.txt). Instala antes D2R Vortex para Linux"
+[ -n "$LP" ] || die "no encuentro el paquete de Linux (…/VorteX Inferno/dm/pack_info.txt). Instala antes VorteX Inferno para Linux"
 lp=$(sed -n 's/^PRODUCT=//p' "$LP/pack_info.txt" | tr -d '\r ')
 [ "$lp" = "$P" ] || die "el paquete de Linux es de la versión $lp y este código es $P: reinstala la de Linux con esta versión"
 for x in shaders overlay derived.tsv; do [ -e "$LP/$x" ] || die "al paquete de Linux le falta $x ($LP)"; done
@@ -57,8 +57,8 @@ say "Paquete de Linux: $LP ($lp)"
 # Destino
 DST=${1:-}
 if [ -z "$DST" ]; then
-  for m in /run/media/"$USER"/*; do [ -d "$m" ] && [ -w "$m" ] && { DST=$m/D2R-Vortex-Android; break; }; done
-  [ -n "$DST" ] || DST=$HOME/D2R-Vortex-Android
+  for m in /run/media/"$USER"/*; do [ -d "$m" ] && [ -w "$m" ] && { DST=$m/VorteX-Inferno-Android; break; }; done
+  [ -n "$DST" ] || DST=$HOME/VorteX-Inferno-Android
 fi
 OUTD="$DST/S2X/D2R Mobile"; mkdir -p "$OUTD" || die "no puedo escribir en $DST"
 need=$(( $(du -sk "$GAME/RomFS/data" | cut -f1) + $(du -sk "$LP" | cut -f1) ))
@@ -92,5 +92,5 @@ cp -rL --preserve=timestamps "$GAME/RomFS/data/." "$OUTD/data/" || die "no se pu
 echo
 echo "  ✔ Listo: $DST/S2X"
 echo "    En Android: copia la carpeta S2X entera dentro de Download (queda Download/S2X/D2R Mobile/…),"
-echo "    instala D2RVortex-android.apk, ábrelo y dale permiso de acceso a archivos. La primera vez importa el paquete (un par de minutos)."
+echo "    instala VorteX-Inferno-android.apk, ábrelo y dale permiso de acceso a archivos. La primera vez importa el paquete (un par de minutos)."
 echo "    Después de importarlo puedes borrar Download/S2X/D2R Mobile/android para recuperar espacio."

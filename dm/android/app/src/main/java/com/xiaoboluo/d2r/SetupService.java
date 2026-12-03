@@ -98,7 +98,7 @@ public class SetupService extends Service {
 
     private Notification note(String text, int pct) {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, SetupActivity.class), PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.stat_sys_download).setContentTitle("D2R Vortex")
+        return new Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.stat_sys_download).setContentTitle("VorteX Inferno")
             .setContentText(text).setProgress(100, pct, pct <= 0).setOngoing(true).setContentIntent(open).build();
     }
 
@@ -127,7 +127,7 @@ public class SetupService extends Service {
             if (wake != null && wake.isHeld()) wake.release();
             stopForeground(STOP_FOREGROUND_REMOVE);
             NotificationManager nm = getSystemService(NotificationManager.class);
-            nm.notify(NOTE + 1, new Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.stat_sys_download_done).setContentTitle("D2R Vortex")
+            nm.notify(NOTE + 1, new Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.stat_sys_download_done).setContentTitle("VorteX Inferno")
                 .setContentText(phase == Phase.DONE ? t("Juego preparado. ¡A jugar!", "Game ready. Have fun!") : error).setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(this, 1, new Intent(this, phase == Phase.DONE ? LauncherActivity.class : SetupActivity.class), PendingIntent.FLAG_IMMUTABLE)).build());
             stopSelf();
@@ -161,7 +161,7 @@ public class SetupService extends Service {
             case "PB-NOBASE": return t("El juego base no es de Diablo II: Resurrected.", "The base game is not Diablo II: Resurrected.");
             case "PB-NOUPDATE": return t("La actualización no es de Diablo II: Resurrected.", "The update is not Diablo II: Resurrected.");
             case "PB-NOTGAME": return what.startsWith("program") || what.startsWith("data") || what.startsWith("update")
-                ? t("La actualización no es la 1.0.35.0 (v2293760). D2R Vortex solo funciona con esa versión.", "The update is not 1.0.35.0 (v2293760). D2R Vortex only works with that version.")
+                ? t("La actualización no es la 1.0.35.0 (v2293760). VorteX Inferno solo funciona con esa versión.", "The update is not 1.0.35.0 (v2293760). VorteX Inferno only works with that version.")
                 : t("Uno de los archivos no es de Diablo II: Resurrected (" + what + ").", "One of the files is not Diablo II: Resurrected (" + what + ").");
             case "PB-DAMAGED": return t("Uno de tus .nsp está dañado o incompleto (" + what + "). Vuelve a copiarlo o a sacarlo de la consola.", "One of your .nsp files is damaged or incomplete (" + what + "). Copy or dump it again.");
             case "PB-SOURCE": return t("No puedo leer uno de tus archivos (" + what + ").", "Cannot read one of your files (" + what + ").");

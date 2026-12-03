@@ -17,6 +17,12 @@ def generate(output):
               "dmNamePickIme", "dmNameTooShort", "dmNameEdge", "dmCancel", "dmConfirm", "dmTcCancel", "dmHudLife", "dmHudMana",
               "dmPauseShareLog", "dmShareLogFile"}
     rows = [r for r in table.rows() if r[0].startswith("dmAndroid") or r[0] in shared]
+    # VorteX Inferno: el nombre de la app sale de DM_VORTEX_NAME (dm/host/dm_vortex_version.h), igual en todos los idiomas. ui_text.tsv no se
+    # cambia para eso porque forma parte del contrato del overlay (cambiarlo obligaría a rehacer el paquete del juego).
+    # VorteX Inferno: the app name comes from DM_VORTEX_NAME, the same in every language; ui_text.tsv is part of the overlay contract.
+    import re
+    name = re.search(r'#define DM_VORTEX_NAME "([^"]+)"', (dm / "host/dm_vortex_version.h").read_text(encoding="utf-8")).group(1)
+    rows = [("dmAndroidName",) + (name,) * (len(r) - 1) if r[0] == "dmAndroidName" else r for r in rows]
     # 葡语用 values-pt（系统 pt-BR / pt-PT 都会落到这一份；项目把 pt 统一映射到原版 ptBR）
     # Portuguese goes to values-pt (both pt-BR and pt-PT systems fall back to it; the project maps every pt to the original ptBR)
     for folder, column in (("values", 2), ("values-zh", 1), ("values-pt", 5)):

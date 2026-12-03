@@ -1,8 +1,10 @@
-# D2R Vortex
+# VorteX Inferno
+
+*(formerly "D2R Vortex")*
 
 **Diablo II: Resurrected (the Nintendo Switch release with the Reign of the Warlock expansion) running natively on Linux ARM64 handhelds — such as the AYN Odin 3 with ArmadaOS — and on Android ARM64, using your own game files.**
 
-D2R Vortex is a fork of [d2r-mobile](https://github.com/jhaizhou-ops/d2r-mobile) (jhaizhou-ops, MIT license). It keeps d2r-mobile's compatibility layer and adds Linux ARM64 support, game update 1.0.35, experimental multiplayer over a local network or VPN, and several gameplay features.
+VorteX Inferno is a fork of [d2r-mobile](https://github.com/jhaizhou-ops/d2r-mobile) (jhaizhou-ops, MIT license). It keeps d2r-mobile's compatibility layer and adds Linux ARM64 support, game update 1.0.35, experimental multiplayer over a local network or VPN, and several gameplay features.
 
 Español: [README.es.md](README.es.md) · Project YouTube channel: [RedVorteX-TV](https://youtube.com/@redvortex-tv)
 
@@ -16,7 +18,7 @@ Español: [README.es.md](README.es.md) · Project YouTube channel: [RedVorteX-TV
 - **The services the game expects** (file system, graphics, audio, controllers) come from a small *host*. The Switch graphics API (NVN) is reimplemented on top of **Vulkan**.
 - **Nothing from the game is in this repository, the AppImage or the APK.** On your device, from your files, you generate an *import pack* (the rewritten game program, translated shaders, the interface overlay). That pack is game content: it is for you only.
 
-## What D2R Vortex adds on top of d2r-mobile
+## What VorteX Inferno adds on top of d2r-mobile
 
 | Feature | Details |
 |---|---|
@@ -44,19 +46,19 @@ Full touch controls and controller support, the 100-level Greater Rift, Boss Rus
 | **Game** | Required | Switch release **1.0.35** (`v2293760`, game 3.4.95035) + base game + **Reign of the Warlock** DLC |
 
 - **1.0.34** only works with the previous Linux port release, which stays as it is and **is no longer maintained**. Everything new targets 1.0.35.
-- For **multiplayer**, every player must run **the same D2R Vortex version** (Linux and Android from the same release). The host refuses the connection when the game version or the multiplayer protocol version differ; other differences between releases are not detected and can cause problems.
+- For **multiplayer**, every player must run **the same VorteX Inferno version** (Linux and Android from the same release). The host refuses the connection when the game version or the multiplayer protocol version differ; other differences between releases are not detected and can cause problems.
 - d2r-mobile's other systems (iOS, macOS, HarmonyOS) are **not supported** in this fork.
 
 ## Installing on Linux (Odin 3 with ArmadaOS)
 
-1. From *Releases*, download `run_1035.sh` and `d2r-vortex-…-aarch64.AppImage` and put them in the same folder.
+1. From *Releases*, download `run_1035.sh` and `vortex-inferno-…-aarch64.AppImage` and put them in the same folder.
 2. Put your files on the device: the base game (`.nsp`), the 1.0.35 update (`.nsp`), the Reign of the Warlock DLC (`.nsp`) and your `prod.keys`.
 3. Run:
    ```sh
-   bash run_1035.sh --appimage=d2r-vortex-3.4.95035-r46-aarch64.AppImage
+   bash run_1035.sh --appimage=vortex-inferno-3.4.95035-r46-aarch64.AppImage
    ```
    Or just open the AppImage: if the game is not prepared yet, the launcher shows **"Prepare the game"** and does everything while you pick the files with the controller.
-4. It ends up installed at `~/Games/D2R/d2r-vortex.AppImage`, with an entry in the application menu (also usable to add it to Steam).
+4. It ends up installed at `~/Games/D2R/vortex-inferno.AppImage`, with an entry in the application menu (also usable to add it to Steam).
 
 **Coming from 1.0.34:** the installer finds your previous extraction and only asks for the 1.0.35 update.
 
@@ -67,7 +69,7 @@ More about the Linux port (how it works, building it yourself, known issues): [d
 The APK prepares the game by itself on the phone, like "Prepare the game" on Linux; no PC needed.
 
 1. Copy to the phone your files dumped from your Switch: the base game (`.nsp`), the 1.0.35 update (`.nsp`, `v2293760`), the Reign of the Warlock DLC (`.nsp`) and your `prod.keys`.
-2. Install `D2RVortex-android.apk` (from *Releases*) and open it.
+2. Install `VorteX-Inferno-android.apk` (from *Releases*) and open it.
 3. Tap **"Prepare the game"** and follow the steps: **1) your prod.keys** (first: without it the `.nsp` files cannot be recognised), 2) base game, 3) 1.0.35 update and 4) DLC. Each file is checked when picked; there is also a shortcut to pick all four at once.
 4. Tap **"Prepare the game"**. It extracts the game from your `.nsp` files checking every file, adapts the program for Android, generates the interface and translates the shaders. It takes 10 to 30 minutes depending on the phone and keeps going if you leave the app.
 5. When it is done, go back to the launcher and tap **Play**.
@@ -105,7 +107,7 @@ Some tools shared by Linux and Android (the overlay generator, the touch control
 
 ## Legal
 
-**You must own the game, including the Reign of the Warlock expansion.** D2R Vortex is an independent, non-commercial project. It is not affiliated with, endorsed by or sponsored by Blizzard Entertainment or Nintendo. Diablo and Blizzard Entertainment are trademarks of Blizzard Entertainment, Inc.; Nintendo Switch is a trademark of Nintendo.
+**You must own the game, including the Reign of the Warlock expansion.** VorteX Inferno is an independent, non-commercial project. It is not affiliated with, endorsed by or sponsored by Blizzard Entertainment or Nintendo. Diablo and Blizzard Entertainment are trademarks of Blizzard Entertainment, Inc.; Nintendo Switch is a trademark of Nintendo.
 
 This repository, the AppImage and the APK contain no game files or keys and link to no download of them. Use it only with a copy you own and with keys dumped from your own console. The pack you generate contains game content: do not share it.
 

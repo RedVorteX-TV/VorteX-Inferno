@@ -1,5 +1,5 @@
-// Versión de D2R Vortex, la MISMA en Linux y Android (este archivo está en dm/host, que compilan las dos plataformas).
-// D2R Vortex version, the SAME on Linux and Android (this file lives in dm/host, which both platforms compile).
+// Versión de VorteX Inferno (antes VorteX Inferno), la MISMA en Linux y Android (este archivo está en dm/host, que compilan las dos plataformas).
+// VorteX Inferno (formerly VorteX Inferno) version, the SAME on Linux and Android (this file lives in dm/host, which both platforms compile).
 //
 // El multijugador solo deja unirse a dos copias con la misma DM_VORTEX_VERSION: así nadie juega con reglas, objetos o
 // arreglos distintos a los del otro. SÚBELA en cada cambio que se publique (aunque parezca que no afecta a la partida) y
@@ -11,6 +11,10 @@
 // esas son de cada plataforma; esta es la del juego en sí y es la que tiene que coincidir entre jugadores.
 #ifndef DM_VORTEX_VERSION_H
 #define DM_VORTEX_VERSION_H
+
+// Nombre del proyecto tal como lo ve el jugador (ventanas, launcher, app de Android). No usa marcas de Blizzard.
+// Project name as the player sees it (windows, launcher, Android app). It uses no Blizzard trademark.
+#define DM_VORTEX_NAME "VorteX Inferno"
 
 #define DM_VORTEX_VERSION "1.1.0"   // máx. 31 caracteres (va en el saludo, campo port[32])
 

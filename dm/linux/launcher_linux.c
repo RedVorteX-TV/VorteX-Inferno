@@ -83,8 +83,8 @@ static const opt_t k_opt[] = {
       "Window is only useful on the desktop (F11 toggles it in game).",
       2, 0, { "Completa", "Ventana" }, { "Fullscreen", "Window" }, { "", "1" } },
     { "update", "Actualizaciones", "Updates",
-      "Al abrir, mira si hay una versión nueva de D2R Vortex en GitHub y te ofrece instalarla (en multijugador todos necesitáis la misma).",
-      "On start, checks GitHub for a new D2R Vortex version and offers to install it (multiplayer needs everyone on the same one).",
+      "Al abrir, mira si hay una versión nueva de VorteX Inferno en GitHub y te ofrece instalarla (en multijugador todos necesitáis la misma).",
+      "On start, checks GitHub for a new VorteX Inferno version and offers to install it (multiplayer needs everyone on the same one).",
       2, 0, { "Buscar al iniciar", "No" }, { "Check at startup", "No" }, { "1", "0" } },
     { "launcher", "Mostrar al iniciar", "Show at startup",
       "Si lo desactivas, mantén Select al abrir la AppImage para volver a verlo.",
@@ -184,7 +184,7 @@ static void draw(SDL_Renderer *r, int cur) {
     const SDL_Color gold = {212, 162, 76, 255}, white = {235, 228, 214, 255}, grey = {150, 140, 128, 255}, dim = {110, 100, 90, 255};
     SDL_SetRenderDrawColor(r, 18, 10, 9, 255); SDL_RenderClear(r);
     SDL_SetRenderDrawColor(r, 60, 14, 12, 255); SDL_Rect band = {0, 0, LW, 112}; SDL_RenderFillRect(r, &band);
-    text(r, "D2R VORTEX", 60, 30, 5, gold);
+    text(r, "VORTEX INFERNO", 60, 30, 5, gold);
     { const char *hk = *g_where ? (g_es ? "X: YouTube   Y: partidas   Select: ubicación" : "X: YouTube   Y: saves   Select: location") : (g_es ? "X: YouTube   Y: partidas" : "X: YouTube   Y: saves");
       text(r, hk, LW - 64 - text_w(hk, 2), 40, 2, grey); }
     { const SDL_Color yt = {230, 70, 60, 255}; char v[64]; snprintf(v, sizeof v, "v%s  -  ", DM_VORTEX_VERSION);
@@ -416,7 +416,7 @@ static void draw_dest(SDL_Renderer *r, int cur, int move) {
     SDL_RenderPresent(r);
 }
 static void draw_confirm(SDL_Renderer *r, const char *const sel[4], const char *dest, int move, int cur) {
-    frame(r, move ? (g_es ? "Mover la instalación" : "Move the installation") : g_upd ? (g_es ? "Actualizar D2R Vortex" : "Update D2R Vortex") : (g_es ? "Preparar el juego" : "Prepare the game"), g_es ? "Revisa lo elegido" : "Check your choices");
+    frame(r, move ? (g_es ? "Mover la instalación" : "Move the installation") : g_upd ? (g_es ? "Actualizar VorteX Inferno" : "Update VorteX Inferno") : (g_es ? "Preparar el juego" : "Prepare the game"), g_es ? "Revisa lo elegido" : "Check your choices");
     static const char *const l_es[5] = { "Juego base", "Actualización", "DLC Warlock", "Claves", "Destino" }, *const l_en[5] = { "Base game", "Update", "Warlock DLC", "Keys", "Destination" };
     for (int i = move ? ST_DEST : g_upd ? ST_DLC : 0; i < 5; i++) { char nm[200], dn[200];
         if (i == 0 && g_skipbase) snprintf(nm, sizeof nm, "%s", g_es ? "(no hace falta: se usa tu 1.0.34)" : "(not needed: your 1.0.34 is used)");
@@ -515,7 +515,7 @@ static const char *bundled_runsh(void) {
 // Las releases se publican con dm/linux/tools/publish_release.sh. DM_UPDATE_API=<url> otra API (pruebas); DM_NO_UPDATE=1 no mirar.
 // On start a thread asks GitHub for the latest release; if its tag is newer than DM_VORTEX_VERSION and it carries the AppImage,
 // the player is offered the update: the AppImage is downloaded and the installer inside it runs (pack regenerated if needed).
-#define UPD_API "https://api.github.com/repos/RedVorteX-TV/D2R-VorteX/releases/latest"
+#define UPD_API "https://api.github.com/repos/RedVorteX-TV/VorteX-Inferno/releases/latest"
 #define YT_URL "https://www.youtube.com/@RedVorteX-TV"
 static char g_upd_tag[32], g_upd_ai[600], g_upd_page[600]; static SDL_atomic_t g_upd_done;
 static int ver_cmp(const char *a, const char *b) {   // «1.2.3» con o sin «v» | with or without "v"
@@ -554,7 +554,7 @@ static int upd_thread(void *arg) {
         SDL_AtomicSet(&g_upd_done, 1); return 0; }
     if (url_ok(api)) {
         char cmd[1000]; snprintf(cmd, sizeof cmd, "env -u LD_LIBRARY_PATH -u LD_PRELOAD curl -sSL --max-time 8 -H 'Accept: application/vnd.github+json' "
-                                                  "-A 'D2R-Vortex-linux/%s' -w '\\n@@HTTP %%{http_code}' '%s' 2>/dev/null", DM_VORTEX_VERSION, api);
+                                                  "-A 'VorteX-Inferno-linux/%s' -w '\\n@@HTTP %%{http_code}' '%s' 2>/dev/null", DM_VORTEX_VERSION, api);
         FILE *f = popen(cmd, "r"); static char b[1 << 20]; size_t n = 0;
         if (f) { size_t k; while (n < sizeof b - 1 && (k = fread(b + n, 1, sizeof b - 1 - n, f)) > 0) n += k; pclose(f); } b[n] = 0;
         char *hc = strstr(b, "\n@@HTTP "); int code = hc ? atoi(hc + 8) : 0; if (hc) *hc = 0;
@@ -565,7 +565,7 @@ static int upd_thread(void *arg) {
             while ((p = json_str(p, "browser_download_url", u, sizeof u))) {   // el primer .AppImage y el primer .sh | the first .AppImage and the first .sh
                 if (!url_ok(u)) continue;
                 if (!*ai && ends_ci(u, ".AppImage")) snprintf(ai, sizeof ai, "%s", u); }
-            if (!*page) snprintf(page, sizeof page, "https://github.com/RedVorteX-TV/D2R-VorteX/releases");
+            if (!*page) snprintf(page, sizeof page, "https://github.com/RedVorteX-TV/VorteX-Inferno/releases");
             upd_take(tag, ai, page);
             LOG("launcher: actualizaciones — última %s, tengo %s%s", tag, DM_VORTEX_VERSION, g_upd_tag[0] ? (*ai ? ": hay versión nueva" : ": nueva, sin archivos de Linux (se ofrece la página)") : "");
         } else if (code) LOG("launcher: actualizaciones — GitHub responde %d (repositorio privado o sin releases): nada que avisar", code);
@@ -592,7 +592,7 @@ static int upd_dialog(SDL_Renderer *r) {
     const char *tg = g_upd_tag + (g_upd_tag[0] == 'v' || g_upd_tag[0] == 'V');
     for (int c = 0;;) {
         char t[120]; snprintf(t, sizeof t, g_es ? "Nueva versión disponible: %s (tienes %s)" : "New version available: %s (you have %s)", tg, DM_VORTEX_VERSION);
-        frame(r, g_es ? "D2R Vortex" : "D2R Vortex", NULL); text_wrap(r, t, 64, 150, LW - 128, 3, C_GOLD);
+        frame(r, g_es ? "VorteX Inferno" : "VorteX Inferno", NULL); text_wrap(r, t, 64, 150, LW - 128, 3, C_GOLD);
         text_wrap(r, g_es ? "Para jugar en multijugador todos necesitáis la misma versión. Tus partidas y el juego preparado se conservan al actualizar."
                           : "Multiplayer needs everyone on the same version. Your saves and the prepared game are kept when updating.", 64, 230, LW - 128, 3, C_WHITE);
         text_wrap(r, can ? (g_es ? "Se descarga la versión nueva (unos 30 MB), se rehace el paquete del juego si hace falta y se comprueba todo antes de instalarla."
@@ -681,7 +681,7 @@ run:
             // Solo se descarga la AppImage: su instalador va dentro (usr/share/d2r-mobile/run.sh) y se saca de ella, así son siempre de la misma versión
             // Only the AppImage is downloaded: its installer is inside it and is taken from there, so both always match
             static const char sc[] =
-                "d=$1; ai=$2; shift 2; rm -rf \"$d\"; mkdir -p \"$d\" || exit 1; A=\"$d/d2r-vortex-nueva-aarch64.AppImage\"\n"
+                "d=$1; ai=$2; shift 2; rm -rf \"$d\"; mkdir -p \"$d\" || exit 1; A=\"$d/vortex-inferno-nueva-aarch64.AppImage\"\n"
                 "echo \"Paso 0/6 — descargando la versión nueva\"\n"
                 "curl -fL --retry 2 --connect-timeout 15 -o \"$A.part\" \"$ai\" && mv -f \"$A.part\" \"$A\" || { echo 'ERROR: no pude descargar la AppImage'; exit 1; }\n"
                 "chmod +x \"$A\" && (cd \"$d\" && \"$A\" --appimage-extract usr/share/d2r-mobile/run.sh > /dev/null) || { echo 'ERROR: no pude abrir la AppImage descargada'; exit 1; }\n"
@@ -725,7 +725,8 @@ run:
         if (a == 9 || a == 6) return 0;
         if ((a == 5 || a == 7) && state == 1) break;
     }
-    char ai[1100]; const char *h = getenv("HOME"); snprintf(ai, sizeof ai, "%s/Games/D2R/d2r-vortex.AppImage", h ? h : "");
+    char ai[1100]; const char *h = getenv("HOME"); snprintf(ai, sizeof ai, "%s/Games/D2R/vortex-inferno.AppImage", h ? h : "");
+    if (access(ai, X_OK)) snprintf(ai, sizeof ai, "%s/Games/D2R/d2r-vortex.AppImage", h ? h : "");   // nombre anterior (D2R Vortex) | previous name
     if (access(ai, X_OK)) snprintf(ai, sizeof ai, "%s/Games/D2R/D2RMobile.AppImage", h ? h : "");   // nombre de versiones anteriores | older name
     LOG("launcher: preparar — abro %s", ai);
     SDL_DestroyRenderer(r); SDL_DestroyWindow(w); SDL_Quit();
@@ -878,7 +879,7 @@ static void local_ips(char *o, size_t n) {   // IPv4 de las interfaces activas, 
     freeifaddrs(ia); if (!o[0]) snprintf(o, n, g_es ? "sin red" : "no network");
 }
 typedef struct { char ip[32], name[17], plat[16], ver[32]; int port, ingame, ely, busy, proto; Uint32 seen; } netgame_t;
-// ¿Se puede jugar con ella? mismo protocolo del puente y misma versión de D2R Vortex | same bridge protocol and same D2R Vortex version
+// ¿Se puede jugar con ella? mismo protocolo del puente y misma versión de VorteX Inferno | same bridge protocol and same VorteX Inferno version
 static int net_compat(const netgame_t *t) { return t->proto == DM_NET_PROTO && !strcmp(t->ver, DM_VORTEX_VERSION); }
 static int addr_parse(const char *s, int oct[4], int *port) {
     *port = 4000; int n = sscanf(s, "%d.%d.%d.%d:%d", &oct[0], &oct[1], &oct[2], &oct[3], port); if (n < 4) return 0;
@@ -987,7 +988,7 @@ int dm_launcher(const char *home) {
 
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
     Uint32 wf = SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (g_sel[opt_index("window")] ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
-    SDL_Window *w = SDL_CreateWindow("D2R Vortex", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, LW, LH, wf);
+    SDL_Window *w = SDL_CreateWindow("VorteX Inferno", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, LW, LH, wf);
     SDL_Renderer *r = w ? SDL_CreateRenderer(w, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC) : NULL;
     if (w && !r) r = SDL_CreateRenderer(w, -1, SDL_RENDERER_SOFTWARE);
     if (!r || !(g_font = font_atlas(r))) { LOG("launcher: no se pudo crear la ventana (%s); se arranca con lo guardado", SDL_GetError()); if (r) SDL_DestroyRenderer(r); if (w) SDL_DestroyWindow(w); apply(); return 1; }
