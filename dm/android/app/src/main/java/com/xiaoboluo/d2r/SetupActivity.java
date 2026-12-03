@@ -42,7 +42,8 @@ public class SetupActivity extends Activity {
     private LinearLayout rows, progressPanel, where;
     private TextView status, phaseText, detailText;
     private ProgressBar bar;
-    private Button pick, go, cancel, play;
+    private Button pick, go, cancel, play, freeNsp;
+    private long nspBytes = -1;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final Runnable poll = new Runnable() { @Override public void run() { showProgress(); ui.postDelayed(this, 400); } };
     private volatile boolean probing;
@@ -106,7 +107,7 @@ public class SetupActivity extends Activity {
         LinearLayout br = new LinearLayout(this); br.setOrientation(LinearLayout.HORIZONTAL);
         pick = button(t("Atajo: elegir los 4 a la vez…", "Shortcut: pick all 4 at once…"), false);
         pick.setOnClickListener(v -> {
-            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").addFlags(PICK_FLAGS).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
             startActivityForResult(i, PICK);
         });
         br.addView(pick);
@@ -137,6 +138,9 @@ public class SetupActivity extends Activity {
         cancel = button(t("Cancelar", "Cancel"), false);
         cancel.setOnClickListener(v -> SetupService.stop());
         progressPanel.addView(cancel, gap(dp(10)));
+        freeNsp = button("", false);
+        freeNsp.setOnClickListener(v -> confirmDeleteSources());
+        progressPanel.addView(freeNsp, gap(dp(10)));
         play = button(t("Ir al launcher", "Go to the launcher"), true);
         play.setOnClickListener(v -> { startActivity(new Intent(this, LauncherActivity.class)); finish(); });
         progressPanel.addView(play, gap(dp(10)));
@@ -195,6 +199,34 @@ public class SetupActivity extends Activity {
         } catch (Exception e) { return null; }
     }
 
+    private boolean hasSources() {
+        for (String k : new String[]{SetupService.BASE, SetupService.UPDATE, SetupService.DLC}) if (sp.getString(k, null) != null) return true;
+        return false;
+    }
+
+    private void confirmDeleteSources() { confirmDeleteSources(this, () -> { nspBytes = -1; rows.setTag(null); refreshRows(); }); }
+
+    // También lo usa el launcher | also used by the launcher
+    static void confirmDeleteSources(Activity a, Runnable done) {
+        new android.app.AlertDialog.Builder(a)
+            .setTitle(t("¿Borrar los .nsp?", "Delete the .nsp files?"))
+            .setMessage(t("Se borran del teléfono el juego base, la actualización y el DLC (.nsp) que elegiste. El juego ya está extraído y no los necesita, "
+                          + "tampoco para actualizar la app. Tu prod.keys no se toca. Guarda una copia en tu PC si quieres poder reinstalar sin volver a sacarlos de la Switch.",
+                          "The base game, update and DLC (.nsp) you picked are deleted from the phone. The game is already extracted and does not need them, "
+                          + "not even to update the app. Your prod.keys is not touched. Keep a copy on your PC if you want to reinstall without dumping them again."))
+            .setNegativeButton(t("Cancelar", "Cancel"), null)
+            .setPositiveButton(t("Borrar", "Delete"), (d, w) -> new Thread(() -> {
+                java.util.List<String> failed = GameSetup.deleteSources(a);
+                a.runOnUiThread(() -> {
+                    android.widget.Toast.makeText(a, failed.isEmpty() ? t("Archivos .nsp borrados.", ".nsp files deleted.")
+                        : t("No se pudieron borrar: ", "Could not delete: ") + String.join(", ", failed) + t(". Bórralos desde tu gestor de archivos.", ". Delete them from your file manager."),
+                        android.widget.Toast.LENGTH_LONG).show();
+                    if (done != null) done.run();
+                });
+            }, "d2rv-delete-nsp").start())
+            .show();
+    }
+
     private String roleName(String role) {
         switch (role) {
             case SetupService.BASE: return t("Juego base (.nsp)", "Base game (.nsp)");
@@ -235,7 +267,7 @@ public class SetupActivity extends Activity {
             Button b = button(ok ? t("Cambiar…", "Change…") : t("Elegir…", "Pick…"), !ok && open);
             b.setEnabled(open && !busy); b.setAlpha(b.isEnabled() ? 1f : 0.5f);
             final int idx = i;
-            b.setOnClickListener(v -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK_ROLE + idx));
+            b.setOnClickListener(v -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").addFlags(PICK_FLAGS), PICK_ROLE + idx));
             row.addView(b);
             rows.addView(row, gap(dp(8)));
         }
@@ -254,7 +286,7 @@ public class SetupActivity extends Activity {
         }
         if (req >= PICK_ROLE && req < PICK_ROLE + ROLES.length && res == RESULT_OK && data != null && data.getData() != null) {
             Uri u = data.getData(); String role = ROLES[req - PICK_ROLE];
-            try { getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (SecurityException ignored) { }
+            keep(u);
             probing = true; refreshRows();
             status.setTextColor(DIM); status.setText(t("Comprobando el archivo…", "Checking the file…"));
             new Thread(() -> checkOne(role, u), "d2rv-probe").start();
@@ -265,7 +297,7 @@ public class SetupActivity extends Activity {
         if (data.getClipData() != null) for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
         else if (data.getData() != null) uris.add(data.getData());
         for (Uri u : uris) {
-            try { getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (SecurityException ignored) { }
+            keep(u);
         }
         probing = true; refreshRows();
         status.setTextColor(DIM); status.setText(t("Reconociendo tus archivos…", "Recognising your files…"));
@@ -332,6 +364,13 @@ public class SetupActivity extends Activity {
         ui.post(() -> { probing = false; status.setTextColor(n == null ? OK : BAD); status.setText(n == null ? "✔ " + name : n); rows.setTag(null); refreshRows(); });
     }
 
+    // Lectura y, si se puede, escritura (para poder borrar los .nsp al acabar si el jugador lo pide) | read and, if possible, write (to delete the .nsp files later)
+    private static final int PICK_FLAGS = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION;
+    private void keep(Uri u) {
+        try { getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION); }
+        catch (SecurityException e) { try { getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (SecurityException ignored) { } }
+    }
+
     private String probe(Uri u, byte[] keys) {
         try (ParcelFileDescriptor p = getContentResolver().openFileDescriptor(u, "r")) {
             if (p == null) return null;
@@ -361,6 +400,10 @@ public class SetupActivity extends Activity {
         detailText.setText(ph == SetupService.Phase.FAILED || ph == SetupService.Phase.CANCELLED ? SetupService.error : SetupService.detail);
         cancel.setVisibility(active ? View.VISIBLE : View.GONE);
         play.setVisibility(ph == SetupService.Phase.DONE ? View.VISIBLE : View.GONE);
+        boolean offer = ph == SetupService.Phase.DONE && hasSources();
+        if (offer && nspBytes < 0) { nspBytes = 0; new Thread(() -> { long b = GameSetup.sourcesSize(this); ui.post(() -> nspBytes = b); }).start(); }
+        freeNsp.setText(t("Borrar los .nsp usados", "Delete the .nsp files used") + (nspBytes > 0 ? t(" (libera ", " (frees ") + GameSetup.gb(nspBytes) + ")" : ""));
+        freeNsp.setVisibility(offer ? View.VISIBLE : View.GONE);
         pick.setEnabled(!active);
         for (int i = 0; i < where.getChildCount(); i++) where.getChildAt(i).setEnabled(!active);
         go.setVisibility(ph == SetupService.Phase.DONE ? View.GONE : View.VISIBLE);

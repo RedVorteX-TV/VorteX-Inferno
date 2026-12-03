@@ -27,7 +27,7 @@ English: [README.md](README.md) · Canal de YouTube del proyecto: [RedVorteX-TV]
 | **Transfiguración con tintes** | Pestaña *Apariencia* en Charsi: cambia el aspecto de un objeto equipado y lo tiñe con una gema. Se desbloquea en cada dificultad con la misión del Martillo Horádrico. |
 | **Desengarzar** | Ral + pergamino de portal en el cubo, junto al objeto, vacía sus engarces sin destruir lo que tenían. |
 | **Comparación de objetos** | El tooltip muestra cómo cambian tus estadísticas (FCR, FHR, IAS, resistencias, vida, maná, habilidades, requisitos…) si te pones ese objeto. Con mando, **X** en el inventario fija la comparación. |
-| **Android con launcher propio** | Prepara el juego en el propio teléfono a partir de tus archivos (sin PC), idioma del juego, multijugador (crear / unirse / lista de partidas), aviso de versiones nuevas y acceso al canal. Instalable junto a D2R Mobile sin pisarlo. |
+| **Android con launcher propio** | Prepara el juego en el propio teléfono a partir de tus archivos (sin PC), las mismas opciones que Linux (resolución, calidad 3D, límite de FPS, zona muerta, iconos de botones y voces), idioma del juego, multijugador (crear / unirse / lista de partidas), aviso de versiones nuevas y acceso al canal. Instalable junto a D2R Mobile sin pisarlo. |
 
 La transfiguración, el desengarzado y la comparación vienen de [D2R-Rakanishu](#créditos) (N1v0k, MIT), adaptados a la 1.0.35, sin el simulador de combate ni la recomendación de equipo, y con sus textos en el idioma elegido en el launcher.
 
@@ -73,6 +73,7 @@ El APK prepara el juego él solo en el teléfono, igual que «Preparar el juego�
 5. Al terminar, vuelve al launcher y dale a **Jugar**.
 
 - Hacen falta unos **10 GB libres**. Antes de empezar eliges **dónde instalarlo**: memoria interna o tarjeta SD (carpeta privada de la app, sin permisos especiales) u otra carpeta (pide el permiso de «todos los archivos»). El paquete (~0,7 GB) va siempre en la memoria interna. Después puedes borrar tus `.nsp` del teléfono.
+- **Liberar espacio:** al terminar (y desde el launcher) puedes borrar los `.nsp` que usaste; el juego ya no los necesita, tampoco para actualizar la app.
 - **Desinstalar el juego:** botón en el launcher. Borra el juego preparado y los datos extraídos; tus partidas se conservan salvo que marques lo contrario.
 - Al **actualizar la app** no hay que volver a elegir los `.nsp`: si hace falta, solo rehace el paquete en unos minutos.
 - Si se corta (falta de espacio, cancelas…), al reintentar sigue donde se quedó.

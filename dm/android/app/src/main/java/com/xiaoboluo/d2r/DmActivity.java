@@ -357,7 +357,12 @@ public class DmActivity extends Activity implements SurfaceHolder.Callback, Disp
             String[][] env = {{"DM_NET_HOST", in.getStringExtra(LauncherActivity.EXTRA_NET_HOST)}, {"DM_NET_JOIN", in.getStringExtra(LauncherActivity.EXTRA_NET_JOIN)},
                               {"DM_GAME_LANG", in.getStringExtra(LauncherActivity.EXTRA_GAME_LANG)}};
             for (String[] e : env) if (e[1] != null && !e[1].isEmpty()) { try { Os.setenv(e[0], e[1], true); } catch (ErrnoException ignored) { } }
-            PadInput.glyphOverride = in.getStringExtra(LauncherActivity.EXTRA_PAD_GLYPH);   // iconos del mando elegidos en el launcher | button icons chosen in the launcher
+            PadInput.glyphOverride = in.getStringExtra(LauncherActivity.EXTRA_PAD_GLYPH);
+            // Opciones del launcher (resolución, calidad 3D, FPS, voces): mismas variables que Linux | launcher options: same variables as Linux
+            String[] opts = in.getStringArrayExtra(LauncherActivity.EXTRA_ENV);
+            if (opts != null) for (String kv : opts) { int q = kv.indexOf('='); if (q > 0) { try { Os.setenv(kv.substring(0, q), kv.substring(q + 1), true); } catch (ErrnoException ignored) { } } }
+            String dz = in.getStringExtra(LauncherActivity.EXTRA_DEADZONE);
+            if (dz != null) { try { PadInput.deadzone = Integer.parseInt(dz) / 100f; } catch (NumberFormatException ignored) { } }   // iconos del mando elegidos en el launcher | button icons chosen in the launcher
             try { System.loadLibrary("dm"); libraryLoaded = true; }
             catch (UnsatisfiedLinkError error) { showStartError(getString(R.string.dmAndroidLibrary)); return; }
         }

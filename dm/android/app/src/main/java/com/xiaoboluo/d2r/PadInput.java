@@ -207,9 +207,21 @@ final class PadInput {
         return v * 32767f;
     }
 
+    // D2R Vortex: zona muerta circular del launcher (como DM_PAD_DEADZONE en Linux, por defecto 15 %). Ya en modo mando el stick cuenta desde
+    // la zona muerta; para quitarle el control a la pantalla táctil sigue haciendo falta empujarlo un 25 %.
+    // D2R Vortex: the launcher's radial deadzone (as DM_PAD_DEADZONE on Linux, default 15%). In controller mode the stick counts from the
+    // deadzone; taking over from the touch screen still needs a 25% push.
+    static volatile float deadzone = (float) IN;
     private static boolean stickOn(boolean was, float x, float y) {
         double m = Math.hypot(x, y) / 32767.0;
-        return was ? m >= IN : m >= OUT;
+        return was || padMode ? m >= deadzone : m >= Math.max(OUT, deadzone);
+    }
+    // Fuera de la zona muerta se reescala, para que a tope siga siendo a tope | outside the zone the range is rescaled so full stays full
+    private static float[] rescale(float x, float y) {
+        double m = Math.hypot(x, y) / 32767.0, dz = deadzone;
+        if (m <= dz || m == 0) return new float[]{0, 0};
+        double k = Math.min(1.0, (m - dz) / (1 - dz)) / m;
+        return new float[]{(float) (x * k), (float) (y * k)};
     }
 
     private static void publish() {
@@ -239,6 +251,8 @@ final class PadInput {
         // 触屏布局不交摇杆；手柄布局下没推出来的给 0 | No sticks in touch layout; a stick that is not pushed out gives 0 in controller layout
         if (!padMode || !onL) { lx = 0; ly = 0; }
         if (!padMode || !onR) { rx = 0; ry = 0; }
+        float[] l = rescale(lx, ly), r = rescale(rx, ry);
+        lx = l[0]; ly = l[1]; rx = r[0]; ry = r[1];
 
         int ilx = (int) lx, ily = (int) ly, irx = (int) rx, iry = (int) ry;
         if (bits == lastButtons && ilx == lastLx && ily == lastLy && irx == lastRx && iry == lastRy) return;

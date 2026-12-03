@@ -68,6 +68,44 @@ final class GameSetup {
         sp.edit().clear().apply();
     }
 
+    // Los .nsp que se usaron para preparar el juego (juego base, actualización y DLC) siguen elegidos y existen | the .nsp files used are still there
+    static long sourcesSize(Context c) {
+        long total = 0;
+        android.content.SharedPreferences sp = c.getSharedPreferences(SetupService.PREFS, Context.MODE_PRIVATE);
+        for (String k : new String[]{SetupService.BASE, SetupService.UPDATE, SetupService.DLC}) {
+            String u = sp.getString(k, null);
+            if (u == null) continue;
+            try (android.database.Cursor q = c.getContentResolver().query(android.net.Uri.parse(u), new String[]{android.provider.OpenableColumns.SIZE}, null, null, null)) {
+                if (q != null && q.moveToFirst() && !q.isNull(0)) total += q.getLong(0);
+            } catch (Exception ignored) { }
+        }
+        return total;
+    }
+
+    // Borra los .nsp originales (no el prod.keys) cuando el juego ya está extraído: ya no hacen falta, ni para actualizar la app.
+    // Devuelve los nombres que no se pudieron borrar (vacío = todo bien).
+    // Deletes the original .nsp files (not prod.keys) once the game is extracted: they are no longer needed. Returns the names that could not be deleted.
+    static java.util.List<String> deleteSources(Context c) {
+        java.util.List<String> failed = new java.util.ArrayList<>();
+        android.content.SharedPreferences sp = c.getSharedPreferences(SetupService.PREFS, Context.MODE_PRIVATE);
+        android.content.SharedPreferences.Editor ed = sp.edit();
+        for (String k : new String[]{SetupService.BASE, SetupService.UPDATE, SetupService.DLC}) {
+            String u = sp.getString(k, null);
+            if (u == null) continue;
+            android.net.Uri uri = android.net.Uri.parse(u);
+            boolean ok;
+            try { ok = android.provider.DocumentsContract.deleteDocument(c.getContentResolver(), uri); }
+            catch (java.io.FileNotFoundException gone) { ok = true; }            // ya no estaba | already gone
+            catch (Exception e) { ok = false; }
+            if (ok) {
+                try { c.getContentResolver().releasePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { }
+                ed.remove(k).remove(k + "_name");
+            } else failed.add(sp.getString(k + "_name", k));
+        }
+        ed.apply();
+        return failed;
+    }
+
     static String gb(long bytes) { return String.format(java.util.Locale.ROOT, "%.1f GB", bytes / 1e9); }
 
     static String read(File f) {

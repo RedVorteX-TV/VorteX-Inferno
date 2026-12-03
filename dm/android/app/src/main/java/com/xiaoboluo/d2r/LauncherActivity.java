@@ -47,7 +47,7 @@ import java.util.Locale;
 import java.util.Map;
 
 public class LauncherActivity extends Activity {
-    static final String EXTRA_NET_HOST = "dmNetHost", EXTRA_NET_JOIN = "dmNetJoin", EXTRA_GAME_LANG = "dmGameLang", EXTRA_PAD_GLYPH = "dmPadGlyph";
+    static final String EXTRA_NET_HOST = "dmNetHost", EXTRA_NET_JOIN = "dmNetJoin", EXTRA_GAME_LANG = "dmGameLang", EXTRA_PAD_GLYPH = "dmPadGlyph", EXTRA_ENV = "dmEnv", EXTRA_DEADZONE = "dmDeadzone";
     static final int GAME_PORT = 4000, ANNOUNCE_PORT = 4001;
     static final String YOUTUBE = "https://youtube.com/@redvortex-tv";
 
@@ -61,11 +61,40 @@ public class LauncherActivity extends Activity {
 
     private boolean es;
     private SharedPreferences prefs;
-    private Spinner langSpinner, glyphSpinner;
-    // Iconos de los botones del mando (como en el launcher de Linux) | controller button icons (as in the Linux launcher)
-    private static final String[] GLYPH_VAL = {"", "xbox", "ps", "switch"};
-    private static final String[] GLYPH_ES = {"Automático (Xbox salvo mandos de Sony o Nintendo)", "Xbox", "PlayStation", "Nintendo Switch"};
-    private static final String[] GLYPH_EN = {"Automatic (Xbox except Sony or Nintendo pads)", "Xbox", "PlayStation", "Nintendo Switch"};
+    private Spinner langSpinner;
+    // Opciones del juego, las mismas que el launcher de Linux (launcher_linux.c k_opt) y con las mismas variables de entorno.
+    // «" "» en val = no se fija (el juego decide). | Game options, the same as the Linux launcher, with the same environment variables.
+    private static final class Opt {
+        final String key, env, es, en, helpEs, helpEn; final String[] itEs, itEn, val; final int def;
+        Opt(String key, String env, String es, String en, String helpEs, String helpEn, String[] itEs, String[] itEn, String[] val, int def) {
+            this.key = key; this.env = env; this.es = es; this.en = en; this.helpEs = helpEs; this.helpEn = helpEn; this.itEs = itEs; this.itEn = itEn; this.val = val; this.def = def;
+        }
+    }
+    private static final Opt[] OPTS = {
+        new Opt("res", "DM_GAME_RES", "Resolución", "Resolution",
+            "Resolución de salida. Automática la elige según tu pantalla; 720p es la de Switch en portátil (menos consumo); 1080p, la más nítida.",
+            "Output resolution. Automatic picks it from your screen; 720p matches the Switch in handheld mode (less power); 1080p is the sharpest.",
+            new String[]{"Automática", "720p (Switch portátil)", "900p", "1080p"}, new String[]{"Automatic", "720p (Switch handheld)", "900p", "1080p"}, new String[]{"", "720", "900", "1080"}, 0),
+        new Opt("scale3d", "DM_3D_SCALE", "Calidad 3D", "3D quality",
+            "Escala del mundo 3D respecto a la salida. Automática baja sola si caen los FPS; 100 % es la más nítida.",
+            "Scale of the 3D world relative to the output. Automatic lowers itself when FPS drop; 100% is the sharpest.",
+            new String[]{"Automática", "70 %", "85 %", "100 %"}, new String[]{"Automatic", "70%", "85%", "100%"}, new String[]{"", "0.70", "0.85", "1.0"}, 0),
+        new Opt("fps", "DM_PRESENT_HZ", "Límite de FPS", "FPS limit",
+            "30 FPS ahorra batería y temperatura y da una imagen más estable.", "30 FPS saves battery and heat and gives a steadier picture.",
+            new String[]{"60", "30"}, new String[]{"60", "30"}, new String[]{"", "30"}, 0),
+        new Opt("deadzone", null, "Zona muerta de los sticks", "Stick deadzone",
+            "Súbela si el personaje se mueve solo; bájala si al stick le cuesta reaccionar.", "Raise it if the character moves on its own; lower it if the stick feels slow to react.",
+            new String[]{"5 %", "10 %", "15 %", "20 %", "25 %"}, new String[]{"5%", "10%", "15%", "20%", "25%"}, new String[]{"5", "10", "15", "20", "25"}, 2),
+        new Opt("glyph", null, "Iconos de botones", "Button icons",
+            "Iconos y posición de A/B/X/Y. Automático: Xbox, salvo mandos de Sony o Nintendo. Con Xbox, abajo confirma y derecha vuelve atrás.",
+            "Icons and positions of A/B/X/Y. Automatic: Xbox, except Sony or Nintendo pads. With Xbox, bottom confirms and right goes back.",
+            new String[]{"Automático", "Xbox", "PlayStation", "Nintendo Switch"}, new String[]{"Automatic", "Xbox", "PlayStation", "Nintendo Switch"}, new String[]{"", "xbox", "ps", "switch"}, 0),
+        new Opt("voice", "DM_VOICE", "Voces", "Voices",
+            "Idioma de las voces. Como el texto: en español si el juego está en español y tus archivos traen esas voces.",
+            "Voice language. Same as text: Spanish voices when the game text is Spanish and your files include them.",
+            new String[]{"Como el texto", "Español", "English"}, new String[]{"Same as text", "Spanish", "English"}, new String[]{"auto", "es", "en"}, 0),
+    };
+    private final Spinner[] optSpin = new Spinner[OPTS.length];
     private RadioGroup netGroup;
     private LinearLayout hostPanel, joinPanel, gamesList;
     private TextView gamesEmpty, hostInfo;
@@ -182,19 +211,23 @@ public class LauncherActivity extends Activity {
         lp.addView(label(t("Texto y voces a la vez. Las voces van en ese idioma si tus archivos las traen; si no, en inglés.",
                            "Text and voices together. Voices use that language when your files include it, otherwise English."), 13, DIM, false));
 
-        // Iconos de los botones | button icons
-        LinearLayout gp = panel(); root.addView(gp, gap(dp(12)));
-        gp.addView(label(t("Botones del mando", "Controller buttons"), 18, TEXT, true));
-        glyphSpinner = new Spinner(this);
-        ArrayAdapter<String> ga = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, es ? GLYPH_ES : GLYPH_EN) {
-            @Override public View getView(int pos, View cv, android.view.ViewGroup parent) { TextView v = (TextView) super.getView(pos, cv, parent); v.setTextColor(TEXT); v.setTextSize(18); return v; }
-        };
-        ga.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        glyphSpinner.setAdapter(ga);
-        glyphSpinner.setSelection(Math.max(0, Math.min(GLYPH_VAL.length - 1, prefs.getInt("glyph", 0))));
-        gp.addView(glyphSpinner);
-        gp.addView(label(t("Iconos y posición de A/B/X/Y en el juego. Con Xbox: abajo confirma, derecha vuelve atrás.",
-                           "Icons and A/B/X/Y positions in the game. With Xbox: bottom confirms, right goes back."), 13, DIM, false));
+        // Opciones (como en Linux) | options (as on Linux)
+        LinearLayout op = panel(); root.addView(op, gap(dp(12)));
+        op.addView(label(t("Opciones", "Options"), 18, TEXT, true));
+        for (int k = 0; k < OPTS.length; k++) {
+            Opt o = OPTS[k];
+            op.addView(label(es ? o.es : o.en, 16, TEXT, false), gap(dp(10)));
+            Spinner sp = new Spinner(this);
+            ArrayAdapter<String> oa = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, es ? o.itEs : o.itEn) {
+                @Override public View getView(int pos, View cv, android.view.ViewGroup parent) { TextView v = (TextView) super.getView(pos, cv, parent); v.setTextColor(TEXT); v.setTextSize(17); return v; }
+            };
+            oa.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+            sp.setAdapter(oa);
+            sp.setSelection(Math.max(0, Math.min(o.val.length - 1, prefs.getInt("opt_" + o.key, o.def))));
+            op.addView(sp);
+            op.addView(label(es ? o.helpEs : o.helpEn, 12, DIM, false));
+            optSpin[k] = sp;
+        }
 
         // Multijugador | Multiplayer
         LinearLayout np = panel(); root.addView(np, gap(dp(12)));
@@ -250,6 +283,15 @@ public class LauncherActivity extends Activity {
         // Desinstalar el juego (lo preparado en el teléfono; las partidas se conservan salvo que se pida) | uninstall the prepared game
         if (!SetupService.running && (GameSetup.packReady(this) || GameSetup.dataReady(this) || new java.io.File(getFilesDir(), "dm").exists()
                 || new java.io.File(getFilesDir(), "exefs").exists() || new java.io.File(getFilesDir(), "setup").exists())) {
+            // Los .nsp con los que se preparó el juego ya no hacen falta: se pueden borrar para liberar sitio | the .nsp files are no longer needed
+            if (GameSetup.ready(this) && SetupService.extracted(this)) {
+                android.content.SharedPreferences ss = getSharedPreferences(SetupService.PREFS, MODE_PRIVATE);
+                if (ss.getString(SetupService.BASE, null) != null || ss.getString(SetupService.UPDATE, null) != null || ss.getString(SetupService.DLC, null) != null) {
+                    Button del = button(t("Borrar los .nsp usados para instalar (liberar espacio)", "Delete the .nsp files used to install (free space)"), false);
+                    del.setOnClickListener(v -> SetupActivity.confirmDeleteSources(this, this::recreate));
+                    root.addView(del, gap(dp(10)));
+                }
+            }
             Button un = button(t("Desinstalar el juego", "Uninstall the game"), false);
             un.setOnClickListener(v -> confirmUninstall());
             root.addView(un, gap(dp(10)));
@@ -395,16 +437,37 @@ public class LauncherActivity extends Activity {
 
     private void play(String host, String join) {
         int li = langSpinner.getSelectedItemPosition();
-        int gi = glyphSpinner.getSelectedItemPosition();
-        prefs.edit().putInt("lang", li).putInt("glyph", gi).apply();
+        SharedPreferences.Editor ed = prefs.edit().putInt("lang", li);
+        ArrayList<String> env = new ArrayList<>();
+        String glyph = null, deadzone = null;
+        for (int k = 0; k < OPTS.length; k++) {
+            Opt o = OPTS[k]; int v = optSpin[k].getSelectedItemPosition(); String val = o.val[v];
+            ed.putInt("opt_" + o.key, v);
+            if (o.key.equals("glyph")) glyph = val;
+            else if (o.key.equals("deadzone")) deadzone = val;
+            else if (!val.isEmpty() && o.key.equals("res")) env.add("DM_GAME_RES=" + resolution(Integer.parseInt(val)));
+            else if (!val.isEmpty() && o.env != null) env.add(o.env + "=" + val);
+        }
+        ed.apply();
         stopListening();
         Intent i = new Intent(this, DmActivity.class);
         if (host != null) i.putExtra(EXTRA_NET_HOST, host);
         if (join != null) i.putExtra(EXTRA_NET_JOIN, join);
         if (li > 0) i.putExtra(EXTRA_GAME_LANG, LANG_VAL[li]);
-        if (gi > 0) i.putExtra(EXTRA_PAD_GLYPH, GLYPH_VAL[gi]);
+        if (glyph != null && !glyph.isEmpty()) i.putExtra(EXTRA_PAD_GLYPH, glyph);
+        if (deadzone != null) i.putExtra(EXTRA_DEADZONE, deadzone);
+        i.putExtra(EXTRA_ENV, env.toArray(new String[0]));
         startActivity(i);
         finish();
+    }
+
+    // Lado corto → AnchoxAlto con la proporción de la pantalla (16:9 o más ancha), múltiplo de 8: lo mismo que Linux (launcher_linux.c apply)
+    // Short side → WxH at the screen aspect (16:9 or wider), multiple of 8: the same as Linux
+    private String resolution(int h) {
+        android.graphics.Rect b = getWindowManager().getMaximumWindowMetrics().getBounds();
+        double a = 16.0 / 9, w = Math.max(b.width(), b.height()), hh = Math.min(b.width(), b.height());
+        if (hh > 0 && w / hh > a + 0.01) a = w / hh;
+        return (int) Math.round(h * a / 8) * 8 + "x" + h;
     }
 
     @Override protected void onDestroy() { stopListening(); super.onDestroy(); }

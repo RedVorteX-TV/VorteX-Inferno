@@ -27,7 +27,7 @@ Español: [README.es.md](README.es.md) · Project YouTube channel: [RedVorteX-TV
 | **Transmog with dyes** | An *Appearance* tab at Charsi: change how an equipped item looks and dye it with a gem. Unlocked in each difficulty with the Horadric Malus quest. |
 | **Unsocketing** | Ral + Town Portal scroll in the cube with the item empties its sockets without destroying what was in them. |
 | **Item comparison** | The tooltip shows how your stats change (FCR, FHR, IAS, resistances, life, mana, skills, requirements…) if you equip that item. On a controller, **X** in the inventory locks the comparison. |
-| **Android with its own launcher** | Prepares the game on the phone itself from your files (no PC), game language, multiplayer (host / join / game list), new-version notice and a link to the channel. Installs next to D2R Mobile without replacing it. |
+| **Android with its own launcher** | Prepares the game on the phone itself from your files (no PC), the same options as Linux (resolution, 3D quality, FPS limit, deadzone, button icons and voices), game language, multiplayer (host / join / game list), new-version notice and a link to the channel. Installs next to D2R Mobile without replacing it. |
 
 Transmog, unsocketing and item comparison come from [D2R-Rakanishu](#credits) (N1v0k, MIT). They are adapted to 1.0.35, without the combat simulator or the gear advice, and their texts follow the language picked in the launcher.
 
@@ -73,6 +73,7 @@ The APK prepares the game by itself on the phone, like "Prepare the game" on Lin
 5. When it is done, go back to the launcher and tap **Play**.
 
 - About **10 GB of free space** is needed. Before starting you choose **where to install it**: internal storage or SD card (the app's private folder, no special permissions) or another folder (asks for "all files" access). The pack (~0.7 GB) always goes on internal storage. Afterwards you can delete your `.nsp` files from the phone.
+- **Free space:** when it finishes (and from the launcher) you can delete the `.nsp` files you used; the game no longer needs them, not even to update the app.
 - **Uninstall the game:** button in the launcher. It deletes the prepared game and the extracted data; your saves are kept unless you tick the option.
 - When you **update the app** you do not pick the `.nsp` files again: if needed, it only rebuilds the pack in a few minutes.
 - If it stops (out of space, cancelled…), retrying continues where it stopped.
