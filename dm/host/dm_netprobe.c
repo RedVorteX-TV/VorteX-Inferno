@@ -111,6 +111,8 @@ void dm_netprobe_pump(uint8_t *b) {
 #include <sys/stat.h>
 #include "game_addrs.h"
 #include "dm_vortex_version.h"
+#include <ifaddrs.h>
+#include <net/if.h>
 // ---- Saludo (protocolo NB_PROTO; igual en Linux y Android: solo código común y constantes del juego) ----
 //  invitado → 'H' {u8 proto, char juego[40], char port[32], char plataforma[16]}   al conectar (port = DM_VORTEX_VERSION: tiene que coincidir)
 //  anfitrión → 'W' {u8 proto, u8 en_partida, u8 elysium, char nombre[16]}        o 'X' "motivo" y corta
@@ -214,7 +216,24 @@ static void *nb_announce(void *arg) {
     struct sockaddr_in bc = {.sin_family = AF_INET, .sin_port = htons(NB_DISC_PORT), .sin_addr.s_addr = htonl(INADDR_BROADCAST)}, lo = bc; lo.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     for (;;) { char m[128]; pthread_mutex_lock(&g_nb_annlk);
         snprintf(m, sizeof m, "D2RV|%d|%d|%d|%d|%d|%s|%s|%s", NB_PROTO, g_nb_port, g_nb_ann_ingame, g_nb_ann_ely, g_nb_fd >= 0, g_nb_ann_name, NB_PLAT, NB_PORT); pthread_mutex_unlock(&g_nb_annlk);
-        sendto(s, m, strlen(m), 0, (struct sockaddr *)&bc, sizeof bc); sendto(s, m, strlen(m), 0, (struct sockaddr *)&lo, sizeof lo); sleep(1); }
+        sendto(s, m, strlen(m), 0, (struct sockaddr *)&bc, sizeof bc); sendto(s, m, strlen(m), 0, (struct sockaddr *)&lo, sizeof lo);
+        // 255.255.255.255 solo sale por la interfaz de la ruta por defecto: con Tailscale / ZeroTier / contenedores (podman, distrobox) o
+        // datos móviles esa no es la wifi, y los demás no ven la partida. Así que además se envía a la difusión de CADA interfaz IPv4 activa.
+        // 255.255.255.255 only leaves through the default-route interface: with Tailscale / ZeroTier / containers or mobile data that is not
+        // the Wi-Fi and the others never see the game. So it is also sent to the broadcast address of EVERY active IPv4 interface.
+        struct ifaddrs *ifs = NULL;
+        if (!getifaddrs(&ifs)) {
+            for (struct ifaddrs *i = ifs; i; i = i->ifa_next) {
+                if (!i->ifa_addr || i->ifa_addr->sa_family != AF_INET || !(i->ifa_flags & IFF_UP) || (i->ifa_flags & IFF_LOOPBACK) || !(i->ifa_flags & IFF_BROADCAST)) continue;
+                struct sockaddr_in d = bc;
+                if (i->ifa_broadaddr && i->ifa_broadaddr->sa_family == AF_INET) d.sin_addr = ((struct sockaddr_in *)i->ifa_broadaddr)->sin_addr;
+                else if (i->ifa_netmask) d.sin_addr.s_addr = ((struct sockaddr_in *)i->ifa_addr)->sin_addr.s_addr | ~((struct sockaddr_in *)i->ifa_netmask)->sin_addr.s_addr;
+                else continue;
+                sendto(s, m, strlen(m), 0, (struct sockaddr *)&d, sizeof d);
+            }
+            freeifaddrs(ifs);
+        }
+        sleep(1); }
     return NULL;
 }
 static void nb_start(void) {
