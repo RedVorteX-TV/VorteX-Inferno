@@ -240,17 +240,18 @@ static int game_lang(const char *home) {
 
 
 // ---- Preparar juego | Prepare the game ----
-// Si no hay paquete de importación y la AppImage lleva su run.sh (usr/share/d2r-mobile/run.sh), el launcher lo hace él: eliges con el mando el
+// Si no hay paquete de importación y la AppImage lleva su run.sh (usr/share/vortex-inferno/run.sh), el launcher lo hace él: eliges con el mando el
 // .nsp base, el de la actualización, el del DLC Reign of the Warlock y tu prod.keys, y ejecuta run.sh sin terminal (contenedor, herramientas, extracción, paquete, comprobación
-// e instalación en ~/Games/D2R) mostrando su avance. Al acabar abre la AppImage instalada. Nada del juego ni de tus claves sale de tu equipo.
+// e instalación en ~/Games/VorteX-Inferno) mostrando su avance. Al acabar abre la AppImage instalada. Nada del juego ni de tus claves sale de tu equipo.
 // With no import pack and a run.sh inside the AppImage, the launcher does it itself: pick the base .nsp, the update .nsp, the Reign of the Warlock DLC .nsp and prod.keys with the
-// controller, and it runs run.sh without a terminal (container, tools, extraction, pack, check and install in ~/Games/D2R), showing its progress.
+// controller, and it runs run.sh without a terminal (container, tools, extraction, pack, check and install in ~/Games/VorteX-Inferno), showing its progress.
 // When done it opens the installed AppImage. Nothing from the game or your keys leaves your device.
 typedef struct { char path[1024]; long long size; int score; } fent_t;
 static fent_t *g_fl; static int g_fn, g_fcap;
 static int scan_skip(const char *n) {
-    static const char *const sk[] = { "containers", "Steam", ".steam", "steamapps", "compatdata", "shadercache", "dm-work", "d2r-build", "node_modules",
-                                      ".git", ".cache", ".var", ".mozilla", ".npm", ".cargo", ".rustup", "proc", "sys", "D2R Mobile", "D2R Vortex", NULL };
+    static const char *const sk[] = { "containers", "Steam", ".steam", "steamapps", "compatdata", "shadercache", "dm-work", "vortex-inferno-build", "d2r-build",
+                                      "node_modules", ".git", ".cache", ".var", ".mozilla", ".npm", ".cargo", ".rustup", "proc", "sys",
+                                      DM_VORTEX_NAME, "D2R Mobile", "D2R Vortex", NULL };
     for (int i = 0; sk[i]; i++) if (!strcmp(n, sk[i])) return 1;
     return 0;
 }
@@ -383,9 +384,22 @@ static void scan_dests(void) {
     fclose(f);
     LOG("launcher: %d destinos posibles", g_nd);
 }
-static void cfg_dest(char *o, size_t n) {   // DESTINO de ~/.config/d2r-mobile/ubicacion, «interna» si no hay | DESTINO from the config, "interna" if none
-    snprintf(o, n, "interna"); const char *h = getenv("HOME"); if (!h) return;
-    char p[1100], line[1200]; snprintf(p, sizeof p, "%s/.config/d2r-mobile/ubicacion", h); FILE *f = fopen(p, "r"); if (!f) return;
+// Archivos de configuración: ~/.config/vortex-inferno/<nombre>; si aún no existe y sí el de ~/.config/d2r-mobile (versiones anteriores sin migrar),
+// se lee ese. AppRun migra la carpeta antes (migrar_nombre.sh) y deja d2r-mobile como enlace, así que normalmente ya es la nueva.
+// Config files: ~/.config/vortex-inferno/<name>, falling back to ~/.config/d2r-mobile/<name> when only the old one exists.
+static void cfg_file(char *o, size_t n, const char *name) {
+    const char *h = getenv("HOME"); if (!h) h = "/tmp";
+    snprintf(o, n, "%s/.config/vortex-inferno/%s", h, name); if (!access(o, F_OK)) return;
+    char old[1100]; snprintf(old, sizeof old, "%s/.config/d2r-mobile/%s", h, name); if (!access(old, F_OK)) snprintf(o, n, "%s", old);
+}
+static void games_dir(char *o, size_t n) {   // ~/Games/VorteX-Inferno (o ~/Games/D2R si sigue sin migrar) | or ~/Games/D2R if not migrated
+    const char *h = getenv("HOME"); if (!h) h = "";
+    snprintf(o, n, "%s/Games/VorteX-Inferno", h); struct stat st; if (!stat(o, &st)) return;
+    char old[1100]; snprintf(old, sizeof old, "%s/Games/D2R", h); if (!stat(old, &st) && S_ISDIR(st.st_mode)) snprintf(o, n, "%s", old);
+}
+static void cfg_dest(char *o, size_t n) {   // DESTINO de ~/.config/vortex-inferno/ubicacion, «interna» si no hay | DESTINO from the config, "interna" if none
+    snprintf(o, n, "interna");
+    char p[1100], line[1200]; cfg_file(p, sizeof p, "ubicacion"); FILE *f = fopen(p, "r"); if (!f) return;
     while (fgets(line, sizeof line, f)) { line[strcspn(line, "\r\n")] = 0; if (!strncmp(line, "DESTINO=", 8) && line[8]) snprintf(o, n, "%s", line + 8); }
     fclose(f);
 }
@@ -406,9 +420,9 @@ static void draw_dest(SDL_Renderer *r, int cur, int move) {
         text(r, nm, 64, y, 2, sel ? C_WHITE : C_GREY); text(r, sz, LW - 64 - text_w(sz, 2), y, 2, low ? C_RED : sel ? C_GOLD : C_DIM);
     }
     const dest_t *d = &g_dst[cur]; char info[1300];
-    if (!strcmp(d->path, "interna")) snprintf(info, sizeof info, "%s", g_es ? "Todo en ~/Games/D2R y ~/dm-work." : "Everything in ~/Games/D2R and ~/dm-work.");
-    else if (d->lfs) snprintf(info, sizeof info, g_es ? "%s (%s): datos del juego, paquete y partidas en %s/D2R. La AppImage se queda en ~/Games/D2R."
-                                                      : "%s (%s): game data, pack and saves in %s/D2R. The AppImage stays in ~/Games/D2R.", d->path, d->fs, d->path);
+    if (!strcmp(d->path, "interna")) snprintf(info, sizeof info, "%s", g_es ? "Todo en ~/Games/VorteX-Inferno y ~/dm-work." : "Everything in ~/Games/VorteX-Inferno and ~/dm-work.");
+    else if (d->lfs) snprintf(info, sizeof info, g_es ? "%s (%s): datos del juego, paquete y partidas en %s/VorteX-Inferno. La AppImage se queda en ~/Games/VorteX-Inferno."
+                                                      : "%s (%s): game data, pack and saves in %s/VorteX-Inferno. The AppImage stays in ~/Games/VorteX-Inferno.", d->path, d->fs, d->path);
     else snprintf(info, sizeof info, g_es ? "%s (%s): aquí van los datos del juego (~9 GB, lo que más ocupa). Las partidas y el paquete se quedan en la memoria interna porque %s no admite los enlaces de Linux."
                                           : "%s (%s): the game data goes here (~9 GB, the largest part). Saves and the pack stay in internal storage because %s has no Linux links.", d->path, d->fs, d->fs);
     text_wrap(r, info, 64, LIST_Y + 8 * LIST_H, LW - 128, 2, C_GREY);
@@ -469,7 +483,7 @@ static void draw_run(SDL_Renderer *r, int state, Uint32 t0, int cancel_armed) { 
     char st[200]; trunc_to(st, sizeof st, *g_step ? g_step : (g_es ? "Empezando" : "Starting"), 39);
     text(r, st, 64, 136, 3, state == 2 ? C_RED : state == 1 ? C_OK : C_WHITE); text(r, tm, LW - 64 - text_w(tm, 3), 136, 3, C_GOLD);
     for (int i = 0; i < g_rn; i++) { char l[160]; trunc_to(l, sizeof l, g_ring[i], 74); text(r, l, 64, 190 + i * 30, 2, i == g_rn - 1 ? C_GREY : C_DIM); }
-    const char *ft = state == 1 ? (g_es ? "A jugar" : "A play") : state == 2 ? (g_es ? "Registro completo: ~/d2r-run.log      B salir" : "Full log: ~/d2r-run.log      B quit")
+    const char *ft = state == 1 ? (g_es ? "A jugar" : "A play") : state == 2 ? (g_es ? "Registro completo: ~/vortex-inferno-run.log      B salir" : "Full log: ~/vortex-inferno-run.log      B quit")
                    : cancel_armed ? (g_es ? "Pulsa B otra vez para cancelar" : "Press B again to cancel") : (g_es ? "B dos veces: cancelar" : "B twice: cancel");
     text(r, ft, 64, LH - 34, 2, cancel_armed ? C_RED : C_DIM);
     SDL_RenderPresent(r);
@@ -505,12 +519,13 @@ static int pack_ok(const char *home) { char p[1300]; snprintf(p, sizeof p, "%s/d
 static const char *bundled_runsh(void) {
     static char p[1100]; const char *e = getenv("DM_RUNSH"); if (e && *e) return access(e, R_OK) ? NULL : e;
     const char *ad = getenv("APPDIR"); if (!ad || !*ad) return NULL;
-    snprintf(p, sizeof p, "%s/usr/share/d2r-mobile/run.sh", ad); return access(p, R_OK) ? NULL : p;
+    snprintf(p, sizeof p, "%s/usr/share/vortex-inferno/run.sh", ad); if (!access(p, R_OK)) return p;
+    snprintf(p, sizeof p, "%s/usr/share/d2r-mobile/run.sh", ad); return access(p, R_OK) ? NULL : p;   // AppImage de versiones anteriores | older AppImages
 }
 // Devuelve 0 = salir. Si sale bien, abre la AppImage instalada (no vuelve) | returns 0 = quit; on success it execs the installed AppImage
 // ---- Actualizaciones | Updates ----
 // Al abrir, un hilo pregunta a GitHub por la última release (curl del sistema, 6 s como mucho; sin internet no pasa nada). Si su etiqueta
-// vX.Y.Z es mayor que DM_VORTEX_VERSION y trae la AppImage (*.AppImage), se ofrece actualizar: se descarga en ~/Games/D2R/.actualizacion
+// vX.Y.Z es mayor que DM_VORTEX_VERSION y trae la AppImage (*.AppImage), se ofrece actualizar: se descarga en ~/Games/VorteX-Inferno/.actualizacion
 // y se ejecuta el instalador que lleva DENTRO (regenera el paquete si hace falta, lo comprueba e instala). Sin AppImage: abrir la página.
 // Las releases se publican con dm/linux/tools/publish_release.sh. DM_UPDATE_API=<url> otra API (pruebas); DM_NO_UPDATE=1 no mirar.
 // On start a thread asks GitHub for the latest release; if its tag is newer than DM_VORTEX_VERSION and it carries the AppImage,
@@ -531,9 +546,9 @@ static const char *json_str(const char *j, const char *key, char *o, size_t n) {
 }
 static int url_ok(const char *u) { if (strncmp(u, "https://", 8) && strncmp(u, "http://127.0.0.1", 16)) return 0; for (; *u; u++) if (*u == '\'' || *u == '\\' || *u <= ' ') return 0; return 1; }
 // Caché de la última comprobación: como mucho una consulta cada 6 h (igual que Android, UpdateCheck.java); el aviso sale al instante
-// con lo guardado. ~/.config/d2r-mobile/actualizacion: checked=<epoch>, tag=, ai=, page=
+// con lo guardado. ~/.config/vortex-inferno/actualizacion: checked=<epoch>, tag=, ai=, page=
 // Cache of the last check: at most one request every 6 h (as on Android); the notice shows at once from what was saved.
-static void upd_cache_path(char *o, size_t n) { const char *h = getenv("HOME"); snprintf(o, n, "%s/.config/d2r-mobile/actualizacion", h ? h : "/tmp"); }
+static void upd_cache_path(char *o, size_t n) { cfg_file(o, n, "actualizacion"); }
 static void upd_take(const char *tag, const char *ai, const char *page) {   // si es más nueva que la mía, queda para el aviso
     if (!*tag || ver_cmp(tag, DM_VORTEX_VERSION) <= 0) return;
     snprintf(g_upd_ai, sizeof g_upd_ai, "%s", ai); snprintf(g_upd_page, sizeof g_upd_page, "%s", page);
@@ -623,7 +638,7 @@ static int prepare_ui(SDL_Renderer *r, SDL_Window *w, const char *runsh, int mov
     g_skipbase = !move && !g_upd && have_old_extraction();
     if (g_skipbase)   // si está a mano su .nsp 1.0.34 se usa de referencia (si no, la tabla que va con el port) | the 1.0.34 .nsp, if present
         for (int i = 0; i < g_fn; i++) { const char *n = base_of(g_fl[i].path);
-            if (contains_ci(n, ".nsp") && (contains_ci(n, "v2228224") || contains_ci(n, "1.0.34"))) { setenv("D2R_OLDNSP", g_fl[i].path, 1); break; } }
+            if (contains_ci(n, ".nsp") && (contains_ci(n, "v2228224") || contains_ci(n, "1.0.34"))) { setenv("VORTEX_OLDNSP", g_fl[i].path, 1); break; } }
     scan_dests(); char cfgd[1024]; cfg_dest(cfgd, sizeof cfgd);
     const char *sel[4] = { NULL, NULL, NULL, NULL }; int stage = move ? ST_DEST : ST_BASE, cur = 0, top = 0, stick = 0; Uint32 stick_t = 0;
     if (g_upd) { sel[0] = sel[1] = "-"; stage = need_dlc ? ST_DLC : ST_DEST; if (need_dlc) stage_list(stage, sel); }
@@ -675,20 +690,23 @@ run:
         setpgid(0, 0); int nul = open("/dev/null", O_RDONLY); if (nul >= 0) dup2(nul, 0);
         dup2(pfd[1], 1); dup2(pfd[1], 2); close(pfd[0]); close(pfd[1]);
         for (int fd = 3; fd < 1024; fd++) close(fd);
-        setenv("D2R_UI", "1", 1); const char *ai = getenv("APPIMAGE"); if (ai && *ai) setenv("D2R_APPIMAGE", ai, 1);
+        setenv("VORTEX_UI", "1", 1); const char *ai = getenv("APPIMAGE"); if (ai && *ai) setenv("VORTEX_APPIMAGE", ai, 1);
         unsetenv("LD_LIBRARY_PATH"); unsetenv("LD_PRELOAD");   // lo que la AppImage pone para sí no debe llegar a podman / distrobox
         if (g_upd) {   // descargar la release y ejecutar SU instalador con SU AppImage | download the release and run ITS installer with ITS AppImage
-            // Solo se descarga la AppImage: su instalador va dentro (usr/share/d2r-mobile/run.sh) y se saca de ella, así son siempre de la misma versión
+            // Solo se descarga la AppImage: su instalador va dentro (usr/share/vortex-inferno/run.sh; usr/share/d2r-mobile/run.sh en las de antes) y se saca de ella,
+            // así son siempre de la misma versión
             // Only the AppImage is downloaded: its installer is inside it and is taken from there, so both always match
             static const char sc[] =
                 "d=$1; ai=$2; shift 2; rm -rf \"$d\"; mkdir -p \"$d\" || exit 1; A=\"$d/vortex-inferno-nueva-aarch64.AppImage\"\n"
                 "echo \"Paso 0/6 — descargando la versión nueva\"\n"
                 "curl -fL --retry 2 --connect-timeout 15 -o \"$A.part\" \"$ai\" && mv -f \"$A.part\" \"$A\" || { echo 'ERROR: no pude descargar la AppImage'; exit 1; }\n"
-                "chmod +x \"$A\" && (cd \"$d\" && \"$A\" --appimage-extract usr/share/d2r-mobile/run.sh > /dev/null) || { echo 'ERROR: no pude abrir la AppImage descargada'; exit 1; }\n"
-                "R=\"$d/squashfs-root/usr/share/d2r-mobile/run.sh\"; grep -aq '^__PAYLOAD_BELOW__$' \"$R\" 2>/dev/null || { echo 'ERROR: la AppImage descargada no lleva su instalador'; exit 1; }\n"
-                "export D2R_APPIMAGE=\"$A\"; bash \"$R\" \"$@\"; rc=$?\n"
+                "chmod +x \"$A\" && (cd \"$d\" && \"$A\" --appimage-extract usr/share/vortex-inferno/run.sh > /dev/null) || { echo 'ERROR: no pude abrir la AppImage descargada'; exit 1; }\n"
+                "R=\"$d/squashfs-root/usr/share/vortex-inferno/run.sh\"\n"
+                "[ -f \"$R\" ] || { (cd \"$d\" && \"$A\" --appimage-extract usr/share/d2r-mobile/run.sh > /dev/null); R=\"$d/squashfs-root/usr/share/d2r-mobile/run.sh\"; }\n"
+                "grep -aq '^__PAYLOAD_BELOW__$' \"$R\" 2>/dev/null || { echo 'ERROR: la AppImage descargada no lleva su instalador'; exit 1; }\n"
+                "export VORTEX_APPIMAGE=\"$A\"; bash \"$R\" \"$@\"; rc=$?\n"
                 "[ $rc -eq 0 ] && rm -rf \"$d\"; exit $rc\n";
-            char dd[1100]; const char *h = getenv("HOME"); snprintf(dd, sizeof dd, "%s/Games/D2R/.actualizacion/%s", h ? h : "/tmp", g_upd_tag);
+            char gd[1024], dd[1100]; games_dir(gd, sizeof gd); snprintf(dd, sizeof dd, "%s/.actualizacion/%s", gd, g_upd_tag);
             if (need_dlc) execl("/bin/bash", "bash", "-c", sc, "actualizar", dd, g_upd_ai, darg, sel[2], sel[3], (char *)NULL);
             else execl("/bin/bash", "bash", "-c", sc, "actualizar", dd, g_upd_ai, darg, (char *)NULL);
         }
@@ -725,9 +743,9 @@ run:
         if (a == 9 || a == 6) return 0;
         if ((a == 5 || a == 7) && state == 1) break;
     }
-    char ai[1100]; const char *h = getenv("HOME"); snprintf(ai, sizeof ai, "%s/Games/D2R/vortex-inferno.AppImage", h ? h : "");
-    if (access(ai, X_OK)) snprintf(ai, sizeof ai, "%s/Games/D2R/d2r-vortex.AppImage", h ? h : "");   // nombre anterior (D2R Vortex) | previous name
-    if (access(ai, X_OK)) snprintf(ai, sizeof ai, "%s/Games/D2R/D2RMobile.AppImage", h ? h : "");   // nombre de versiones anteriores | older name
+    char gd[1024], ai[1100]; games_dir(gd, sizeof gd); snprintf(ai, sizeof ai, "%s/vortex-inferno.AppImage", gd);
+    if (access(ai, X_OK)) snprintf(ai, sizeof ai, "%s/d2r-vortex.AppImage", gd);   // nombre anterior (D2R Vortex) | previous name
+    if (access(ai, X_OK)) snprintf(ai, sizeof ai, "%s/D2RMobile.AppImage", gd);   // nombre de versiones anteriores | older name
     LOG("launcher: preparar — abro %s", ai);
     SDL_DestroyRenderer(r); SDL_DestroyWindow(w); SDL_Quit();
     unsetenv("DM_HOME"); execl(ai, ai, (char *)NULL);
@@ -753,7 +771,7 @@ static void scan_saves_dir(const char *dir, int depth, int *budget, const char *
     if (depth <= 0) return;
     DIR *d = opendir(dir); if (!d) return; struct dirent *e;
     while (*budget > 0 && (e = readdir(d))) {
-        const char *n = e->d_name; if (!strcmp(n, ".") || !strcmp(n, "..") || (scan_skip(n) && strcmp(n, "D2R Mobile") && strcmp(n, "D2R Vortex"))) continue;
+        const char *n = e->d_name; if (!strcmp(n, ".") || !strcmp(n, "..") || (scan_skip(n) && strcmp(n, DM_VORTEX_NAME) && strcmp(n, "D2R Mobile") && strcmp(n, "D2R Vortex"))) continue;
         char p[1024]; if ((size_t)snprintf(p, sizeof p, "%s/%s", dir, n) >= sizeof p) continue;
         struct stat st; if (lstat(p, &st) || !S_ISDIR(st.st_mode)) continue;
         scan_saves_dir(p, depth - 1, budget, own);

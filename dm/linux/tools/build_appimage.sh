@@ -5,7 +5,7 @@
 #   --sysroot   x86_64 上交叉编译用的 ARM64 sysroot；缺省 $DM_ROOT/build/cache/linux-sysroot，没有就用 make_sysroot.sh 现做（约 90 MB 下载）
 #   --runtime   AppImage 的 aarch64 运行时（type2-runtime 的 runtime-aarch64）；缺省从 GitHub 下载到缓存
 #   --appdir-only  只出 AppDir（与 .tar.gz），不打 AppImage
-#   --runsh     把这份 run.sh 放进 AppImage（usr/share/d2r-mobile/run.sh）：启动器的「Preparar juego」用它从玩家的 .nsp 做导入包
+#   --runsh     把这份 run.sh 放进 AppImage（usr/share/vortex-inferno/run.sh）：启动器的「Preparar juego」用它从玩家的 .nsp 做导入包
 # 在 ARM64 机器上直接编（要 clang 或 gcc、cmake、pkg-config、python3、SDL2 与 Vulkan 的开发包）；在 x86_64 上用 clang + lld 交叉编译（Debian / Ubuntu 主机，
 # 或任何有 Docker 的机器：dm/linux/docker/build.sh）。产物：<out>/vortex-inferno-<代号>-aarch64.AppImage。
 # Build the Linux ARM64 AppImage (no game content): players make the import pack from their own game files (dm/tools/vortex_android.py --target linux) and the
@@ -16,7 +16,7 @@
 #   --sysroot   ARM64 sysroot for cross-compiling on x86_64; default $DM_ROOT/build/cache/linux-sysroot, made with make_sysroot.sh when missing (~90 MB download)
 #   --runtime   the AppImage aarch64 runtime (type2-runtime's runtime-aarch64); downloaded from GitHub into the cache by default
 #   --appdir-only  produce only the AppDir (and a .tar.gz), no AppImage
-#   --runsh     put this run.sh in the AppImage (usr/share/d2r-mobile/run.sh): the launcher's "Preparar juego" uses it to make the pack from the player's .nsp
+#   --runsh     put this run.sh in the AppImage (usr/share/vortex-inferno/run.sh): the launcher's "Preparar juego" uses it to make the pack from the player's .nsp
 # Builds natively on ARM64 (needs clang or gcc, cmake, pkg-config, python3, SDL2 and Vulkan development packages) or cross-compiles with clang + lld on x86_64
 # (Debian / Ubuntu hosts, or any machine with Docker: dm/linux/docker/build.sh). Output: <out>/vortex-inferno-<code>-aarch64.AppImage.
 set -euo pipefail
@@ -66,20 +66,20 @@ else
 fi
 t "cmake"; cmake "${CM[@]}" > "$OUT/cmake.log" 2>&1 || { tail -20 "$OUT/cmake.log"; die "cmake falló / failed: $OUT/cmake.log"; }
 t "compilando / building (-j$JOBS)"; cmake --build "$B" -j"$JOBS" > "$OUT/build.log" 2>&1 || { grep -E "error|Error" "$OUT/build.log" | head -20; die "compilación falló / build failed: $OUT/build.log"; }
-file "$B/d2r-mobile" 2>/dev/null | grep -q 'aarch64' || die "el ejecutable no es aarch64 / not an aarch64 executable"
+file "$B/vortex-inferno" 2>/dev/null | grep -q 'aarch64' || die "el ejecutable no es aarch64 / not an aarch64 executable"
 
 t "AppDir"
 rm -rf "$A"; mkdir -p "$A/usr/bin" "$A/usr/lib/fallback" "$A/usr/share/applications" "$A/usr/share/icons/hicolor/256x256/apps"
-cp "$B/d2r-mobile" "$A/usr/bin/"
+cp "$B/vortex-inferno" "$A/usr/bin/"
 # 去掉调试信息、留符号表（崩溃回溯里 dladdr 认函数名）| drop debug info, keep the symbol table (dladdr names functions in crash backtraces)
-[ -n "${STRIP:-}" ] && "$STRIP" --strip-debug "$A/usr/bin/d2r-mobile" || t "sin strip / no strip tool, keeping debug info"
+[ -n "${STRIP:-}" ] && "$STRIP" --strip-debug "$A/usr/bin/vortex-inferno" || t "sin strip / no strip tool, keeping debug info"
 cp "$LX/appimage/AppRun" "$A/AppRun"; chmod +x "$A/AppRun"
-cp "$LX/appimage/d2r-mobile.desktop" "$A/d2r-mobile.desktop"; cp "$LX/appimage/d2r-mobile.desktop" "$A/usr/share/applications/"
+cp "$LX/appimage/vortex-inferno.desktop" "$A/vortex-inferno.desktop"; cp "$LX/appimage/vortex-inferno.desktop" "$A/usr/share/applications/"
 ICON=$DM/branding/vortex-inferno-1024.png
-python3 - "$ICON" "$A/d2r-mobile.png" <<'PY' 2>/dev/null || cp "$ICON" "$A/d2r-mobile.png"
+python3 - "$ICON" "$A/vortex-inferno.png" <<'PY' 2>/dev/null || cp "$ICON" "$A/vortex-inferno.png"
 import sys; from PIL import Image; Image.open(sys.argv[1]).convert('RGBA').resize((256, 256), Image.LANCZOS).save(sys.argv[2])
 PY
-cp "$A/d2r-mobile.png" "$A/usr/share/icons/hicolor/256x256/apps/"; ln -sf d2r-mobile.png "$A/.DirIcon"
+cp "$A/vortex-inferno.png" "$A/usr/share/icons/hicolor/256x256/apps/"; ln -sf vortex-inferno.png "$A/.DirIcon"
 # 备用库：系统没有 SDL2 时 AppRun 才用（libSDL2 + 它直接依赖、又不是每个发行版都有的几个）| fallback libraries, used by AppRun only when the system lacks SDL2
 # Fedora 的 libSDL2 是 sdl2-compat（底下是 SDL3），所以 libSDL3 也带上 | Fedora's libSDL2 is sdl2-compat (SDL3 underneath), so libSDL3 comes along too
 for lib in libSDL2-2.0.so.0 libSDL3.so.0 libsamplerate.so.0 libdecor-0.so.0 libXss.so.1; do
@@ -87,10 +87,15 @@ for lib in libSDL2-2.0.so.0 libSDL3.so.0 libsamplerate.so.0 libdecor-0.so.0 libX
   if [ -n "$src" ]; then cp -L "$src" "$A/usr/lib/fallback/$lib"; else t "(respaldo opcional no encontrado / optional fallback not found: $lib)"; fi
 done
 # 许可证 | licenses
-mkdir -p "$A/usr/share/doc/d2r-mobile"; cp "$DM/../LICENSE" "$A/usr/share/doc/d2r-mobile/LICENSE"
-[ -f "$DM/../docs/DEPENDENCIES.md" ] && cp "$DM/../docs/DEPENDENCIES.md" "$A/usr/share/doc/d2r-mobile/"
+mkdir -p "$A/usr/share/doc/vortex-inferno"; cp "$DM/../LICENSE" "$A/usr/share/doc/vortex-inferno/LICENSE"
+[ -f "$DM/../docs/DEPENDENCIES.md" ] && cp "$DM/../docs/DEPENDENCIES.md" "$A/usr/share/doc/vortex-inferno/"
+# migración de nombres viejos (la ejecuta AppRun) | old-name migration (run by AppRun)
+mkdir -p "$A/usr/share/vortex-inferno"; cp "$LX/tools/migrar_nombre.sh" "$A/usr/share/vortex-inferno/migrar_nombre.sh"
 if [ -n "$RUNSH" ]; then   # preparador integrado (lleva dentro el código fuente; no contiene nada del juego) | built-in preparer (carries the source; no game content)
   [ -f "$RUNSH" ] && grep -aq '^__PAYLOAD_BELOW__$' "$RUNSH" || die "--runsh: $RUNSH no es un run.sh con código / not a run.sh with a payload"
+  mkdir -p "$A/usr/share/vortex-inferno"; cp "$RUNSH" "$A/usr/share/vortex-inferno/run.sh"; chmod +x "$A/usr/share/vortex-inferno/run.sh"
+  # copia en la ruta vieja para que los lanzadores de la 1.1.0 y anteriores, al actualizar, encuentren el instalador (mksquashfs la guarda
+  # una sola vez: no ocupa más). Quitar dentro de una o dos versiones | copy at the old path for 1.1.0-and-older launchers updating to this
   mkdir -p "$A/usr/share/d2r-mobile"; cp "$RUNSH" "$A/usr/share/d2r-mobile/run.sh"; chmod +x "$A/usr/share/d2r-mobile/run.sh"
   t "run.sh incluido / bundled ($(du -h "$RUNSH" | cut -f1))"
 fi

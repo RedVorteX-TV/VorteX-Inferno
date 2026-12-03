@@ -15,7 +15,7 @@
 #  En Android, copia la carpeta «VorteX Inferno» entera a Download/ (Download/VorteX Inferno/...), instala el APK y ábrelo.
 #
 #  Requisitos: haber instalado antes VorteX Inferno para Linux con ESTA misma versión del código (el paquete de Linux
-#  y el APK tienen que ser de la misma versión), y python3 con lz4 y capstone (el contenedor «d2r» del instalador los trae).
+#  y el APK tienen que ser de la misma versión), y python3 con lz4 y capstone (el contenedor «vortex-inferno» del instalador los trae).
 #  Nada del juego sale de tu consola: solo se copia a donde tú le digas. El paquete contiene contenido del juego: no lo compartas.
 # =====================================================================================
 set -uo pipefail
@@ -27,11 +27,13 @@ P=$(head -1 "$REPO/dm/PRODUCT" | tr -d '\r\n ')
 
 # Dependencias: si faltan y existe el contenedor del instalador, volver a lanzarse dentro
 if ! python3 -c "import lz4, capstone" 2>/dev/null; then
-  if [ -z "${D2R_IN_BOX:-}" ] && command -v distrobox >/dev/null && distrobox list 2>/dev/null | grep -qw d2r; then
-    exec distrobox enter d2r -- env D2R_IN_BOX=1 bash "${BASH_SOURCE[0]}" "$@"
-  elif [ -z "${D2R_IN_BOX:-}" ] && command -v toolbox >/dev/null && toolbox list -c 2>/dev/null | grep -qw d2r; then
-    exec toolbox run -c d2r env D2R_IN_BOX=1 bash "${BASH_SOURCE[0]}" "$@"
-  fi
+  for BOX in vortex-inferno d2r; do   # contenedor del instalador (d2r = nombre de versiones anteriores) | installer container (d2r = older name)
+    if [ -z "${VORTEX_IN_BOX:-}" ] && command -v distrobox >/dev/null && distrobox list 2>/dev/null | grep -qw "$BOX"; then
+      exec distrobox enter "$BOX" -- env VORTEX_IN_BOX=1 bash "${BASH_SOURCE[0]}" "$@"
+    elif [ -z "${VORTEX_IN_BOX:-}" ] && command -v toolbox >/dev/null && toolbox list -c 2>/dev/null | grep -qw "$BOX"; then
+      exec toolbox run -c "$BOX" env VORTEX_IN_BOX=1 bash "${BASH_SOURCE[0]}" "$@"
+    fi
+  done
   die "faltan módulos de Python (lz4, capstone): python3 -m pip install --user lz4 capstone"
 fi
 
@@ -40,8 +42,9 @@ GAME=${DM_ROOT:-$HOME/dm-work}/data/switch/3.4.95035/Update
 
 # Paquete de Linux instalado (con la misma versión del código que este script)
 LP=""
-CFGH=$(sed -n 's/^DM_HOME=//p' "$HOME/.config/d2r-mobile/ubicacion" 2>/dev/null | head -1)   # donde lo dejó el instalador | where the installer put it
-for c in "${CFGH:-/nonexistent}/dm" "$HOME/Games/D2R/D2R Vortex/dm" "$HOME/Games/D2R/D2R Mobile/dm" /run/media/"$USER"/*/D2R/"D2R Vortex"/dm /run/media/"$USER"/*/D2R/"D2R Mobile"/dm; do
+CFGH=$(sed -n 's/^DM_HOME=//p' "$HOME/.config/vortex-inferno/ubicacion" "$HOME/.config/d2r-mobile/ubicacion" 2>/dev/null | head -1)   # donde lo dejó el instalador | where the installer put it
+for c in "${CFGH:-/nonexistent}/dm" "$HOME/Games/VorteX-Inferno/VorteX Inferno/dm" /run/media/"$USER"/*/VorteX-Inferno/"VorteX Inferno"/dm \
+         "$HOME/Games/D2R/D2R Vortex/dm" "$HOME/Games/D2R/D2R Mobile/dm" /run/media/"$USER"/*/D2R/"D2R Vortex"/dm /run/media/"$USER"/*/D2R/"D2R Mobile"/dm; do
   [ -f "$c/pack_info.txt" ] && { LP=$c; break; }
 done
 [ -n "$LP" ] || die "no encuentro el paquete de Linux (…/VorteX Inferno/dm/pack_info.txt). Instala antes VorteX Inferno para Linux"
@@ -49,7 +52,7 @@ lp=$(sed -n 's/^PRODUCT=//p' "$LP/pack_info.txt" | tr -d '\r ')
 [ "$lp" = "$P" ] || die "el paquete de Linux es de la versión $lp y este código es $P: reinstala la de Linux con esta versión"
 for x in shaders overlay derived.tsv; do [ -e "$LP/$x" ] || die "al paquete de Linux le falta $x ($LP)"; done
 # El overlay tiene que ser de este mismo código (el APK lo comprueba al arrancar)
-want=$(cd "$REPO" && python3 dm/ios/tools/overlay_contract.py --repo-root "$REPO" --header /tmp/d2rv-ov.h >/dev/null 2>&1 && sed -n 's/.*DM_OVERLAY_SOURCE_SHA256 "\([0-9a-f]*\)".*/\1/p' /tmp/d2rv-ov.h)
+want=$(cd "$REPO" && python3 dm/ios/tools/overlay_contract.py --repo-root "$REPO" --header /tmp/vortex-ov.h >/dev/null 2>&1 && sed -n 's/.*DM_OVERLAY_SOURCE_SHA256 "\([0-9a-f]*\)".*/\1/p' /tmp/vortex-ov.h)
 have=$(head -1 "$LP/overlay/overlay.manifest" | awk '{print $2}')
 [ -z "$want" ] || [ "$want" = "$have" ] || die "el overlay del paquete de Linux no es de este código (reinstala la versión de Linux de este mismo commit)"
 say "Paquete de Linux: $LP ($lp)"

@@ -5,7 +5,7 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../../.." && pwd); OUT=${1:-$PWD/run_1035.sh}
 [ -z "$(git -C "$ROOT" status --porcelain)" ] || { echo "hay cambios sin confirmar: el instalador lleva el código del commit" >&2; exit 1; }
-T=$(mktemp); git -C "$ROOT" archive --format=tar --prefix=d2r-mobile-linux-arm64/ HEAD | gzip -9 > "$T"
+T=$(mktemp); git -C "$ROOT" archive --format=tar --prefix=vortex-inferno-linux-arm64/ HEAD | gzip -9 > "$T"
 ID=$(sha256sum "$T" | cut -c1-12)
 { cat "$HERE/installer_head.sh"; echo "__PAYLOAD_ID__=$ID"; echo "__PAYLOAD_BELOW__"; cat "$T"; } > "$OUT"; rm -f "$T"; chmod +x "$OUT"
 echo "$OUT ($(du -h "$OUT" | cut -f1))"

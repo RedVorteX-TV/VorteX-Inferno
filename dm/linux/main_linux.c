@@ -4,16 +4,18 @@
 //     <DM_HOME>/dm/      导入包（vortex_android.py --target linux 做的 linux/dm：out/ shaders/ overlay/ overlay_variants/ derived.tsv pack_info.txt），可选 env
 //     <DM_HOME>/data/    游戏资源（Switch 版 RomFS/data 整个拷过来：.data 档案与 .build.config）；DM_GAME_DATA 可指到别处
 //     <DM_HOME>/romfs/   宿主建的链接（romfs/data/* → data/*），save/、temp/ 存档与临时文件，boot.log 日志
-//   DM_HOME 缺省：AppImage 旁边的「D2R Mobile」文件夹（便携：和 AppImage 一起放在 SD 卡上）存在就用它，否则 $XDG_DATA_HOME/d2r-mobile（~/.local/share/d2r-mobile）。
+//   DM_HOME 缺省：~/.config/vortex-inferno/ubicacion 的 DM_HOME；AppImage 旁边的「VorteX Inferno」文件夹（便携）；~/Games/VorteX-Inferno/VorteX Inferno；否则 $XDG_DATA_HOME/vortex-inferno。
 // Linux entry point (DM_LINUX, ARM64 handhelds / desktops; AppImage: see dm/linux/README.md): counterpart of Android's jni_android.c + DmActivity.java.
 //   Main thread: SDL window and events (controllers, keyboard, touch, window size); host thread: Vulkan initialization, then dm_main (the guest runs on it, as on Android).
 //   Directories (DM_HOME, by default found in the order below):
 //     <DM_HOME>/dm/      the import pack (linux/dm made by vortex_android.py --target linux: out/ shaders/ overlay/ overlay_variants/ derived.tsv pack_info.txt), optional env
 //     <DM_HOME>/data/    game resources (the Switch release's RomFS/data copied whole: the .data archives and .build.config); DM_GAME_DATA may point elsewhere
 //     <DM_HOME>/romfs/   links made by the host (romfs/data/* -> data/*), save/ and temp/ for saves and temporary files, boot.log for the log
-//   DM_HOME default: a "D2R Mobile" folder next to the AppImage (portable: keep it on the SD card with the AppImage) when it exists, else $XDG_DATA_HOME/d2r-mobile (~/.local/share/d2r-mobile).
+//   DM_HOME default: DM_HOME from ~/.config/vortex-inferno/ubicacion; a "VorteX Inferno" folder next to the AppImage (portable); ~/Games/VorteX-Inferno/VorteX Inferno; else
+//   $XDG_DATA_HOME/vortex-inferno. The older names (D2R Vortex / D2R Mobile, ~/Games/D2R, d2r-mobile) are still found, see pick_home.
 #include "../host/dm.h"
 #include "../host/dm_input.h"
+#include "../host/dm_vortex_version.h"
 #include "../host/front.h"
 #include "../host/hle.h"
 #include "../android/overlay_validate.h"
@@ -74,31 +76,40 @@ static void mkdirs(const char *p) {
 }
 static int is_dir(const char *p) { struct stat st; return !stat(p, &st) && S_ISDIR(st.st_mode); }
 
-// DM_HOME：环境变量 > AppImage 旁的「D2R Mobile」> $XDG_DATA_HOME/d2r-mobile | DM_HOME: environment > "D2R Mobile" next to the AppImage > $XDG_DATA_HOME/d2r-mobile
+// DM_HOME：环境变量 > ubicacion > AppImage 旁的「VorteX Inferno」> ~/Games/VorteX-Inferno > $XDG_DATA_HOME/vortex-inferno
+// DM_HOME: environment > ubicacion > "VorteX Inferno" next to the AppImage > ~/Games/VorteX-Inferno > $XDG_DATA_HOME/vortex-inferno
+// Los nombres viejos (D2R Vortex, D2R Mobile, ~/Games/D2R, ~/.config/d2r-mobile, d2r-mobile) se aceptan detrás de los nuevos: AppRun ejecuta
+// antes migrar_nombre.sh, que los renombra, pero si no pudo (otra unidad, permisos) el juego sigue encontrando la instalación vieja.
+// Old names are accepted after the new ones: AppRun runs migrar_nombre.sh first, but if it could not rename, the old install is still found.
+static const char *const k_dirnames[] = { DM_VORTEX_NAME, "D2R Vortex", "D2R Mobile" };   // carpeta de juego: actual primero | game folder: current first
+static int cfg_dm_home(const char *h, const char *sub) {
+    char p[1100], line[1200]; snprintf(p, sizeof p, "%s/.config/%s/ubicacion", h, sub); FILE *f = fopen(p, "r"); if (!f) return 0;
+    while (fgets(line, sizeof line, f)) { line[strcspn(line, "\r\n")] = 0;
+        if (!strncmp(line, "DM_HOME=", 8)) { char c[1300]; snprintf(c, sizeof c, "%s/dm", line + 8);
+            if (is_dir(c)) { snprintf(g_home, sizeof g_home, "%s", line + 8); fclose(f); return 1; } } }
+    fclose(f); return 0;
+}
 static void pick_home(void) {
     const char *e = getenv("DM_HOME");
     if (e && *e) { snprintf(g_home, sizeof g_home, "%s", e); return; }
     const char *x = getenv("XDG_DATA_HOME"), *h = getenv("HOME");
-    if (h && *h) {   // dónde lo instaló run.sh (puede ser la SD): ~/.config/d2r-mobile/ubicacion, línea DM_HOME= | where run.sh installed it (may be the SD)
-        char p[1100], line[1200]; snprintf(p, sizeof p, "%s/.config/d2r-mobile/ubicacion", h); FILE *f = fopen(p, "r");
-        if (f) { while (fgets(line, sizeof line, f)) { line[strcspn(line, "\r\n")] = 0;
-                     if (!strncmp(line, "DM_HOME=", 8)) { char c[1300]; snprintf(c, sizeof c, "%s/dm", line + 8);
-                         if (is_dir(c)) { snprintf(g_home, sizeof g_home, "%s", line + 8); fclose(f); return; } } }
-                 fclose(f); }
-    }
+    // dónde lo instaló run.sh (puede ser la SD): ~/.config/vortex-inferno/ubicacion (o la de d2r-mobile), línea DM_HOME= | where run.sh installed it
+    if (h && *h && (cfg_dm_home(h, "vortex-inferno") || cfg_dm_home(h, "d2r-mobile"))) return;
     const char *ai = getenv("APPIMAGE");
-    if (ai && *ai) {   // carpeta «D2R Mobile» junto a la AppImage (instalación portátil) | a "D2R Mobile" folder next to the AppImage (portable)
+    if (ai && *ai) {   // carpeta «VorteX Inferno» junto a la AppImage (instalación portátil) | a "VorteX Inferno" folder next to the AppImage (portable)
         char d[1024]; snprintf(d, sizeof d, "%s", ai); char *sl = strrchr(d, '/');
-        if (sl) { *sl = 0; static const char *const nm[] = { "D2R Vortex", "D2R Mobile" };   // nombre actual primero; el de versiones anteriores después | current name first, then the older one
-            for (int i = 0; i < 2; i++) { char c[1100]; snprintf(c, sizeof c, "%s/%s", d, nm[i]); if (is_dir(c)) { snprintf(g_home, sizeof g_home, "%s", c); return; } } }
+        if (sl) { *sl = 0;
+            for (int i = 0; i < 3; i++) { char c[1100]; snprintf(c, sizeof c, "%s/%s", d, k_dirnames[i]); if (is_dir(c)) { snprintf(g_home, sizeof g_home, "%s", c); return; } } }
     }
-    if (h && *h) {   // lo que instala run.sh por defecto | run.sh's default install
-        static const char *const nm[] = { "D2R Vortex", "D2R Mobile" };   // nombre actual primero; el de versiones anteriores después | current name first, then the older one
-        for (int i = 0; i < 2; i++) { char c[1100]; snprintf(c, sizeof c, "%s/Games/D2R/%s/dm", h, nm[i]);
-            if (is_dir(c)) { snprintf(g_home, sizeof g_home, "%s/Games/D2R/%s", h, nm[i]); return; } }
+    if (h && *h) {   // lo que instala run.sh por defecto (y el de versiones anteriores) | run.sh's default install (and older versions')
+        static const char *const top[] = { "Games/VorteX-Inferno", "Games/D2R" };
+        for (int t = 0; t < 2; t++) for (int i = 0; i < 3; i++) { char c[1100]; snprintf(c, sizeof c, "%s/%s/%s/dm", h, top[t], k_dirnames[i]);
+            if (is_dir(c)) { snprintf(g_home, sizeof g_home, "%s/%s/%s", h, top[t], k_dirnames[i]); return; } }
     }
-    if (x && *x) snprintf(g_home, sizeof g_home, "%s/d2r-mobile", x);
-    else snprintf(g_home, sizeof g_home, "%s/.local/share/d2r-mobile", h && *h ? h : "/tmp");
+    char old[1100]; if (x && *x) snprintf(old, sizeof old, "%s/d2r-mobile", x); else snprintf(old, sizeof old, "%s/.local/share/d2r-mobile", h && *h ? h : "/tmp");
+    if (x && *x) snprintf(g_home, sizeof g_home, "%s/vortex-inferno", x);
+    else snprintf(g_home, sizeof g_home, "%s/.local/share/vortex-inferno", h && *h ? h : "/tmp");
+    if (!is_dir(g_home) && is_dir(old)) snprintf(g_home, sizeof g_home, "%s", old);   // de versiones anteriores | from older versions
 }
 
 // 测试用：<runtime>/env 每行 KEY=VALUE（# 开头为注释），在下面的缺省值之前设进环境（同安卓 files/dm/env）

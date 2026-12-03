@@ -82,12 +82,12 @@ Modo portátil (recomendado; todo junto, p. ej. en la SD):
 
 ```
 vortex-inferno-<código>-aarch64.AppImage
-D2R Mobile/
+VorteX Inferno/
   dm/      ← <salida>/linux/dm  (paquete de importación)
   data/    ← RomFS/data de tu Switch (los .data y .build.config)
 ```
 
-Si no existe la carpeta `D2R Mobile` junto a la AppImage, se usa `~/.local/share/d2r-mobile/` (misma estructura `dm/` + `data/`). También puedes fijarla con `DM_HOME=/ruta`. Ahí mismo se crean `save/` (partidas), `temp/`, `romfs/` (enlaces) y `boot.log`.
+Si no existe la carpeta `VorteX Inferno` junto a la AppImage, se usa la de `~/.config/vortex-inferno/ubicacion` o `~/Games/VorteX-Inferno/VorteX Inferno/` y, si no, `~/.local/share/vortex-inferno/` (misma estructura `dm/` + `data/`). También puedes fijarla con `DM_HOME=/ruta`. Ahí mismo se crean `save/` (partidas), `temp/`, `romfs/` (enlaces) y `boot.log`.
 
 ## Paso 4 — Jugar
 
@@ -152,7 +152,7 @@ Cambios fuera de esta carpeta: `tools/patch_nso.py` (objetivo `linux`), `tools/v
 
 ## Preparar el juego desde la AppImage
 
-Si la AppImage lleva dentro su `run.sh` (`build_appimage.sh --runsh`) y no encuentra paquete de importación, el launcher abre la pantalla **Preparar juego**: eliges con el mando el `.nsp` base, el de la actualización, el del **DLC Reign of the Warlock** y tu `prod.keys` (los busca en tu carpeta personal y en la SD), y ejecuta ese `run.sh` sin terminal mostrando su avance. Al acabar abre la AppImage instalada en `~/Games/D2R`. `DM_RUNSH=<ruta>` usa otro `run.sh` (pruebas).
+Si la AppImage lleva dentro su `run.sh` (`build_appimage.sh --runsh`) y no encuentra paquete de importación, el launcher abre la pantalla **Preparar juego**: eliges con el mando el `.nsp` base, el de la actualización, el del **DLC Reign of the Warlock** y tu `prod.keys` (los busca en tu carpeta personal y en la SD), y ejecuta ese `run.sh` sin terminal mostrando su avance. Al acabar abre la AppImage instalada en `~/Games/VorteX-Inferno`. `DM_RUNSH=<ruta>` usa otro `run.sh` (pruebas).
 
 **El DLC Reign of the Warlock es obligatorio.** En Switch es solo el pase de la expansión (un `.nsp` pequeño, título
 `0100726014353001`; el contenido ya viene en el juego base), pero hace falta tenerlo: `run.sh` lo pide junto al juego y lo comprueba
@@ -165,8 +165,12 @@ commit dentro, y `build_appimage.sh … --runsh <ese run.sh>` lo mete en la AppI
 
 ## Dónde se instala
 
-`run.sh` pregunta la primera vez dónde instalar (memoria interna o una unidad montada en `/run/media`, `/media` o `/mnt`); `bash run.sh --destino` vuelve a preguntar y `--destino=<punto de montaje>|interna` lo dice directamente. Los datos del juego extraídos van siempre al destino (`<destino>/D2R/datos`, enlazado desde `~/dm-work/data`); el paquete y las partidas también si la unidad es ext4/btrfs/xfs/f2fs (`<destino>/D2R/D2R Mobile`). La AppImage queda siempre en `~/Games/D2R`. Lo elegido se guarda en `~/.config/d2r-mobile/ubicacion` (la app lo lee para encontrar su carpeta). Al cambiar de destino se mueve lo que ya había, partidas incluidas. En el launcher, Select abre esta misma elección.
+`run.sh` pregunta la primera vez dónde instalar (memoria interna o una unidad montada en `/run/media`, `/media` o `/mnt`); `bash run.sh --destino` vuelve a preguntar y `--destino=<punto de montaje>|interna` lo dice directamente. Los datos del juego extraídos van siempre al destino (`<destino>/VorteX-Inferno/datos`, enlazado desde `~/dm-work/data`); el paquete y las partidas también si la unidad es ext4/btrfs/xfs/f2fs (`<destino>/VorteX-Inferno/VorteX Inferno`). La AppImage queda siempre en `~/Games/VorteX-Inferno`. Lo elegido se guarda en `~/.config/vortex-inferno/ubicacion` (la app lo lee para encontrar su carpeta). Al cambiar de destino se mueve lo que ya había, partidas incluidas. En el launcher, Select abre esta misma elección.
 
+
+## Si vienes de D2R Mobile o D2R Vortex
+
+Lo instalado con versiones anteriores se renombra solo la primera vez que abres la AppImage nueva (AppRun ejecuta `migrar_nombre.sh`; `run.sh` también): `~/Games/D2R` → `~/Games/VorteX-Inferno`, la carpeta `D2R Vortex` / `D2R Mobile` → `VorteX Inferno`, `<SD>/D2R` → `<SD>/VorteX-Inferno`, `~/.config/d2r-mobile` → `~/.config/vortex-inferno`, `~/d2r-build` → `~/vortex-inferno-build` y el contenedor `d2r` → `vortex-inferno`. Todo se renombra en su sitio (no se copia nada) y cada nombre viejo queda como enlace al nuevo, así que los accesos de Steam a `~/Games/D2R/d2r-vortex.AppImage` o `D2RMobile.AppImage` siguen funcionando. Antes se copian tus partidas a `~/.config/vortex-inferno/copias/` y al acabar se comprueba que están todas igual; el registro queda en `~/.config/vortex-inferno/migracion.log`.
 ## Exportar e importar partidas
 
 En el launcher, **Y** (o P en el teclado) abre *Partidas*. **Exportar** copia la carpeta de partidas entera a `D2R Partidas/save-export/<fecha-hora>/` en la memoria interna o en la SD. **Importar** busca copias en tu carpeta personal y en la SD (exportadas aquí o en la versión de Android, o una carpeta suelta con personajes) y **añade** lo que falte: los personajes con el mismo nombre no se tocan, un alijo compartido que ya existe se fusiona al abrirlo en el juego y la lista de Elíseo se ajusta solo para los importados. Son las mismas reglas que `SaveTransfer.java` de Android (`dm/linux/save_transfer.c`), así que las copias valen entre Android y Linux.
@@ -183,9 +187,9 @@ Desde la versión 8 del port (juego 1.0.35) vienen tres funciones de Rakanishu d
 
 Misma convención que Android (`UpdateCheck.java`): al abrirse (aunque el lanzador esté oculto), la AppImage pregunta a GitHub por la
 última release de `RedVorteX-TV/VorteX-Inferno` como mucho una vez cada 6 horas (8 s como mucho; sin internet arranca igual y lo
-reintenta la próxima vez); el resultado se guarda en `~/.config/d2r-mobile/actualizacion` y el aviso sale al instante. Si su etiqueta `vX.Y.Z` es mayor que su
+reintenta la próxima vez); el resultado se guarda en `~/.config/vortex-inferno/actualizacion` y el aviso sale al instante. Si su etiqueta `vX.Y.Z` es mayor que su
 `DM_VORTEX_VERSION`, ofrece **Actualizar / Ahora no**. Actualizar descarga solo la AppImage (`*.AppImage`) de esa release a
-`~/Games/D2R/.actualizacion/` y ejecuta el instalador que lleva dentro (no se publica aparte): rehace el
+`~/Games/VorteX-Inferno/.actualizacion/` y ejecuta el instalador que lleva dentro (no se publica aparte): rehace el
 paquete si hace falta, lo comprueba, instala y abre la versión nueva (las partidas no se tocan). Si aún no se había comprobado el
 DLC Reign of the Warlock, lo pide antes. Si la release no trae la AppImage, el botón abre su página en el navegador. Se desactiva con la opción «Actualizaciones: No» o `DM_NO_UPDATE=1`;
 `DM_UPDATE_API=<url>` usa otra API (pruebas). Mientras el repositorio sea privado GitHub no enseña sus releases y no se ofrece nada.

@@ -6,20 +6,28 @@
 # - La AppImage tiene que llevar dentro su instalador (build_appimage.sh --runsh <make_installer.sh>): al actualizar, el lanzador
 #   descarga solo la AppImage y ejecuta el instalador que va dentro. No hace falta subir el run.sh aparte.
 # - Linux y Android en la MISMA release y compilados del mismo commit (el multijugador exige la misma versión).
+# - Nombres en la release: vortex-inferno-<código>-aarch64.AppImage (el que hace build_appimage.sh) y VorteX-Inferno-android.apk (el .apk se
+#   sube con ese nombre aunque el tuyo se llame de otra forma). Los launchers buscan el primer *.AppImage y el primer *.apk.
 # - Usa `gh` si está y tiene sesión; si no, la API con GITHUB_TOKEN (permiso «Contents: write» sobre el repositorio).
+# - VORTEX_REPO=dueño/repo para publicar en otro (D2R_REPO, el nombre anterior, también vale).
 # - Tag = v<DM_VORTEX_VERSION>; the AppImage must carry its installer (--runsh); uses gh, or the API with GITHUB_TOKEN.
 set -euo pipefail
-REPO=${D2R_REPO:-RedVorteX-TV/VorteX-Inferno}
+REPO=${VORTEX_REPO:-${D2R_REPO:-RedVorteX-TV/VorteX-Inferno}}
 HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../../.." && pwd)
 [ $# -ge 1 ] || { sed -n '2,11p' "$0"; exit 2; }
 AI=$1; shift; EXTRA=("$@"); NOTES=${NOTES:-}
 [ -f "$AI" ] || { echo "no existe $AI" >&2; exit 1; }
-case "$AI" in *.AppImage) ;; *) echo "el primer archivo tiene que ser la AppImage (*.AppImage)" >&2; exit 1;; esac
+case "${AI##*/}" in vortex-inferno-*-aarch64.AppImage) ;; *) echo "el primer archivo tiene que ser la AppImage vortex-inferno-<código>-aarch64.AppImage" >&2; exit 1;; esac
 for f in "${EXTRA[@]}"; do [ -f "$f" ] || { echo "no existe $f" >&2; exit 1; }; done
+# el .apk se sube como VorteX-Inferno-android.apk | the .apk is uploaded as VorteX-Inferno-android.apk
+TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT
+for i in "${!EXTRA[@]}"; do
+  case "${EXTRA[$i]}" in *.apk|*.APK) [ "${EXTRA[$i]##*/}" = VorteX-Inferno-android.apk ] || { ln -s "$(readlink -f "${EXTRA[$i]}")" "$TMPD/VorteX-Inferno-android.apk"; EXTRA[$i]=$TMPD/VorteX-Inferno-android.apk; };; esac
+done
 # ¿lleva su instalador? (si hay unsquashfs; la imagen squashfs empieza tras el runtime ELF) | does it carry its installer?
 if command -v unsquashfs > /dev/null; then
   OFF=$(python3 -c 'import sys; d=open(sys.argv[1],"rb").read(); i=d.find(b"hsqs",4096); print(i)' "$AI")
-  if [ "$OFF" -gt 0 ] && unsquashfs -o "$OFF" -l "$AI" 2> /dev/null | grep -q 'usr/share/d2r-mobile/run.sh$'; then echo "  ✓ la AppImage lleva su instalador"
+  if [ "$OFF" -gt 0 ] && unsquashfs -o "$OFF" -l "$AI" 2> /dev/null | grep -q 'usr/share/vortex-inferno/run.sh$'; then echo "  ✓ la AppImage lleva su instalador"
   else echo "la AppImage NO lleva su instalador: constrúyela con build_appimage.sh --runsh <run_1035.sh>" >&2; exit 1; fi
 else echo "  (sin unsquashfs: no compruebo que la AppImage lleve su instalador)"; fi
 VER=$(sed -n 's/^#define DM_VORTEX_VERSION "\(.*\)".*/\1/p' "$ROOT/dm/host/dm_vortex_version.h"); TAG=v$VER

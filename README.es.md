@@ -77,7 +77,7 @@ El APK prepara el juego él solo en el teléfono, igual que «Preparar el juego�
 - **Desinstalar el juego:** botón en el launcher. Borra el juego preparado y los datos extraídos; tus partidas se conservan salvo que marques lo contrario.
 - Al **actualizar la app** no hay que volver a elegir los `.nsp`: si hace falta, solo rehace el paquete en unos minutos.
 - Si se corta (falta de espacio, cancelas…), al reintentar sigue donde se quedó.
-- **Alternativa avanzada:** también puedes hacer el paquete en Linux con `bash ~/vortex-build/src/dm/linux/tools/android_pack.sh` (o en un PC con `dm/tools/vortex_android.py`), copiar la carpeta `VorteX Inferno` a `Download/` y usar «Jugar igualmente» en el launcher.
+- **Alternativa avanzada:** también puedes hacer el paquete en Linux con `bash ~/vortex-inferno-build/src/dm/linux/tools/android_pack.sh` (o en un PC con `dm/tools/vortex_android.py`), copiar la carpeta `VorteX Inferno` a `Download/` y usar «Jugar igualmente» en el launcher.
 
 ## Multijugador
 

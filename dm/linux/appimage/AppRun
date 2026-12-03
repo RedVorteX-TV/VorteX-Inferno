@@ -14,4 +14,8 @@ have_sdl() {
 if [ "${DM_BUNDLED_SDL:-0}" = 1 ] || ! have_sdl; then
   export LD_LIBRARY_PATH="$HERE/usr/lib/fallback${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
-exec "$HERE/usr/bin/d2r-mobile" "$@"
+# Nombres de D2R Mobile / D2R Vortex → VorteX Inferno (carpetas, configuración, partidas): la primera vez lo renombra todo; después sale al
+# momento. Nunca impide abrir el juego: si algo falla, el programa sigue encontrando los nombres viejos. Registro: ~/.config/vortex-inferno/migracion.log
+# Old-name migration (first run renames everything; later runs return at once); never blocks the game.
+[ -f "$HERE/usr/share/vortex-inferno/migrar_nombre.sh" ] && command -v bash >/dev/null 2>&1 && bash "$HERE/usr/share/vortex-inferno/migrar_nombre.sh" </dev/null >/dev/null 2>&1
+exec "$HERE/usr/bin/vortex-inferno" "$@"

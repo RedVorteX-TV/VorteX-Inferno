@@ -48,7 +48,7 @@ Los launchers de Linux y Android quitan una partida de la lista si no oyen su an
 
 ## Guardado
 
-- El anfitrión guarda al invitado al recoger objetos (máx. cada 5 s), al salir y al perder la conexión, y le envía el `.d2s`.
+- El anfitrión guarda al invitado al recoger objetos (0,5 s después; como mucho uno cada 2 s por jugador), al salir y al perder la conexión, y le envía el `.d2s`. Si el anfitrión se cae, lo recogido desde el último guardado se pierde (la copia local del invitado no cuenta, a propósito).
 - Mientras está unido, el invitado descarta sus propias escrituras locales del personaje y solo acepta las copias del anfitrión.
 - Si se pierde el anfitrión, el invitado hace «Guardar y salir».
 

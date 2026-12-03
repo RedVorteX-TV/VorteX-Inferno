@@ -1,14 +1,14 @@
 # Linux 宿主构建（ARM64，glibc，DM_LINUX）：同安卓 dm/android/CMakeLists.txt——源文件清单从 dm/host/Makefile 取，汇编经 asm_elf.py 转 ELF，
 # 安卓的 compat/（苹果 libc 扩展的薄实现）在 glibc 上同样适用；平台层换成 SDL2（窗口、手柄、音频）+ Vulkan（呈现端由安卓的派生）。
 # 必需：-DDM_GEN_DIR=<目录>，内含 dm_vault_tab.h / dm_hud_exp.h / dm_bright_levels.inc / dm_touch_native_art.c（壳：替身，见 dm/linux/tools/build_appimage.sh）。
-# 产物：d2r-mobile（AppImage 里的可执行文件）。
+# 产物：vortex-inferno（AppImage 里的可执行文件）。
 #
 # Linux host build (ARM64, glibc, DM_LINUX): like Android's dm/android/CMakeLists.txt -- the source list comes from dm/host/Makefile, assembly goes
 # through asm_elf.py to ELF, and Android's compat/ (thin implementations of Apple libc extensions) applies to glibc as well; the platform layer is
 # SDL2 (window, controllers, audio) + Vulkan (the presenter is derived from Android's).
 # Required: -DDM_GEN_DIR=<directory> with dm_vault_tab.h / dm_hud_exp.h / dm_bright_levels.inc / dm_touch_native_art.c (shell: stand-ins, see
 # dm/linux/tools/build_appimage.sh).
-# Output: d2r-mobile (the executable inside the AppImage).
+# Output: vortex-inferno (the executable inside the AppImage).
 cmake_minimum_required(VERSION 3.22)
 project(dm_linux C CXX ASM)
 if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$")
@@ -108,11 +108,11 @@ target_link_libraries(dmcore PUBLIC dm_vulkan_engine PkgConfig::SDL2 m dl pthrea
 add_library(dm_app_main OBJECT ${HOST}/main.c)
 target_link_libraries(dm_app_main PRIVATE dmcore)
 target_compile_definitions(dm_app_main PRIVATE main=dm_main)
-add_executable(d2r-mobile $<TARGET_OBJECTS:dm_app_main> ${CMAKE_CURRENT_SOURCE_DIR}/main_linux.c ${CMAKE_CURRENT_SOURCE_DIR}/launcher_linux.c ${CMAKE_CURRENT_SOURCE_DIR}/save_transfer.c ${DM_OVERLAY_HEADER})
-target_include_directories(d2r-mobile PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
-target_compile_definitions(d2r-mobile PRIVATE DM_PRODUCT_CODE="${DM_PRODUCT_CODE}" DM_LINUX_PORT_VERSION="${DM_LINUX_PORT_VERSION}")
-target_link_libraries(d2r-mobile PRIVATE -Wl,--whole-archive dmcore -Wl,--no-whole-archive)
+add_executable(vortex-inferno $<TARGET_OBJECTS:dm_app_main> ${CMAKE_CURRENT_SOURCE_DIR}/main_linux.c ${CMAKE_CURRENT_SOURCE_DIR}/launcher_linux.c ${CMAKE_CURRENT_SOURCE_DIR}/save_transfer.c ${DM_OVERLAY_HEADER})
+target_include_directories(vortex-inferno PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+target_compile_definitions(vortex-inferno PRIVATE DM_PRODUCT_CODE="${DM_PRODUCT_CODE}" DM_LINUX_PORT_VERSION="${DM_LINUX_PORT_VERSION}")
+target_link_libraries(vortex-inferno PRIVATE -Wl,--whole-archive dmcore -Wl,--no-whole-archive)
 # 导出符号：崩溃回溯里 dladdr 能认出宿主函数；-z nostart-stop-gc 同安卓（HLE 表靠段起止符号）
 # Export symbols so dladdr in crash backtraces can name host functions; -z nostart-stop-gc as Android (the HLE tables rely on section start/stop symbols)
-target_link_options(d2r-mobile PRIVATE -Wl,--no-undefined -Wl,-z,nostart-stop-gc -Wl,--export-dynamic -Wl,-rpath,$ORIGIN/../lib)
-install(TARGETS d2r-mobile RUNTIME DESTINATION bin)
+target_link_options(vortex-inferno PRIVATE -Wl,--no-undefined -Wl,-z,nostart-stop-gc -Wl,--export-dynamic -Wl,-rpath,$ORIGIN/../lib)
+install(TARGETS vortex-inferno RUNTIME DESTINATION bin)

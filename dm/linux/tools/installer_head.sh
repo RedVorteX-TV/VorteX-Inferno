@@ -9,29 +9,34 @@
 #
 #  Si junto a este run.sh (o en Descargas) está la AppImage publicada de esta misma versión
 #  (vortex-inferno-…-aarch64.AppImage), se usa esa y no se compila nada en el paso 5.
-#  D2R_APPIMAGE=/ruta/a/la.AppImage para indicarla tú; D2R_BUILD=1 para compilar siempre.
+#  VORTEX_APPIMAGE=/ruta/a/la.AppImage para indicarla tú; VORTEX_BUILD=1 para compilar siempre.
+#  (Los nombres D2R_APPIMAGE, D2R_BUILD, D2R_UI, D2R_DESTINO, D2R_NO_BOX y D2R_OLDNSP de versiones anteriores siguen valiendo.)
 #
 #  Hace, en orden (si se corta, vuelve a ejecutarlo y sigue donde iba):
-#    1. Crea un contenedor toolbox/distrobox "d2r" (Fedora) e instala lo necesario (incluye hactool)
+#    0. Pasa a los nombres de VorteX Inferno lo instalado con versiones anteriores (~/Games/D2R, ~/.config/d2r-mobile,
+#       el contenedor "d2r", ~/d2r-build…): migrar_nombre.sh, con copia de tus partidas antes
+#    1. Crea un contenedor toolbox/distrobox "vortex-inferno" (Fedora) e instala lo necesario (incluye hactool)
 #    2. Saca el código del port (va dentro de este archivo)
 #    E. Comprueba TU DLC Reign of the Warlock y extrae de TUS .nsp (juego base + actualización 1.0.35.0)
 #       con TUS prod.keys: ExeFS + RomFS
 #    3. Genera el paquete de importación a partir de esos archivos
 #    4. Comprueba la reescritura del juego (tiene que salir todo OK)
 #    5. Construye la AppImage
-#    6. Deja todo listo en el destino:  vortex-inferno-…AppImage + "D2R Mobile/"
+#    6. Deja todo listo en el destino:  vortex-inferno-…AppImage + "VorteX Inferno/"
 #
 #  No descarga ni comparte nada del juego: solo lee tus .nsp y tus claves, en esta consola.
 #  Espacio: ~20 GB libres donde lo instales (se quedan ~9 GB: los datos del juego extraídos). En la SD van los datos del juego
-#  y, si la tarjeta es ext4/btrfs/f2fs/xfs, también tus partidas y el paquete; la AppImage siempre queda en ~/Games/D2R.
-#  Registro completo: ~/d2r-run.log
+#  y, si la tarjeta es ext4/btrfs/f2fs/xfs, también tus partidas y el paquete; la AppImage siempre queda en ~/Games/VorteX-Inferno.
+#  Registro completo: ~/vortex-inferno-run.log
 # =====================================================================================
 [ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"   # por si lo lanzan con sh
 set -uo pipefail
-LOG=$HOME/d2r-run.log
-BOX=d2r
+# variables de versiones anteriores (D2R_*): las lanzan los launchers de la 1.1.0 y anteriores al actualizar | old variable names
+for v in UI APPIMAGE BUILD DESTINO NO_BOX OLDNSP; do o=D2R_$v; n=VORTEX_$v; [ -z "${!n:-}" ] && [ -n "${!o:-}" ] && export "$n=${!o}"; done
+LOG=$HOME/vortex-inferno-run.log
+BOX=vortex-inferno
 FEDORA=43
-W=$HOME/d2r-build                     # código, salida y AppImage (fuera de la SD: necesita permisos de Linux)
+W=$HOME/vortex-inferno-build          # código, salida y AppImage (fuera de la SD: necesita permisos de Linux)
 export DM_ROOT=$HOME/dm-work          # cachés del generador (~1 GB)
 
 c_ok=$'\e[32m'; c_err=$'\e[31m'; c_inf=$'\e[36m'; c_off=$'\e[0m'
@@ -41,7 +46,27 @@ die()  { echo "${c_err}  ✘ ERROR:${c_off} $*" | tee -a "$LOG"; echo "  (regist
 
 # ---------------------------------------------------------------- 0. dónde instalar
 in_box() { [ -f /run/.toolboxenv ] || [ -f /run/.containerenv ] || [ -n "${CONTAINER_ID:-}" ]; }
-CFG=$HOME/.config/d2r-mobile/ubicacion   # DESTINO=interna|<punto de montaje>, DM_HOME=…, DATOS=… (lo leen la app y deshacer_d2r.sh)
+CFG=$HOME/.config/vortex-inferno/ubicacion   # DESTINO=interna|<punto de montaje>, DM_HOME=…, DATOS=… (lo lee la app)
+# 0. nombres viejos → VorteX Inferno (fuera del contenedor: también renombra el contenedor). migrar_nombre.sh va en el código de este archivo.
+# Old names → VorteX Inferno (outside the container, which it may rename too). migrar_nombre.sh comes from this file's payload.
+if ! in_box; then
+  MIG=$HOME/.cache/vortex-migrar_nombre.sh; mkdir -p "$HOME/.cache"
+  L0=$(grep -an '^__PAYLOAD_BELOW__$' "$0" | cut -d: -f1)
+  if [ -n "$L0" ] && tail -n +$((L0 + 1)) "$0" | tar xzO --wildcards '*/dm/linux/tools/migrar_nombre.sh' > "$MIG" 2>/dev/null && [ -s "$MIG" ]; then
+    MIGRAR_VERBOSE=1 bash "$MIG" 2>&1 | tee -a "$LOG"
+  fi
+  rm -f "$MIG"
+  # contenedor "d2r" de versiones anteriores → "vortex-inferno" (podman rename; si no se puede, se sigue usando "d2r")
+  # old "d2r" container → "vortex-inferno" (podman rename; if that fails the old one keeps being used)
+  if command -v distrobox >/dev/null && ! distrobox list 2>/dev/null | grep -qw "$BOX" && distrobox list 2>/dev/null | grep -qw d2r; then
+    if command -v podman >/dev/null && { podman stop -t 5 d2r >/dev/null 2>&1; podman rename d2r "$BOX" >> "$LOG" 2>&1; }; then
+      echo "  contenedor d2r → $BOX" | tee -a "$LOG"
+      rm -f "$HOME/.local/share/applications/d2r.desktop"; distrobox generate-entry "$BOX" >> "$LOG" 2>&1 || true
+    else BOX=d2r; fi
+  elif command -v toolbox >/dev/null && ! command -v distrobox >/dev/null && ! toolbox list -c 2>/dev/null | grep -qw "$BOX" && toolbox list -c 2>/dev/null | grep -qw d2r; then
+    { command -v podman >/dev/null && podman stop -t 5 d2r >/dev/null 2>&1; podman rename d2r "$BOX" >> "$LOG" 2>&1; } || BOX=d2r
+  fi
+fi
 cfg_get() { sed -n "s/^$1=//p" "$CFG" 2>/dev/null | head -1; }
 gb_free() { df -Pk "$1" 2>/dev/null | awk 'NR==2{print int($4/1048576)}'; }
 linuxfs() { case "$(stat -f -c %T "$1" 2>/dev/null)" in ext2/ext3|ext4|btrfs|xfs|f2fs) return 0;; esac; return 1; }
@@ -70,29 +95,29 @@ DESTINO=; ASKDEST=0; REST=()
 for a in "$@"; do case "$a" in --destino) ASKDEST=1;; --destino=*) DESTINO=${a#--destino=};; *) REST+=("$a");; esac; done
 set -- "${REST[@]}"
 if ! in_box; then
-  [ -z "$DESTINO" ] && [ $ASKDEST = 0 ] && DESTINO=${D2R_DESTINO:-}
+  [ -z "$DESTINO" ] && [ $ASKDEST = 0 ] && DESTINO=${VORTEX_DESTINO:-}
   [ -z "$DESTINO" ] && [ $ASKDEST = 0 ] && DESTINO=$(cfg_get DESTINO)
   if [ -z "$DESTINO" ]; then
-    if [ -z "${D2R_UI:-}" ] && [ -t 0 ]; then DESTINO=$(choose_dest); else DESTINO=interna; fi
+    if [ -z "${VORTEX_UI:-}" ] && [ -t 0 ]; then DESTINO=$(choose_dest); else DESTINO=interna; fi
   fi
   [ "$DESTINO" = interna ] || DESTINO=$(readlink -f "$DESTINO")
   [ "$DESTINO" = interna ] || [ -d "$DESTINO" ] || { echo "No existe el destino $DESTINO" >&2; exit 1; }
   set -- "--destino=$DESTINO" "$@"
   # el contenedor no siempre hereda las variables: se pasan como opciones | the container may not inherit variables
-  [ -n "${D2R_UI:-}" ] && set -- --ui "$@"
-  [ -n "${D2R_OLDNSP:-}" ] && set -- "--oldnsp=$(readlink -f "$D2R_OLDNSP")" "$@"
+  [ -n "${VORTEX_UI:-}" ] && set -- --ui "$@"
+  [ -n "${VORTEX_OLDNSP:-}" ] && set -- "--oldnsp=$(readlink -f "$VORTEX_OLDNSP")" "$@"
 fi
 
 # ---------------------------------------------------------------- 1. contenedor
-if ! in_box && [ -z "${D2R_NO_BOX:-}" ]; then
+if ! in_box && [ -z "${VORTEX_NO_BOX:-}" ]; then
   echo "=== $(date) ===" >> "$LOG"
   # copia de este script en $HOME: dentro del contenedor la SD puede no verse igual
-  SELF=$HOME/.cache/d2r-run.sh; mkdir -p "$HOME/.cache"; cp -f "$0" "$SELF" || die "no puedo copiar el script a $SELF"
+  SELF=$HOME/.cache/vortex-inferno-run.sh; mkdir -p "$HOME/.cache"; cp -f "$0" "$SELF" || die "no puedo copiar el script a $SELF"
   # rutas que el usuario pasó: absolutas, para que valgan dentro del contenedor
   ARGS=(); for a in "$@"; do case "$a" in --*) ARGS+=("$a");; *) ARGS+=("$(readlink -f "$a" 2>/dev/null || echo "$a")");; esac; done
   # AppImage ya hecha (la de la página de versiones): junto al script, en la carpeta actual o en Descargas
-  if [ -z "${D2R_BUILD:-}" ]; then
-    PRE=${D2R_APPIMAGE:-}
+  if [ -z "${VORTEX_BUILD:-}" ]; then
+    PRE=${VORTEX_APPIMAGE:-}
     if [ -z "$PRE" ]; then
       for d in "$(dirname "$(readlink -f "$0")")" "$PWD" "$HOME/Descargas" "$HOME/Downloads"; do
         f=$(ls -t "$d"/vortex-inferno-*-aarch64.AppImage "$d"/d2r-vortex-*-aarch64.AppImage "$d"/D2RMobile-*-aarch64.AppImage 2>/dev/null | head -1); [ -n "$f" ] && { PRE=$f; break; }
@@ -113,28 +138,32 @@ if ! in_box && [ -z "${D2R_NO_BOX:-}" ]; then
     fi
     exec toolbox run -c "$BOX" bash "$SELF" "${ARGS[@]}"
   else
-    say "No hay toolbox ni distrobox: sigo en el sistema directamente (D2R_NO_BOX)"
+    say "No hay toolbox ni distrobox: sigo en el sistema directamente (VORTEX_NO_BOX)"
   fi
 fi
 
 [ "$(uname -m)" = aarch64 ] || die "esto es para ARM64 y esta máquina es $(uname -m)"
 PREBUILT=; REST=()
-for a in "$@"; do case "$a" in --appimage=*) PREBUILT=${a#--appimage=};; --destino=*) DESTINO=${a#--destino=};; --ui) export D2R_UI=1;; --oldnsp=*) export D2R_OLDNSP=${a#--oldnsp=};; *) REST+=("$a");; esac; done
+for a in "$@"; do case "$a" in --appimage=*) PREBUILT=${a#--appimage=};; --destino=*) DESTINO=${a#--destino=};; --ui) export VORTEX_UI=1;; --oldnsp=*) export VORTEX_OLDNSP=${a#--oldnsp=};; *) REST+=("$a");; esac; done
 set -- "${REST[@]}"; DESTINO=${DESTINO:-interna}
-[ -z "$PREBUILT" ] && [ -z "${D2R_BUILD:-}" ] && [ -n "${D2R_APPIMAGE:-}" ] && PREBUILT=$(readlink -f "$D2R_APPIMAGE")
+[ -z "$PREBUILT" ] && [ -z "${VORTEX_BUILD:-}" ] && [ -n "${VORTEX_APPIMAGE:-}" ] && PREBUILT=$(readlink -f "$VORTEX_APPIMAGE")
 if [ -n "$PREBUILT" ] && [ ! -f "$PREBUILT" ]; then
   say "no veo $PREBUILT desde el contenedor (¿está en la SD?): muévela a tu carpeta personal. Sigo y la compilo yo"; PREBUILT=
 fi
 
 say "Paso 1/6 — instalando herramientas (solo la primera vez tarda)"
-if [ ! -f "$HOME/.cache/d2r-deps-ok-3" ]; then
+# marcas de «ya hecho» (las de versiones anteriores, con «d2r», también valen) | "already done" markers (the older d2r ones count too)
+[ -f "$HOME/.cache/d2r-deps-ok-3" ] && mv -f "$HOME/.cache/d2r-deps-ok-3" "$HOME/.cache/vortex-deps-ok-3"
+[ -f "$HOME/.local/bin/.hactool-d2r-2" ] && mv -f "$HOME/.local/bin/.hactool-d2r-2" "$HOME/.local/bin/.hactool-vortex-2"
+[ -f "$HOME/.local/bin/.nstool-d2r-1" ] && mv -f "$HOME/.local/bin/.nstool-d2r-1" "$HOME/.local/bin/.nstool-vortex-1"
+if [ ! -f "$HOME/.cache/vortex-deps-ok-3" ]; then
   if command -v dnf >/dev/null; then
-    SUDO=sudo; [ -n "${D2R_UI:-}" ] && SUDO="sudo -n"   # sin terminal (launcher) sudo no puede pedir contraseña | no terminal: sudo cannot prompt
+    SUDO=sudo; [ -n "${VORTEX_UI:-}" ] && SUDO="sudo -n"   # sin terminal (launcher) sudo no puede pedir contraseña | no terminal: sudo cannot prompt
     $SUDO dnf install -y --skip-unavailable git clang lld llvm cmake make pkgconf-pkg-config \
       python3-pip python3-pillow python3-numpy python3-cryptography SDL2-devel vulkan-loader-devel vulkan-headers \
       spirv-tools glslc squashfs-tools curl file tar findutils which xz dotnet-sdk-10.0 \
       gcc make perl-Digest-SHA >> "$LOG" 2>&1 \
-      || die "dnf no pudo instalar los paquetes${D2R_UI:+ (si tu contenedor pide contraseña para sudo, ejecuta una vez «bash run.sh» en una terminal)}"
+      || die "dnf no pudo instalar los paquetes${VORTEX_UI:+ (si tu contenedor pide contraseña para sudo, ejecuta una vez «bash run.sh» en una terminal)}"
   else
     die "este entorno no tiene dnf; ejecútalo en ArmadaOS (crea el contenedor Fedora él solo)"
   fi
@@ -152,23 +181,23 @@ export PATH="$HOME/.dotnet:$HOME/.local/bin:$PATH"
 # hactool (abre los .nsp con tus claves), compilado del código oficial (commit 1d64a83, el que usa el proyecto) con dos
 # arreglos para ARM64: búsqueda binaria de la tabla BKTR sin desbordamiento (mid == 0) y char con signo / sin
 # optimizaciones agresivas como en x86. La versión sin arreglar se cuelga (segfault) al extraer la actualización.
-if [ ! -f "$HOME/.local/bin/.hactool-d2r-2" ]; then
+if [ ! -f "$HOME/.local/bin/.hactool-vortex-2" ]; then
   say "Compilando hactool (versión arreglada para ARM64)"
   rm -rf /tmp/hactool && git clone -q https://github.com/SciresM/hactool /tmp/hactool >> "$LOG" 2>&1 || die "no pude descargar hactool"
   ( cd /tmp/hactool && git checkout -q 1d64a83 && cp config.mk.template config.mk \
     && sed -i 's/high = mid - 1;/if (mid == 0) break; high = mid - 1;/' bktr.c \
     && sed -i 's/^CFLAGS = .*/CFLAGS = -O1 -g -Wall -std=gnu11 -fPIC -fsigned-char -fno-strict-aliasing -fwrapv/' config.mk \
     && make -j"$(nproc)" ) >> "$LOG" 2>&1 || die "no compiló hactool"
-  mkdir -p "$HOME/.local/bin" && cp /tmp/hactool/hactool "$HOME/.local/bin/hactool" && touch "$HOME/.local/bin/.hactool-d2r-2" && rm -rf /tmp/hactool
+  mkdir -p "$HOME/.local/bin" && cp /tmp/hactool/hactool "$HOME/.local/bin/hactool" && touch "$HOME/.local/bin/.hactool-vortex-2" && rm -rf /tmp/hactool
 fi
 # nstool (https://github.com/jakcron/nstool): extrae la actualización (RomFS de parche) donde hactool se cuelga
-if [ ! -x "$HOME/.local/bin/nstool" ] || [ ! -f "$HOME/.local/bin/.nstool-d2r-1" ]; then
+if [ ! -x "$HOME/.local/bin/nstool" ] || [ ! -f "$HOME/.local/bin/.nstool-vortex-1" ]; then
   say "Compilando nstool (unos minutos)"
   rm -rf /tmp/nstool && git clone -q https://github.com/jakcron/nstool /tmp/nstool >> "$LOG" 2>&1 || die "no pude descargar nstool"
   ( cd /tmp/nstool && git checkout -q cfb826c && git submodule update --init -q \
     && sed -i 's/^CXXFLAGS = -std=c++11 /CXXFLAGS = -std=c++11 -include cstdint /' makefile deps/*/makefile \
     && make deps -j"$(nproc)" CC=clang CXX=clang++ && make -j"$(nproc)" CC=clang CXX=clang++ ) >> "$LOG" 2>&1 || die "no compiló nstool"
-  cp /tmp/nstool/bin/nstool "$HOME/.local/bin/nstool" && touch "$HOME/.local/bin/.nstool-d2r-1" && rm -rf /tmp/nstool
+  cp /tmp/nstool/bin/nstool "$HOME/.local/bin/nstool" && touch "$HOME/.local/bin/.nstool-vortex-1" && rm -rf /tmp/nstool
 fi
 export NSTOOL=$HOME/.local/bin/nstool
 miss=()
@@ -177,11 +206,14 @@ pkg-config --exists sdl2 || miss+=("SDL2-devel"); pkg-config --exists vulkan || 
 python3 -c "import PIL,numpy,lz4,capstone,unicorn" 2>/dev/null || miss+=("módulos Python")
 dotnet --list-sdks 2>/dev/null | grep -q '^10\.' || miss+=(".NET 10 SDK")
 [ ${#miss[@]} -eq 0 ] || die "faltan: ${miss[*]}"
-touch "$HOME/.cache/d2r-deps-ok-3"; ok "herramientas listas"
+touch "$HOME/.cache/vortex-deps-ok-3"; ok "herramientas listas"
 
 # ---------------------------------------------------------------- 2. código
 say "Paso 2/6 — preparando el código del port"
 SRC=$W/src; mkdir -p "$W"
+# si ahí hay un repositorio git (quien desarrolla el port), no se toca: el código del instalador va a otra carpeta
+# a git checkout there (the port's developer) is never overwritten: the installer's code goes elsewhere
+[ -d "$SRC/.git" ] && SRC=$W/src-instalador
 STAMP=$(sed -n '/^__PAYLOAD_ID__=/{s/.*=//;p;q}' "$0")
 if [ ! -f "$SRC/.payload-$STAMP" ]; then
   rm -rf "$SRC"; mkdir -p "$SRC"
@@ -192,9 +224,10 @@ fi
 P=$(head -1 "$SRC/dm/PRODUCT" | tr -d '[:space:]'); ok "código $P en $SRC"
 
 # ---------------------------------------------------------------- D. dónde va cada cosa
-# Datos del juego extraídos (lo grande, ~9 GB): $DM_ROOT/data, que con destino externo es un enlace a <destino>/D2R/datos.
-# Carpeta del juego (paquete + partidas + registro): ~/Games/D2R/D2R Mobile, o <destino>/D2R/D2R Mobile si la unidad es ext4/btrfs/xfs/f2fs
-# (en exFAT/FAT/NTFS no se pueden crear los enlaces que usa la app). La AppImage siempre en ~/Games/D2R (18 MB): Steam no cambia nunca.
+# Datos del juego extraídos (lo grande, ~9 GB): $DM_ROOT/data, que con destino externo es un enlace a <destino>/VorteX-Inferno/datos.
+# Carpeta del juego (paquete + partidas + registro): ~/Games/VorteX-Inferno/VorteX Inferno, o <destino>/VorteX-Inferno/VorteX Inferno si la
+# unidad es ext4/btrfs/xfs/f2fs (en exFAT/FAT/NTFS no se pueden crear los enlaces que usa la app). Datos con destino externo: <destino>/VorteX-Inferno/datos.
+# La AppImage siempre en ~/Games/VorteX-Inferno (18 MB): Steam no cambia nunca.
 # Si cambias de destino, lo que ya había se mueve (también tus partidas).
 mkdir -p "$DM_ROOT"
 mover() {   # mover <origen> <destino>: copia, comprueba y borra el origen (vale entre unidades distintas)
@@ -208,21 +241,22 @@ mover() {   # mover <origen> <destino>: copia, comprueba y borra el origen (vale
     && rm -rf "$a" || die "no pude mover $a a $b (el original sigue en su sitio)"
 }
 if [ "$DESTINO" = interna ]; then
-  DATOS=$DM_ROOT/data; GH=$HOME/Games/D2R/"D2R Mobile"
+  DATOS=$DM_ROOT/data; GH=$HOME/Games/VorteX-Inferno/"VorteX Inferno"
   if [ -L "$DM_ROOT/data" ]; then old=$(readlink -f "$DM_ROOT/data"); rm -f "$DM_ROOT/data"; [ -d "$old" ] && [ -n "$(ls -A "$old")" ] && mover "$old" "$DATOS"; fi
   unset DM_EXTRACT_TMP
 else
   [ -d "$DESTINO" ] && [ -w "$DESTINO" ] || die "no puedo escribir en $DESTINO (¿está la tarjeta metida y montada?)"
-  DATOS=$DESTINO/D2R/datos; mkdir -p "$DATOS" || die "no puedo crear $DATOS"
-  if linuxfs "$DESTINO"; then GH=$DESTINO/D2R/"D2R Mobile"; else GH=$HOME/Games/D2R/"D2R Mobile"; fi
+  DATOS=$DESTINO/VorteX-Inferno/datos; mkdir -p "$DATOS" || die "no puedo crear $DATOS"
+  if linuxfs "$DESTINO"; then GH=$DESTINO/VorteX-Inferno/"VorteX Inferno"; else GH=$HOME/Games/VorteX-Inferno/"VorteX Inferno"; fi
   if ! [ "$DM_ROOT/data" -ef "$DATOS" ]; then
     if [ -L "$DM_ROOT/data" ]; then old=$(readlink -f "$DM_ROOT/data"); rm -f "$DM_ROOT/data"; [ -d "$old" ] && [ -n "$(ls -A "$old")" ] && mover "$old" "$DATOS"
     elif [ -d "$DM_ROOT/data" ]; then [ -n "$(ls -A "$DM_ROOT/data")" ] && mover "$DM_ROOT/data" "$DATOS"; rm -rf "$DM_ROOT/data"; fi
     ln -sfn "$DATOS" "$DM_ROOT/data" || die "no puedo enlazar $DM_ROOT/data → $DATOS"
   fi
-  export DM_EXTRACT_TMP=$DESTINO/D2R/.temporal   # lo que hactool / nstool sacan de paso, también fuera de la memoria interna
+  export DM_EXTRACT_TMP=$DESTINO/VorteX-Inferno/.temporal   # lo que hactool / nstool sacan de paso, también fuera de la memoria interna
 fi
-OLDGH=$(cfg_get DM_HOME); [ -z "$OLDGH" ] && [ -d "$HOME/Games/D2R/D2R Mobile" ] && OLDGH=$HOME/Games/D2R/"D2R Mobile"
+OLDGH=$(cfg_get DM_HOME)   # (los nombres viejos ya los ha pasado migrar_nombre.sh al nuevo) | old names were already migrated
+[ -z "$OLDGH" ] && for o in "VorteX Inferno" "D2R Vortex" "D2R Mobile"; do [ -d "$HOME/Games/VorteX-Inferno/$o" ] && [ ! -L "$HOME/Games/VorteX-Inferno/$o" ] && { OLDGH=$HOME/Games/VorteX-Inferno/$o; break; }; done
 if [ -n "$OLDGH" ] && [ -d "$OLDGH" ] && [ "$OLDGH" != "$GH" ] && ! [ -e "$GH" ]; then mkdir -p "$(dirname "$GH")"; mover "$OLDGH" "$GH"; fi
 ok "destino: $([ "$DESTINO" = interna ] && echo "memoria interna" || echo "$DESTINO") — datos en $(readlink -f "$DATOS" 2>/dev/null || echo "$DATOS"), partidas en $GH"
 
@@ -257,7 +291,7 @@ else
   # archivo y posiciones); si está a mano el .nsp de la 1.0.34 se usa ese en su lugar.
   MODO=completo; OLDNSP=
   if [ $NEED_X = 1 ] && [ -f "$OLDUPD/ExeFS/main" ] && [ -f "$OLDUPD/RomFS/data/build_manifest.psv" ]; then
-    OLDNSP=${D2R_OLDNSP:-}
+    OLDNSP=${VORTEX_OLDNSP:-}
     [ -n "$OLDNSP" ] || OLDNSP=$(for b in "$PWD" "$(dirname "$(readlink -f "$0")")" "$HOME" /run/media /media /mnt /var/mnt; do [ -d "$b" ] && find "$b" -maxdepth 6 -type f -iname '*.nsp' 2>/dev/null; done | grep -v "$W" | grep -i -E 'v2228224|1\.0\.34' | head -1)
     [ -n "$OLDNSP" ] && [ -f "$OLDNSP" ] || OLDNSP=
     MODO=actualizar
@@ -266,14 +300,14 @@ else
   KEYS=; PK=()
   for a in "$@"; do case "$a" in -) ;; *.nsp|*.NSP|*.xci|*.XCI) PK+=("$a");; *) KEYS=$a;; esac; done   # «-» = sin juego base (launcher)
   if [ -z "$KEYS" ]; then
-    [ -z "${D2R_UI:-}" ] || die "falta el prod.keys"
+    [ -z "${VORTEX_UI:-}" ] || die "falta el prod.keys"
     KEYS=$(pick 'prod.keys' "tu prod.keys")
   fi
   [ -f "$KEYS" ] || die "no existe: $KEYS"
   mkdir -p "$DM_ROOT"
   # Copia privada de tus claves (en /tmp, solo legible por ti, se borra al acabar); si hactool aún se queja de
   # alguna línea, se quita esa también y se reintenta. Tu prod.keys original no se toca.
-  KC=$(umask 077; mktemp /tmp/d2r-keys.XXXXXX) || die "no puedo crear la copia de las claves"
+  KC=$(umask 077; mktemp /tmp/vortex-keys.XXXXXX) || die "no puedo crear la copia de las claves"
   trap 'rm -f "$KC" "$KC.out"' EXIT
   # Solo las claves que hacen falta para abrir .nsp (cabecera, área de claves de aplicación, titlekek y master keys
   # con sus fuentes); sin finales de línea de Windows (\r), que hacen que hactool vea longitudes incorrectas.
@@ -297,7 +331,7 @@ else
   [ ${#PK[@]} -eq 0 ] || clasifica "${PK[@]}"
   falta() {   # falta <variable> <qué>: si no se dio, lo pide (con terminal) o falla (desde el launcher)
     [ -z "${!1}" ] || return 0
-    [ -z "${D2R_UI:-}" ] || die "falta $2"
+    [ -z "${VORTEX_UI:-}" ] || die "falta $2"
     local f; f=$(pick '*.nsp' "$2"); [ -f "$f" ] || die "no existe: $f"; clasifica "$f"
     [ -n "${!1}" ] || die "$(basename "$f") no es $2"
   }
@@ -358,7 +392,7 @@ ok "juego 1.0.35.0 listo: $UPD"
 OUTP=$W/salida
 say "Paso 3/6 — generando el paquete de importación (la primera vez puede tardar bastante: ~7.000 shaders)"
 # huella del overlay que espera este código: si el paquete se hizo con otra, la app lo rechazaría → se regenera
-SRCSHA=$(cd "$SRC" && python3 dm/ios/tools/overlay_contract.py --repo-root "$SRC" --header /tmp/d2r-ov.h >/dev/null 2>&1 && sed -n 's/.*DM_OVERLAY_SOURCE_SHA256 "\([0-9a-f]*\)".*/\1/p' /tmp/d2r-ov.h)
+SRCSHA=$(cd "$SRC" && python3 dm/ios/tools/overlay_contract.py --repo-root "$SRC" --header /tmp/vortex-ov.h >/dev/null 2>&1 && sed -n 's/.*DM_OVERLAY_SOURCE_SHA256 "\([0-9a-f]*\)".*/\1/p' /tmp/vortex-ov.h)
 if grep -qx "TARGET=linux" "$OUTP/linux/dm/pack_info.txt" 2>/dev/null && grep -qx "PRODUCT=$P" "$OUTP/linux/dm/pack_info.txt" \
    && [ -f "$OUTP/linux/build-gen/dm_bright_levels.inc" ] && [ -n "$SRCSHA" ] && [ "$(cat "$OUTP/.overlay-sha" 2>/dev/null)" = "$SRCSHA" ]; then
   ok "ya estaba hecho (borra $OUTP para rehacerlo)"
@@ -389,11 +423,12 @@ AI=
 if [ -n "$PREBUILT" ]; then
   say "Paso 5/6 — comprobando la AppImage descargada: $(basename "$PREBUILT")"
   # Tiene que ser de esta misma versión: su programa lleva dentro la huella del overlay que acaba de generar el paso 3
-  T=$(mktemp -d /tmp/d2r-ai.XXXXXX)
-  if [ -n "$SRCSHA" ] \
-     && (cd "$T" && chmod +x "$PREBUILT" 2>/dev/null; "$PREBUILT" --appimage-extract usr/bin/d2r-mobile >/dev/null 2>&1) \
-     && grep -aq "$SRCSHA" "$T/squashfs-root/usr/bin/d2r-mobile" \
-     && grep -aq "D2RARM-PORT-VERSION=$(head -1 "$SRC/dm/linux/PORT_VERSION" 2>/dev/null | tr -d '[:space:]')" "$T/squashfs-root/usr/bin/d2r-mobile"; then
+  T=$(mktemp -d /tmp/vortex-ai.XXXXXX)
+  (cd "$T" && chmod +x "$PREBUILT" 2>/dev/null; "$PREBUILT" --appimage-extract usr/bin/vortex-inferno >/dev/null 2>&1)
+  EXE=$T/squashfs-root/usr/bin/vortex-inferno   # (en AppImage de versiones anteriores se llamaba d2r-mobile: esas no valen con este run.sh)
+  if [ -n "$SRCSHA" ] && [ -f "$EXE" ] \
+     && grep -aq "$SRCSHA" "$EXE" \
+     && grep -aq "D2RARM-PORT-VERSION=$(head -1 "$SRC/dm/linux/PORT_VERSION" 2>/dev/null | tr -d '[:space:]')" "$EXE"; then
     AI=$PREBUILT; ok "es de esta versión: la uso (no compilo nada)"
   else
     say "esa AppImage no corresponde a este run.sh (baja los dos de la misma versión): compilo la mía"
@@ -411,9 +446,9 @@ if [ -z "$AI" ]; then
 fi
 
 # ---------------------------------------------------------------- 6. instalar
-DEST=$HOME/Games/D2R
+DEST=$HOME/Games/VorteX-Inferno
 say "Paso 6/6 — dejándolo listo en $DEST"
-mkdir -p "$GH" || die "no puedo crear $GH"
+mkdir -p "$GH" "$DEST" || die "no puedo crear $GH"
 AIN="vortex-inferno-$P-aarch64.AppImage"
 # Copia a un temporal y renombra: si esa AppImage está abierta ahora mismo (el launcher que lanzó esto), sigue funcionando
 # Copy to a temporary name and rename: if that AppImage is running right now (the launcher that started this), it keeps working
@@ -424,7 +459,8 @@ chmod +x "$DEST/$AIN" 2>/dev/null
 # nombre fijo que no cambia entre versiones: apunta Steam aquí una vez y no hay que tocarlo más.
 # Enlace duro (el mismo archivo con dos nombres), no simbólico: el selector de archivos de Steam no muestra los simbólicos.
 # vortex-inferno.AppImage es el nombre fijo; d2r-vortex.AppImage y D2RMobile.AppImage (los de versiones anteriores) se mantienen para que los
-# accesos de Steam que ya apuntan ahí sigan funcionando | fixed name, plus the old name so existing Steam shortcuts keep working
+# accesos de Steam que ya apuntan ahí sigan funcionando (~/Games/D2R queda como enlace a ~/Games/VorteX-Inferno). Quitarlos dentro de una o dos versiones.
+# fixed name, plus the old names so existing Steam shortcuts keep working (~/Games/D2R is a symlink to ~/Games/VorteX-Inferno)
 for FIX in vortex-inferno.AppImage d2r-vortex.AppImage D2RMobile.AppImage; do
   if ! [ "$DEST/$AIN" -ef "$DEST/$FIX" ]; then
     { ln -f "$DEST/$AIN" "$DEST/.$FIX.new" 2>/dev/null || cp -f "$DEST/$AIN" "$DEST/.$FIX.new"; } \
@@ -445,8 +481,8 @@ else
 fi
 mkdir -p "$(dirname "$CFG")" && printf 'DESTINO=%s\nDM_HOME=%s\nDATOS=%s\n' "$DESTINO" "$GH" "$(readlink -f "$DATOS")" > "$CFG" || die "no puedo guardar $CFG"
 # acceso directo en el menú de aplicaciones
-mkdir -p "$HOME/.local/share/applications"
-cat > "$HOME/.local/share/applications/d2r-mobile.desktop" <<EOF
+mkdir -p "$HOME/.local/share/applications"; rm -f "$HOME/.local/share/applications/d2r-mobile.desktop"
+cat > "$HOME/.local/share/applications/vortex-inferno.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=VorteX Inferno

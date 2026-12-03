@@ -127,6 +127,11 @@ void dm_netprobe_pump(uint8_t *b) {
 #else
 #define NB_PLAT "?"
 #endif
+// Guardado al recoger un objeto: NB_PICK_DELAY s después del 0x16 (el servidor ya lo ha procesado: va a 25 tics/s) y como mucho uno cada
+// NB_PICK_MIN s por jugador. Si el anfitrión se cae, lo recogido desde el último guardado se pierde: cuanto más cortos, menor la ventana.
+// Save on item pickup: NB_PICK_DELAY s after the 0x16, at most one every NB_PICK_MIN s per player (a host crash loses what was picked since).
+#define NB_PICK_DELAY 0.5
+#define NB_PICK_MIN 2.0
 #define NB_PORT DM_VORTEX_VERSION   // versión de VorteX Inferno (dm_vortex_version.h): se exige igual, como NB_PROTO y el juego
 
 typedef struct np_frame { struct np_frame *next; uint32_t len; uint8_t data[]; } np_frame;
@@ -378,10 +383,10 @@ static void nb_pump(uint8_t *b) {
         pthread_mutex_lock(&g_nb_annlk); g_nb_ann_ingame = ig; g_nb_ann_ely = ig && dm_elysium_active(); strcpy(g_nb_ann_name, me); pthread_mutex_unlock(&g_nb_annlk); }
     if (g_nb_mode == 1 && *(volatile uint32_t *)(b + NP_SRV + 0x20038) == 1) {   // autoguardado al recoger objetos (como mucho uno cada 5 s por jugador)
         struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); double now = ts.tv_sec + ts.tv_nsec / 1e9;
-        for (int k = 0; k < 2; k++) if (g_nb_pick_due[k] && now >= g_nb_pick_due[k] && now - g_nb_pick_last[k] >= 5) {
+        for (int k = 0; k < 2; k++) if (g_nb_pick_due[k] && now >= g_nb_pick_due[k] && now - g_nb_pick_last[k] >= NB_PICK_MIN) {
             int id = k == 0 ? g_nb_host_id : (g_nb_peer_left ? -1 : g_nb_peer_id); g_nb_pick_due[k] = 0; g_nb_pick_last[k] = now;
             if (nb_save_client(b, id)) nb_log(k ? "autoguardado por recoger objeto: invitado" : "autoguardado por recoger objeto: anfitrión", NULL); }
-        else if (g_nb_pick_due[k] && now >= g_nb_pick_due[k]) g_nb_pick_due[k] = g_nb_pick_last[k] + 5; }
+        else if (g_nb_pick_due[k] && now >= g_nb_pick_due[k]) g_nb_pick_due[k] = g_nb_pick_last[k] + NB_PICK_MIN; }
     {   // prueba: DM_NET_TEST_PICK_AT=<s>: el invitado manda un 0x16 (recoger) con un id inexistente <s> segundos después de conectar
         static double t0; static int done; const char *e = getenv("DM_NET_TEST_PICK_AT");
         if (e && g_nb_mode == 2 && !done && g_nb_fd >= 0) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); double now = ts.tv_sec + ts.tv_nsec / 1e9;
@@ -412,7 +417,7 @@ static void nb_pump(uint8_t *b) {
 static void nb_on_c2s(uint64_t *r) {   // punto 25: entrada al buzón del servidor
     if (g_nb_mode == 1) { const uint64_t *sp = (const uint64_t *)(uintptr_t)r[2]; uint32_t cli = (uint32_t)r[1];
         if (sp[1] > sp[0] && *(const uint8_t *)(uintptr_t)sp[0] == 0x16 && (cli == 0 || cli == g_nb_cid)) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); double now = ts.tv_sec + ts.tv_nsec / 1e9; int k = cli == 0 ? 0 : 1;
-            if (!g_nb_pick_due[k]) g_nb_pick_due[k] = now + 1.5; } }   // recoge un objeto: guardado de ese jugador en 1,5 s (en el bombeo, nunca desde aquí)
+            if (!g_nb_pick_due[k]) g_nb_pick_due[k] = now + NB_PICK_DELAY; } }   // recoge un objeto: guardado de ese jugador en NB_PICK_DELAY s (en el bombeo, nunca desde aquí)
     if (g_nb_mode != 2 || (uint32_t)r[1] != 0 || g_nb_fd < 0 || g_nb_js == 4) return;
     const uint64_t *sp = (const uint64_t *)(uintptr_t)r[2]; if (!(sp[1] > sp[0] && sp[1] - sp[0] < 0x10000)) return;
     const uint8_t *p = (const uint8_t *)(uintptr_t)sp[0]; uint32_t n = (uint32_t)(sp[1] - sp[0]);

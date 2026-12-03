@@ -334,7 +334,7 @@ extern "C" int dm_linux_vk_initialize(const char *path,char *error,size_t bytes)
     frame_rate_vote=120;
     {std::string dir=path;size_t cut=dir.find_last_of('/');if(FILE *m=fopen(((cut==std::string::npos?dir:dir.substr(0,cut))+"/gfx-frame-rate").c_str(),"rb")){float v=0;frame_rate_vote=fscanf(m,"%f",&v)==1 && v>=0 && v<=240?v:0;fclose(m);}}
 
-    VkApplicationInfo ai{VK_STRUCTURE_TYPE_APPLICATION_INFO};ai.pApplicationName="d2r-mobile-linux";ai.apiVersion=VK_API_VERSION_1_1;
+    VkApplicationInfo ai{VK_STRUCTURE_TYPE_APPLICATION_INFO};ai.pApplicationName="vortex-inferno-linux";ai.apiVersion=VK_API_VERSION_1_1;
     unsigned next=0;if(!SDL_Vulkan_GetInstanceExtensions(nullptr,&next,nullptr))return fail("SDL_Vulkan_GetInstanceExtensions",VK_ERROR_EXTENSION_NOT_PRESENT);
     std::vector<const char*> ext(next);SDL_Vulkan_GetInstanceExtensions(nullptr,&next,ext.data());
     VkInstanceCreateInfo ic{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};ic.pApplicationInfo=&ai;ic.enabledExtensionCount=next;ic.ppEnabledExtensionNames=ext.data();VkResult r=vkCreateInstance(&ic,nullptr,&instance);if(r)return fail("vkCreateInstance",r);

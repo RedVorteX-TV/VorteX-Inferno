@@ -17,7 +17,7 @@
  * 
  * Fetched from: http://dimensionalrift.homelinux.net/combuster/mos3/?p=viewsource&file=/modules/gfx/font8_8.asm
  **/
-// Copied unchanged except: tables made static const (d2r-mobile Linux launcher, dm/linux/launcher_linux.c).
+// Copied unchanged except: tables made static const (VorteX Inferno Linux launcher, dm/linux/launcher_linux.c).
 #pragma once
 static const unsigned char font8x8_basic[128][8] = {
     { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},   // U+0000 (nul)

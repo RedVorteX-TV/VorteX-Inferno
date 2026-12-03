@@ -59,12 +59,12 @@ Portable layout (recommended, e.g. on the SD card):
 
 ```
 vortex-inferno-<code>-aarch64.AppImage
-D2R Mobile/
+VorteX Inferno/
   dm/      ← <output>/linux/dm  (import pack)
   data/    ← your Switch RomFS/data (the .data files and .build.config)
 ```
 
-Without a `D2R Mobile` folder next to the AppImage, `~/.local/share/d2r-mobile/` is used (same `dm/` + `data/` layout); `DM_HOME=/path` sets it explicitly. `save/`, `temp/`, `romfs/` (links) and `boot.log` are created there.
+Without a `VorteX Inferno` folder next to the AppImage, the one in `~/.config/vortex-inferno/ubicacion` or `~/Games/VorteX-Inferno/VorteX Inferno/` is used, else `~/.local/share/vortex-inferno/` (same `dm/` + `data/` layout); `DM_HOME=/path` sets it explicitly. `save/`, `temp/`, `romfs/` (links) and `boot.log` are created there.
 
 ## Step 4 — Play
 
@@ -84,11 +84,15 @@ Changes outside this folder: `tools/patch_nso.py` (`linux` target), `tools/vorte
 
 ## Preparing the game from the AppImage
 
-When the AppImage carries its `run.sh` (`build_appimage.sh --runsh`) and finds no import pack, the launcher opens a **Prepare game** screen: pick the base `.nsp`, the update `.nsp` and your `prod.keys` with the controller (it looks in your home folder and on the SD card), and it runs that `run.sh` without a terminal, showing its progress. When done it opens the AppImage installed in `~/Games/D2R`. `DM_RUNSH=<path>` uses another `run.sh` (testing).
+When the AppImage carries its `run.sh` (`build_appimage.sh --runsh`) and finds no import pack, the launcher opens a **Prepare game** screen: pick the base `.nsp`, the update `.nsp` and your `prod.keys` with the controller (it looks in your home folder and on the SD card), and it runs that `run.sh` without a terminal, showing its progress. When done it opens the AppImage installed in `~/Games/VorteX-Inferno`. `DM_RUNSH=<path>` uses another `run.sh` (testing).
 
 ## Install location
 
-`run.sh` asks the first time where to install (internal storage or a drive mounted under `/run/media`, `/media` or `/mnt`); `bash run.sh --destino` asks again and `--destino=<mount point>|interna` sets it directly. The extracted game data always goes to the destination (`<dest>/D2R/datos`, linked from `~/dm-work/data`); the pack and saves too when the drive is ext4/btrfs/xfs/f2fs (`<dest>/D2R/D2R Mobile`). The AppImage always stays in `~/Games/D2R`. The choice is saved in `~/.config/d2r-mobile/ubicacion` (the app reads it to find its folder). Changing the destination moves what was there, saves included. In the launcher, Select opens the same choice.
+`run.sh` asks the first time where to install (internal storage or a drive mounted under `/run/media`, `/media` or `/mnt`); `bash run.sh --destino` asks again and `--destino=<mount point>|interna` sets it directly. The extracted game data always goes to the destination (`<dest>/VorteX-Inferno/datos`, linked from `~/dm-work/data`); the pack and saves too when the drive is ext4/btrfs/xfs/f2fs (`<dest>/VorteX-Inferno/VorteX Inferno`). The AppImage always stays in `~/Games/VorteX-Inferno`. The choice is saved in `~/.config/vortex-inferno/ubicacion` (the app reads it to find its folder). Changing the destination moves what was there, saves included. In the launcher, Select opens the same choice.
+
+## Coming from D2R Mobile / D2R Vortex
+
+Installs made with earlier versions are renamed on their own the first time the new AppImage opens (AppRun runs `migrar_nombre.sh`; `run.sh` runs it too): `~/Games/D2R` → `~/Games/VorteX-Inferno`, the `D2R Vortex` / `D2R Mobile` folder → `VorteX Inferno`, `<SD>/D2R` → `<SD>/VorteX-Inferno`, `~/.config/d2r-mobile` → `~/.config/vortex-inferno`, `~/d2r-build` → `~/vortex-inferno-build` and the `d2r` container → `vortex-inferno`. Everything is renamed in place (nothing is copied) and each old name is left as a symlink to the new one, so Steam shortcuts to `~/Games/D2R/d2r-vortex.AppImage` or `D2RMobile.AppImage` keep working. Saves are backed up first to `~/.config/vortex-inferno/copias/` and checked afterwards; the log is `~/.config/vortex-inferno/migracion.log`.
 
 ## Exporting and importing saves
 
