@@ -27,19 +27,32 @@ mezclen copias con reglas, objetos o arreglos distintos. No es la versión del p
 ni el `versionName` de Android, que son de cada plataforma.
 Personajes de Elysium y normales no se mezclan (el anfitrión lo rechaza).
 
-## Protocolo (v2)
+## Protocolo (v3)
 
 TCP, tramas `u32 LE longitud + bytes` (máx. 0x10000). Primer byte de control:
 
 | Trama | Sentido | Contenido |
 |---|---|---|
 | `H` | invitado → anfitrión | u8 proto, build[40] @3, versión Vortex[32] @43, plataforma[16] @75 |
-| `W` | anfitrión → invitado | u8 proto, en_partida, elysium, nombre[16] |
+| `W` | anfitrión → invitado | u8 proto, en_partida, elysium, nombre[16], u32 LE semilla del mapa @21 (0 = no se sabe; desde v3) |
 | `J` | invitado → anfitrión | u8 elysium, nombre[16] (cuando ya conoce su personaje) |
 | `A` / `X`+motivo | anfitrión → invitado | aceptado / rechazado |
 | `0xff 'S'`+d2s | anfitrión → invitado | copia del personaje del invitado (el anfitrión es la autoridad) |
 | `0xff 'R'` | invitado → anfitrión | pide la posición del jugador del anfitrión; respuesta: un `0x15` normal |
 | `0xff 'P'` | los dos sentidos | ping: u8 respuesta (0 pregunta, 1 respuesta), u64 LE marca de tiempo en ns del que pregunta. Se contesta al momento desde el hilo de recepción (sin pasar por la cola del juego) devolviendo la misma marca con respuesta = 1. Cada lado manda uno por segundo y registra cada 5 s `[netbridge] red: ping mín/media/máx` y el estado de la cola. Un lado que no lo conozca lo ignora (no hace falta subir `DM_NET_PROTO`). |
+
+**Semilla del mapa (v3).** El mapa de una partida sale de la semilla del personaje que la crea (`.d2s` +0x9b; el `.map` no
+cuenta). El invitado tiene su propia partida local y su cliente usa las salas de esa partida: si su semilla no es la del anfitrión,
+el campamento del Acto 1 queda en otro sitio y el primer paquete del anfitrión que nombra una sala (0x07) no la encuentra → cierre
+en `main+0x52e698` (visto con un personaje nuevo en Android; en Linux no salía porque los personajes de prueba compartían semilla).
+Por eso el anfitrión apunta su semilla al subir su personaje (`0x6c`, primer trozo; el alijo compartido también empieza por
+`55aa55aa`, pero detrás lleva el tipo 2 en vez de la versión 0x69) y la manda en `W`. El invitado retiene la subida entera de su
+personaje (trozos de 255 bytes, tamaño en +8), cambia la semilla y **rehace la suma de control** (+0x0c; sin ella el servidor da error
+fatal al entrar), y la entrega en el mismo orden a su servidor local y al anfitrión (`[netbridge] invitado: mi partida local usa el
+mapa del anfitrión, semilla X → Y`). Consecuencias: el personaje del invitado vuelve con la semilla del anfitrión (su mapa pasa a ser
+ese), y el anfitrión ya no se queda con la semilla del invitado (antes el servidor adoptaba la del último que entraba y guardaba con
+ella al personaje del anfitrión). Si la subida pasó antes de la bienvenida y la semilla no coincide, el invitado no pide unirse:
+sigue en solitario con un aviso («sal y vuelve a entrar»).
 
 El resto son paquetes del juego tal cual (C2S hacia el anfitrión, S2C hacia el invitado). Cada trama sale con **una sola**
 llamada (`sendmsg` con cabecera y datos; antes eran dos `send()`, y con `TCP_NODELAY` cada mensaje salía en dos paquetes).

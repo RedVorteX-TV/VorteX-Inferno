@@ -43,12 +43,13 @@ static void np_span_line(int id, const char *what, uint64_t self, int has_client
         fputs("\"", g_np);
         if (has_client) fprintf(g_np, ",\"cli\":%u", client);
         fprintf(g_np, ",\"len\":%u,\"hex\":\"", len);
-        for (uint32_t i = 0; i < len && i < 48; i++) fprintf(g_np, "%02x", ((const uint8_t *)(uintptr_t)lo)[i]);
+        static uint32_t hx; if (!hx) { const char *e = getenv("DM_NETPROBE_HEX"); hx = e && atoi(e) > 0 ? (uint32_t)atoi(e) : 48; }   // DM_NETPROBE_HEX=<n>: bytes por paquete en el registro (48)
+        for (uint32_t i = 0; i < len && i < hx; i++) fprintf(g_np, "%02x", ((const uint8_t *)(uintptr_t)lo)[i]);
         fputs("\"}\n", g_np); fflush(g_np);
     }
     pthread_mutex_unlock(&g_np_lk);
 }
-static void nb_on_c2s(uint64_t *r); static void nb_on_s2c(uint64_t *r); static void nb_on_vt4(uint64_t *r); static void nb_start(void); static void nb_pump(uint8_t *b);
+static void nb_seed_release(uint8_t *b); static void nb_on_c2s(uint64_t *r); static void nb_on_s2c(uint64_t *r); static void nb_on_vt4(uint64_t *r); static void nb_start(void); static void nb_pump(uint8_t *b);
 static void np_g24(const uint64_t *r) { np_span_line(24, "s2c_inbox", r[0], 0, 0, r[1]); }
 static void np_g25(const uint64_t *r) { np_span_line(25, "c2s_inbox", r[0], 1, (uint32_t)r[1], r[2]); nb_on_c2s((uint64_t *)(uintptr_t)r); }
 static void np_g26(const uint64_t *r) { np_span_line(26, "S.vt5", r[0], 1, (uint32_t)r[1], r[2]); nb_on_s2c((uint64_t *)(uintptr_t)r); }
@@ -149,6 +150,20 @@ static int g_nb_link;                // invitado: enlazado con un anfitrión (lo
 static int g_nb_exit_req;            // invitado: pedir «Guardar y salir» (perdió el mundo del anfitrión)
 static int g_nb_js; static volatile int g_nb_ghost_pass;                  // invitado: 0 esperando bienvenida, 1 bienvenida recibida, 3 aceptado, 4 rechazado (juega solo)
 static int g_nb_host_ely = -1;       // invitado: modo de la partida del anfitrión
+// Semilla del mapa (.d2s +0x9b). La partida local del invitado genera el mapa con la semilla de SU personaje, y su cliente usa las
+// salas de esa partida local: con otra semilla que la del anfitrión, el campamento del Acto 1 está en otro sitio y el primer paquete del
+// anfitrión que nombra una sala (0x07, revelar sala) no la encuentra → nulo y cierre en main+0x52e698 (Freya en la Thor, 3 de 3).
+// En las pruebas de Linux no salía porque Lucia y Kiara tienen la misma semilla. Arreglo: el anfitrión manda su semilla en la
+// bienvenida 'W' y el invitado la pone en la subida de su personaje (0x6c) a su servidor local, antes de que se genere el mapa.
+// Map seed (.d2s +0x9b): the guest's local game builds the map from its own character's seed and its client uses that game's rooms;
+// with a seed other than the host's, the host's first room packet finds no room → crash. The host sends its seed in 'W' and the
+// guest writes it into its character upload (0x6c) to its local server, before the map is built.
+static uint32_t g_nb_my_seed;        // anfitrión: semilla de su personaje (de su propia subida 0x6c); 0 = aún no se sabe
+static uint32_t g_nb_host_seed;      // invitado: semilla del anfitrión (de 'W'); 0 = no la mandó
+static uint32_t g_nb_seed_orig;      // invitado: semilla original de su personaje si se cambió (0 = no se cambió)
+static np_frame *g_nb_sb_h, *g_nb_sb_t; static uint32_t g_nb_sb_size, g_nb_sb_got; static int g_nb_sb_on, g_nb_sb_ready; static double g_nb_sb_t0;   // invitado: subida retenida para cambiar la semilla
+static const char *g_nb_local_x;     // invitado: rechazo decidido aquí (no por el anfitrión), pendiente para el bombeo
+enum { NB_D2S_SEED = 0x9b, NB_D2S_CKS = 0x0c };
 static int g_nb_hs;                  // anfitrión: 0 sin saludo, 1 saludo válido, 2 invitado aceptado
 static np_frame *g_nb_hold_h, *g_nb_hold_t, *g_nb_loc_h, *g_nb_loc_t;   // invitado: C2S retenido / S2C local retenido (hilo principal)
 static uint8_t g_nb_jd2s[0x200]; static uint32_t g_nb_jd2s_n; static int g_nb_jsent;
@@ -376,6 +391,10 @@ static void nb_refuse(const char *why) {   // anfitrión: rechazo con motivo y c
 static void nb_try_join(void) {   // invitado: en cuanto hay bienvenida y su .d2s tiene el nombre, pide unirse con su modo
     if (g_nb_mode != 2 || g_nb_jsent || g_nb_js != 1 || g_nb_jd2s_n < 0x12b + 16 || memcmp(g_nb_jd2s, "\x55\xaa\x55\xaa", 4)) return;
     char nm[17]; memcpy(nm, g_nb_jd2s + 0x12b, 16); nm[16] = 0; int ely = nb_char_ely(nm);
+    uint32_t sd; memcpy(&sd, g_nb_jd2s + NB_D2S_SEED, 4);
+    if (g_nb_host_seed && sd != g_nb_host_seed) {   // la subida pasó antes de la bienvenida y no se pudo cambiar: con otro mapa el cliente se cerraría
+        g_nb_jsent = 1; const char *why = "el personaje entró antes de recibir el mapa del anfitrión; sal y vuelve a entrar en la partida";
+        g_nb_local_x = why; return; }   // se procesa como un rechazo en el bombeo (hilo principal): sigue en solitario con su mapa
     uint8_t j[2 + 1 + 16] = {0xff, 'J', (uint8_t)ely}; memcpy(j + 3, nm, 16); nb_send(j, sizeof j); g_nb_jsent = 1;
     char m[64]; snprintf(m, sizeof m, "%s (%s)", nm, ely ? "Elysium" : "normal"); nb_log("invitado: pido unirme con", m); }
 static void nb_send_my_pos(uint8_t *b);
@@ -388,7 +407,8 @@ static void nb_host_ctl(uint8_t *b, const uint8_t *d, uint32_t n) {   // anfitri
         if (d[2] != NB_PROTO) { snprintf(m, sizeof m, "versión del multijugador distinta (anfitrión %d, invitado %d): actualizad los dos a la misma versión", NB_PROTO, d[2]); nb_refuse(m); return; }
         if (strcmp(build, GAME_BUILD_ID_main)) { nb_refuse("versión del juego distinta: hace falta la misma actualización del juego en los dos"); return; }
         if (strcmp(port, NB_PORT)) { snprintf(m, sizeof m, "versión de VorteX Inferno distinta (anfitrión %s, invitado %s): actualizad los dos a la misma versión", NB_PORT, port); nb_refuse(m); return; }
-        g_nb_hs = 1; uint8_t w[2 + 3 + 16] = {0xff, 'W', NB_PROTO, (uint8_t)ingame, (uint8_t)(ingame && dm_elysium_active())}; memcpy(w + 5, me, 16); nb_send(w, sizeof w); return; }
+        g_nb_hs = 1; uint8_t w[2 + 3 + 16 + 4] = {0xff, 'W', NB_PROTO, (uint8_t)ingame, (uint8_t)(ingame && dm_elysium_active())}; memcpy(w + 5, me, 16);
+        uint32_t sd = ingame ? g_nb_my_seed : 0; memcpy(w + 21, &sd, 4); nb_send(w, sizeof w); return; }
     if (d[1] == 'J' && n >= 2 + 1 + 16) {
         char nm[17]; memcpy(nm, d + 3, 16); nm[16] = 0; int ely = d[2] != 0, mine = dm_elysium_active();
         if (g_nb_hs < 1) { nb_refuse("falta el saludo"); return; }
@@ -403,7 +423,7 @@ static void nb_host_ctl(uint8_t *b, const uint8_t *d, uint32_t n) {   // anfitri
         ((void (*)(void *, uint32_t, uint64_t *))(b + 0x8418cc))(b + NP_SRV, d[2], sp); g_nb_peer_left = 1; return; }
 }
 static void nb_join_ctl(uint8_t *b, const uint8_t *d, uint32_t n) {   // invitado: marcos de control del anfitrión
-    if (d[1] == 'W' && n >= 2 + 3 + 16) { char hn[17], m[96]; memcpy(hn, d + 5, 16); hn[16] = 0; g_nb_host_ely = d[4]; g_nb_js = 1;
+    if (d[1] == 'W' && n >= 2 + 3 + 16 + 4) { char hn[17], m[96]; memcpy(hn, d + 5, 16); hn[16] = 0; g_nb_host_ely = d[4]; memcpy(&g_nb_host_seed, d + 21, 4); g_nb_js = 1;
         snprintf(m, sizeof m, "%s, %s%s", hn[0] ? hn : "(sin personaje)", d[3] ? "" : "aún no está en partida, ", d[4] ? "partida Elysium" : "partida normal"); nb_log("invitado: bienvenida del anfitrión:", m); nb_try_join(); return; }
     if (d[1] == 'A') { g_nb_js = 3; pthread_mutex_lock(&g_nb_svlk); memcpy(g_nb_guard, g_nb_jd2s + 0x12b, 16); g_nb_guard[16] = 0; pthread_mutex_unlock(&g_nb_svlk); int k = 0; for (np_frame *f = g_nb_hold_h; f; f = f->next, k++) nb_send(f->data, f->len);
         nb_free_list(&g_nb_hold_h, &g_nb_hold_t); nb_free_list(&g_nb_loc_h, &g_nb_loc_t); char m[48]; snprintf(m, sizeof m, "(%d paquetes retenidos enviados)", k); nb_log("invitado: aceptado en la partida", m); return; }
@@ -468,6 +488,9 @@ static void nb_guest_stop(uint8_t *b, const uint8_t *xy) {
 }
 static void nb_pump(uint8_t *b) {
     if (!g_nb_mode) return;
+    if (g_nb_sb_on && (g_nb_sb_ready || nb_now() - g_nb_sb_t0 > 3.0)) nb_seed_release(b);   // subida completa (o 3 s sin completarse: sigue sin cambiar)
+    if (g_nb_local_x) { const char *why = g_nb_local_x; g_nb_local_x = NULL; uint32_t k = (uint32_t)strlen(why); uint8_t x[2 + 160] = {0xff, 'X'}; if (k > 160) k = 160;
+        memcpy(x + 2, why, k); nb_join_ctl(b, x, 2 + k); }
     nb_ghost_leave(b);
     // prueba: DM_NET_TEST_DELAY_MS=<ms>[:<variación ms>] retrasa la entrega de lo recibido (simula la latencia de una wifi; el ping no la incluye)
     // test: DM_NET_TEST_DELAY_MS=<ms>[:<jitter ms>] delays delivery of what was received (simulates Wi-Fi latency; the ping does not include it)
@@ -543,7 +566,7 @@ static void nb_pump(uint8_t *b) {
     {   static uint32_t prev; uint32_t cm = *(volatile uint32_t *)(b + NP_CONN + 0x14);
         if (g_nb_mode == 2 && prev == 1 && cm != 1) {
             if (g_nb_js == 3 && g_nb_fd >= 0) { uint8_t lv = 0x69; nb_send(&lv, 1); nb_log("invitado: salgo de la partida, aviso al anfitrión (0x69)", NULL); }
-            if (g_nb_js == 3) g_nb_js = 1; g_nb_jsent = 0; g_nb_jd2s_n = 0; nb_free_list(&g_nb_hold_h, &g_nb_hold_t); nb_free_list(&g_nb_loc_h, &g_nb_loc_t); }
+            if (g_nb_js == 3) g_nb_js = 1; g_nb_jsent = 0; g_nb_jd2s_n = 0; nb_free_list(&g_nb_hold_h, &g_nb_hold_t); nb_free_list(&g_nb_sb_h, &g_nb_sb_t); g_nb_sb_on = g_nb_sb_ready = 0; nb_free_list(&g_nb_loc_h, &g_nb_loc_t); }
         if (g_nb_mode == 2 && prev != 1 && cm == 1 && g_nb_js != 3 && g_nb_guard[0] && g_nb_jsent == 0 && !g_nb_link) { pthread_mutex_lock(&g_nb_svlk); g_nb_guard[0] = 0; pthread_mutex_unlock(&g_nb_svlk); }   // nueva partida en solitario: sus guardados vuelven a contar
         if (g_nb_notice && cm == 1) { static uint64_t f0; if (!f0) f0 = g_np_frames; else if (g_np_frames - f0 > 60) { dm_game_notice(b, g_nb_notice); free(g_nb_notice); g_nb_notice = NULL; f0 = 0; } }
         prev = cm; }
@@ -554,10 +577,39 @@ static void nb_pump(uint8_t *b) {
     static uint64_t last; uint64_t s = g_nb_in + g_nb_out; if (s / 200 != last / 200) { char m[96]; snprintf(m, sizeof m, "entrada %llu salida %llu descartados %llu", (unsigned long long)g_nb_in, (unsigned long long)g_nb_out, (unsigned long long)g_nb_drop); nb_log("contadores", m); } last = s;
 }
 // Llamados desde los puntos de observación (pueden cambiar registros x0-x8)
+// ¿Primer trozo de la subida de un PERSONAJE? El alijo compartido (.d2i) también empieza por 55aa55aa, pero detrás va su tipo
+// (2); en el .d2s va la versión (0x69 en la 3.4). Sin esto, las páginas del alijo pisaban la semilla.
+// First chunk of a CHARACTER upload? Shared stash pages also start with 55aa55aa, followed by their type (2) instead of the version.
+static int nb_d2s_head(const uint8_t *p, uint64_t n) { uint32_t v; if (n < 3 + NB_D2S_SEED + 4 || p[0] != 0x6c || memcmp(p + 3, "\x55\xaa\x55\xaa", 4)) return 0;
+    memcpy(&v, p + 7, 4); return v >= 0x60 && v < 0x100; }
+// El servidor comprueba la suma de control del .d2s (+0x0c; s = rotl(s, 1) + byte con el campo a 0): con solo cambiar la semilla, la
+// partida local daba error fatal al entrar. Por eso la subida entera (trozos 0x6c de 255 bytes, tamaño en +8) se retiene hasta tenerla
+// completa (nb_on_c2s), y en el bombeo se cambia la semilla, se rehace la suma y los trozos siguen su camino en el mismo orden.
+// The server checks the .d2s checksum: the whole upload is held until complete, then seed + checksum are rewritten in the pump.
+static void nb_seed_release(uint8_t *b) {
+    uint8_t *d = g_nb_sb_size && g_nb_sb_size <= 0x40000 ? calloc(1, g_nb_sb_size) : NULL; uint32_t k = 0;
+    if (d && g_nb_sb_ready) { for (np_frame *f = g_nb_sb_h; f && k < g_nb_sb_size; f = f->next) if (f->len > 3 && f->data[0] == 0x6c) { uint32_t c = f->len - 3; if (c > g_nb_sb_size - k) c = g_nb_sb_size - k; memcpy(d + k, f->data + 3, c); k += c; } }
+    if (d && k == g_nb_sb_size) {
+        memcpy(d + NB_D2S_SEED, &g_nb_host_seed, 4); memset(d + NB_D2S_CKS, 0, 4); uint32_t cs = 0; for (uint32_t i = 0; i < k; i++) cs = ((cs << 1) | (cs >> 31)) + d[i];
+        uint8_t *h = g_nb_sb_h->data; memcpy(h + 3 + NB_D2S_SEED, &g_nb_host_seed, 4); memcpy(h + 3 + NB_D2S_CKS, &cs, 4);
+        char m[64]; snprintf(m, sizeof m, "%08x → %08x", g_nb_seed_orig, g_nb_host_seed); nb_log("invitado: mi partida local usa el mapa del anfitrión, semilla", m);
+    } else { g_nb_seed_orig = 0; nb_log("invitado: no pude reunir mi personaje para cambiarle el mapa; sigue con el suyo", NULL); }
+    free(d);
+    int n = 0; for (np_frame *f = g_nb_sb_h, *nx; f; f = nx, n++) { nx = f->next; f->next = NULL;   // en orden: copia para el anfitrión y al servidor local
+        if (f->data[0] == 0x6c && f->len > 3) { uint32_t c = f->len - 3; if (c > sizeof g_nb_jd2s - g_nb_jd2s_n) c = sizeof g_nb_jd2s - g_nb_jd2s_n; memcpy(g_nb_jd2s + g_nb_jd2s_n, f->data + 3, c); g_nb_jd2s_n += c; }
+        uint64_t span[2] = {(uint64_t)(uintptr_t)f->data, (uint64_t)(uintptr_t)(f->data + f->len)};
+        g_nb_ghost_pass = 1; ((void (*)(void *, uint32_t, uint64_t *))(b + 0x8418cc))(b + NP_SRV, 0, span); g_nb_ghost_pass = 0;
+        nb_push(&g_nb_hold_h, &g_nb_hold_t, f); }
+    g_nb_sb_h = g_nb_sb_t = NULL; g_nb_sb_on = g_nb_sb_ready = 0; g_nb_sb_size = g_nb_sb_got = 0;
+    nb_try_join();
+}
 static void nb_on_c2s(uint64_t *r) {   // punto 25: entrada al buzón del servidor
     if (g_nb_mode == 1) { const uint64_t *sp = (const uint64_t *)(uintptr_t)r[2]; uint32_t cli = (uint32_t)r[1];
         if (sp[1] > sp[0] && *(const uint8_t *)(uintptr_t)sp[0] == 0x16 && (cli == 0 || cli == g_nb_cid)) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); double now = ts.tv_sec + ts.tv_nsec / 1e9; int k = cli == 0 ? 0 : 1;
             if (!g_nb_pick_due[k]) g_nb_pick_due[k] = now + NB_PICK_DELAY; } }   // recoge un objeto: guardado de ese jugador en NB_PICK_DELAY s (en el bombeo, nunca desde aquí)
+    if (g_nb_mode == 1 && (uint32_t)r[1] == 0) { const uint64_t *sp = (const uint64_t *)(uintptr_t)r[2]; const uint8_t *p = (const uint8_t *)(uintptr_t)sp[0];   // mi propia subida: mi semilla
+        if (sp[1] > sp[0] && nb_d2s_head(p, sp[1] - sp[0])) {
+            uint32_t sd; memcpy(&sd, p + 3 + NB_D2S_SEED, 4); if (sd != g_nb_my_seed) { char m[24]; snprintf(m, sizeof m, "%08x", sd); nb_log("anfitrión: semilla del mapa de mi partida", m); } g_nb_my_seed = sd; } }
     if (g_nb_mode != 2 || (uint32_t)r[1] != 0 || g_nb_fd < 0 || g_nb_js == 4) return;
     const uint64_t *sp = (const uint64_t *)(uintptr_t)r[2]; if (!(sp[1] > sp[0] && sp[1] - sp[0] < 0x10000)) return;
     const uint8_t *p = (const uint8_t *)(uintptr_t)sp[0]; uint32_t n = (uint32_t)(sp[1] - sp[0]);
@@ -566,6 +618,12 @@ static void nb_on_c2s(uint64_t *r) {   // punto 25: entrada al buzón del servid
         // y NO al servidor local (ver nb_ghost_leave): cliente inexistente = el servidor local descarta la orden, como en S.vt5.
         // ...and NOT to the local server (see nb_ghost_leave): an unknown client id makes it drop the order.
         static int keep = -1; if (keep < 0) { const char *e = getenv("DM_NET_GHOST"); keep = e && *e == '0'; } if (!keep) { r[1] = 0x7ffe; g_nb_drop++; } return; }
+    if (!g_nb_sb_on && nb_d2s_head(p, n)) {   // primer trozo de mi personaje: ¿hay que pasarlo al mapa del anfitrión? (ver g_nb_my_seed)
+        uint32_t sd; memcpy(&sd, p + 3 + NB_D2S_SEED, 4); g_nb_seed_orig = 0;
+        if (g_nb_js == 1 && g_nb_host_seed && sd != g_nb_host_seed) { g_nb_seed_orig = sd; g_nb_sb_on = 1; g_nb_sb_t0 = nb_now(); memcpy(&g_nb_sb_size, p + 3 + 8, 4); g_nb_sb_got = 0; } }
+    if (g_nb_sb_on) {   // retenida entera (ni al servidor local ni a la lista para el anfitrión) hasta el bombeo
+        nb_push(&g_nb_sb_h, &g_nb_sb_t, nb_frame(p, n)); if (p[0] == 0x6c && n > 3) g_nb_sb_got += n - 3; if (g_nb_sb_got >= g_nb_sb_size) g_nb_sb_ready = 1;
+        r[1] = 0x7ffe; return; }
     nb_push(&g_nb_hold_h, &g_nb_hold_t, nb_frame(p, n));   // retenido hasta que el anfitrión acepte
     if (p[0] == 0x6c && n > 3) { uint32_t k = n - 3; if (k > sizeof g_nb_jd2s - g_nb_jd2s_n) k = sizeof g_nb_jd2s - g_nb_jd2s_n; memcpy(g_nb_jd2s + g_nb_jd2s_n, p + 3, k); g_nb_jd2s_n += k; }
     nb_try_join();
