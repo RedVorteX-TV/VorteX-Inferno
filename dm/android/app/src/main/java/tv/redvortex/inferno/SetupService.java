@@ -126,12 +126,30 @@ public class SetupService extends Service {
             running = false; readerHandle = 0; steps = null;
             if (wake != null && wake.isHeld()) wake.release();
             stopForeground(STOP_FOREGROUND_REMOVE);
+            if (phase != Phase.CANCELLED) chime();
             NotificationManager nm = getSystemService(NotificationManager.class);
             nm.notify(NOTE + 1, new Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.stat_sys_download_done).setContentTitle("VorteX Inferno")
                 .setContentText(phase == Phase.DONE ? t("Juego preparado. ¡A jugar!", "Game ready. Have fun!") : error).setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(this, 1, new Intent(this, phase == Phase.DONE ? LauncherActivity.class : SetupActivity.class), PendingIntent.FLAG_IMMUTABLE)).build());
             stopSelf();
         }
+    }
+
+    // Sonido de notificación al terminar (bien o con error; al cancelar no, porque lo ha hecho el jugador). Suena aunque no se
+    // haya dado permiso de notificaciones, con el volumen de notificaciones del sistema (en silencio o «No molestar», no suena).
+    // Notification sound when setup ends (done or failed, not when cancelled), at the system notification volume
+    private static android.media.Ringtone ding;   // referencia viva mientras suena | kept alive while it plays
+    private void chime() {
+        try {
+            android.media.AudioManager am = getSystemService(android.media.AudioManager.class);
+            if (am != null && am.getRingerMode() != android.media.AudioManager.RINGER_MODE_NORMAL) return;
+            android.net.Uri u = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION);
+            android.media.Ringtone r = u == null ? null : android.media.RingtoneManager.getRingtone(this, u);
+            if (r == null) return;
+            r.setAudioAttributes(new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_EVENT)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+            ding = r; r.play();
+        } catch (Exception e) { android.util.Log.w("vxi", "chime", e); }
     }
 
     // ------------------------------------------------------------------ 0. archivos del jugador | the player's files

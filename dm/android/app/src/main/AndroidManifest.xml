@@ -51,6 +51,16 @@
             android:name=".SetupService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+        <!-- VorteX Inferno: pantallas en negro mientras se prepara el juego (una por pantalla) | black screens during setup (one per display) -->
+        <activity
+            android:name=".BlackoutActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:resizeableActivity="true"
+            android:screenOrientation="behind"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density" />
         <activity
             android:name=".DmActivity"
             android:exported="true"

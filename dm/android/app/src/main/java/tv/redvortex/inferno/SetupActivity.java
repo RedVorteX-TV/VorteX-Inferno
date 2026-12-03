@@ -42,7 +42,7 @@ public class SetupActivity extends Activity {
     private LinearLayout rows, progressPanel, where;
     private TextView status, phaseText, detailText;
     private ProgressBar bar;
-    private Button pick, go, cancel, play, freeNsp;
+    private Button pick, go, cancel, play, freeNsp, screensOff;
     private long nspBytes = -1;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final Runnable poll = new Runnable() { @Override public void run() { showProgress(); ui.postDelayed(this, 400); } };
@@ -138,6 +138,13 @@ public class SetupActivity extends Activity {
         cancel = button(t("Cancelar", "Cancel"), false);
         cancel.setOnClickListener(v -> SetupService.stop());
         progressPanel.addView(cancel, gap(dp(10)));
+        // Apagar la pantalla (o las dos, en aparatos con dos) mientras trabaja; se encienden con cualquier toque o botón del mando
+        // Turn the screen(s) off while it works; any touch or controller button wakes them
+        boolean two = BlackoutActivity.displayCount(this) > 1;
+        screensOff = button(two ? t("Apagar las pantallas mientras tanto", "Turn the screens off meanwhile")
+                                : t("Apagar la pantalla mientras tanto", "Turn the screen off meanwhile"), false);
+        screensOff.setOnClickListener(v -> { if (SetupService.running) BlackoutActivity.start(this); });
+        progressPanel.addView(screensOff, gap(dp(10)));
         freeNsp = button("", false);
         freeNsp.setOnClickListener(v -> confirmDeleteSources());
         progressPanel.addView(freeNsp, gap(dp(10)));
@@ -399,6 +406,7 @@ public class SetupActivity extends Activity {
         detailText.setTextColor(ph == SetupService.Phase.FAILED ? BAD : DIM);
         detailText.setText(ph == SetupService.Phase.FAILED || ph == SetupService.Phase.CANCELLED ? SetupService.error : SetupService.detail);
         cancel.setVisibility(active ? View.VISIBLE : View.GONE);
+        screensOff.setVisibility(active ? View.VISIBLE : View.GONE);
         play.setVisibility(ph == SetupService.Phase.DONE ? View.VISIBLE : View.GONE);
         boolean offer = ph == SetupService.Phase.DONE && hasSources();
         if (offer && nspBytes < 0) { nspBytes = 0; new Thread(() -> { long b = GameSetup.sourcesSize(this); ui.post(() -> nspBytes = b); }).start(); }
