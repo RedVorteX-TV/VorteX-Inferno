@@ -161,7 +161,7 @@ void dm_game_notice(uint8_t *main_base, const char *text); const char *dm_save_w
 static char *g_nb_notice;   // aviso pendiente para el jugador (se muestra en partida)
 static int g_nb_link;                // invitado: enlazado con un anfitrión (lo pone la conexión, lo quita solo el hilo principal al procesar el rechazo / la pérdida)
 static int g_nb_exit_req;            // invitado: pedir «Guardar y salir» (perdió el mundo del anfitrión)
-static int g_nb_js; static volatile int g_nb_ghost_pass;                  // invitado: 0 esperando bienvenida, 1 bienvenida recibida, 3 aceptado, 4 rechazado (juega solo)
+static int g_nb_js; static volatile int g_nb_ghost_pass; static int g_nb_ghost_done;   /* ghost_done: el invitado ya dejó su partida local */                  // invitado: 0 esperando bienvenida, 1 bienvenida recibida, 3 aceptado, 4 rechazado (juega solo)
 static int g_nb_host_ely = -1;       // invitado: modo de la partida del anfitrión
 // Semilla del mapa (.d2s +0x9b). La partida local del invitado genera el mapa con la semilla de SU personaje, y su cliente usa las
 // salas de esa partida local: con otra semilla que la del anfitrión, el campamento del Acto 1 está en otro sitio y el primer paquete del
@@ -497,7 +497,9 @@ static void nb_try_join(void) {   // invitado: en cuanto hay bienvenida y su .d2
     uint8_t j[2 + 1 + 16 + 1] = {0xff, 'J', (uint8_t)ely}; memcpy(j + 3, nm, 16); j[19] = g_nb_jd2s[0x1b]; nb_send(j, sizeof j); g_nb_jsent = 1;   // .d2s +0x1b = nivel
     char m[64]; snprintf(m, sizeof m, "%s (%s, nivel %d)", nm, ely ? "Elysium" : "normal", j[19]); nb_log("invitado: pido unirme con", m); }
 static void nb_send_my_pos(uint8_t *b);
+static void nb_host_possync(uint8_t *b, const uint8_t *d, uint32_t n);
 static void nb_host_ctl(uint8_t *b, const uint8_t *d, uint32_t n) {   // anfitrión: marcos de control del invitado
+    if (n >= 2 && d[1] == 'Q') { nb_host_possync(b, d, n); return; }   // dónde está el invitado (sincronía de posición)
     if (n >= 2 && d[1] == 'R') { if (g_nb_hs == 2) nb_send_my_pos(b); return; }   // el invitado pide mi posición (al dejar su partida local)
     char me[17]; int ingame = *(volatile uint32_t *)(b + NP_SRV + 0x20038) == 1 && nb_my_char(b, me); if (!ingame) me[0] = 0;
     if (d[1] == 'H' && n >= 2 + 1 + 40 + 32 + 16) {
@@ -563,12 +565,12 @@ static void nb_join_ctl(uint8_t *b, const uint8_t *d, uint32_t n) {   // invitad
 // server instead of applying packets, so the guest saw the host stuck on top of itself. Once accepted, the guest's player leaves the
 // local game (0x69) and asks the host for its position.
 static void nb_ghost_leave(uint8_t *b) {
-    static int done; static double t0; if (g_nb_js != 3) { done = 0; t0 = 0; } if (done || g_nb_mode != 2 || g_nb_js != 3) return;
+    static int done; static double t0; if (g_nb_js != 3) { done = 0; t0 = 0; g_nb_ghost_done = 0; } if (done || g_nb_mode != 2 || g_nb_js != 3) return;
     { const char *e = getenv("DM_NET_GHOST"); if (e && *e == '0') { done = 1; return; } }
     double now = nb_now(); if (!t0) { t0 = now; return; } if (now - t0 < 2.0) return; done = 1;
     uint8_t lv = 0x69; uint64_t span[2] = {(uint64_t)(uintptr_t)&lv, (uint64_t)(uintptr_t)(&lv + 1)};
     g_nb_ghost_pass = 1; ((void (*)(void *, uint32_t, uint64_t *))(b + 0x8418cc))(b + NP_SRV, 0, span); g_nb_ghost_pass = 0;
-    nb_log("invitado: mi jugador sale de la partida local (0x69); desde ahora solo cuenta la del anfitrión", NULL);
+    nb_log("invitado: mi jugador sale de la partida local (0x69); desde ahora solo cuenta la del anfitrión", NULL); g_nb_ghost_done = 1;
     uint8_t rq[2] = {0xff, 'R'}; nb_send(rq, 2);   // y pide al anfitrión dónde están los demás (lo que llegó antes lo tapaba la partida local)
 }
 // Anfitrión, al recibir 'R': manda al invitado la posición actual de su jugador como 0x15 (recolocar), igual que el servidor.
@@ -602,8 +604,77 @@ static void nb_guest_stop(uint8_t *b, const uint8_t *xy) {
     if (tx == sx && ty == sy) return;   // ya iba ahí (una orden de correr normal)
     memcpy(P + 0x10, xy, 4); memcpy(P + 0xc8, xy, 4);
 }
+// ---- Sincronía de posición del invitado (DM_NET_POSSYNC=0 la quita, en cualquiera de los dos lados) ----
+// Con latencia alta (medido con 350 ± 150 ms simulados), al pararse el invitado la copia de su unidad en el servidor del anfitrión seguía
+// corriendo hasta ~10 casillas más allá y se quedaba allí: el anfitrión lo veía en otro sitio, y el servidor llegaba a devolver al
+// invitado hacia esa copia. Ahora el invitado manda cada 150 ms dónde está (marco de control 0xff 'Q': u32 id de su unidad, u16 x,
+// u16 y, u8 1 = moviéndose) y, si lleva dos avisos quieto y la copia del servidor está a más de 1 casilla y todavía corriendo hacia otro
+// sitio, el anfitrión le cambia el destino al punto donde está el invitado (como nb_guest_stop, pero sin límite de distancia y repetido con
+// cada aviso). Una copia ya parada no se mueve así (el servidor no hace caso del destino ni de un 0x03 inyectado; probado): solo se apunta.
+// Mientras el invitado anda no se corrige nada (ahí la diferencia es solo la latencia). Un anfitrión sin esto ignora 'Q' (no cambia el protocolo).
+// Guest position sync: the guest reports its position every 150 ms (0xff 'Q'); when it has been still for two reports and the server's
+// copy of its unit is more than 1 tile away and still running elsewhere, the host retargets it to the guest's point. A copy that has
+// already stopped cannot be moved this way (tested): it is only logged. A host without this ignores 'Q'.
+static int nb_possync_on(void) { static int on = -1; if (on < 0) { const char *e = getenv("DM_NET_POSSYNC"); on = !e || *e != '0'; } return on; }
+static int nb_my_client_pos(uint8_t *b, uint32_t *id, uint16_t *x, uint16_t *y) {   // mi jugador en mi cliente (como nb_send_my_pos)
+    uint32_t slot = *(volatile uint32_t *)(uintptr_t)(b + 0x2d27e4c); if (slot >= 8) return 0; uint32_t i = *(volatile uint32_t *)(uintptr_t)(b + 0x2d67380 + 4 * slot);
+    uint64_t u = *(volatile uint64_t *)(uintptr_t)(b + 0x2d673a0 + 8 * (i & 0x7f)); int k = 0;
+    while (u && k++ < 64 && *(volatile uint32_t *)(uintptr_t)(u + 8) != i) u = *(volatile uint64_t *)(uintptr_t)(u + 0x158);
+    uint64_t pp = u ? *(volatile uint64_t *)(uintptr_t)(u + 0x38) : 0; if (!pp) return 0; uint16_t c[4]; memcpy(c, (void *)(uintptr_t)pp, 8);
+    if (!c[1] && !c[3]) return 0; *id = i; *x = c[1]; *y = c[3]; return 1;
+}
+static void nb_guest_report(uint8_t *b) {
+    static double last; static uint16_t px, py; if (g_nb_mode != 2 || g_nb_js != 3 || !g_nb_ghost_done || g_nb_fd < 0 || !nb_possync_on()) return;
+    if (*(volatile uint32_t *)(b + NP_CONN + 0x14) != 1) return;
+    double now = nb_now(); if (now - last < 0.15) return; last = now;
+    uint32_t id; uint16_t x, y; if (!nb_my_client_pos(b, &id, &x, &y)) return;
+    uint8_t m[2 + 4 + 2 + 2 + 1] = {0xff, 'Q'}; memcpy(m + 2, &id, 4); memcpy(m + 6, &x, 2); memcpy(m + 8, &y, 2); m[10] = (x != px || y != py); px = x; py = y;
+    nb_send(m, sizeof m);
+}
+static void nb_host_possync(uint8_t *b, const uint8_t *d, uint32_t n) {   // anfitrión, al recibir 'Q'
+    static int still; static double lastfix; static uint32_t nfix;
+    if (n < 11 || g_nb_hs != 2 || g_nb_peer_left || !nb_possync_on()) return;
+    uint32_t id; uint16_t x, y; memcpy(&id, d + 2, 4); memcpy(&x, d + 6, 2); memcpy(&y, d + 8, 2);
+    if (d[10]) { still = 0; return; } if (++still < 2) return;
+    uint64_t gc = nb_game_client(b, g_nb_peer_id), G = gc ? *(volatile uint64_t *)(uintptr_t)(gc + 0x2e0) : 0; if (!G || id < 8) return;
+    uint64_t u = *(volatile uint64_t *)(uintptr_t)(G + 0x2230 + 8 * (id & 0x7f)); int k = 0;
+    while (u && k++ < 64 && *(volatile uint32_t *)(uintptr_t)(u + 8) != id) u = *(volatile uint64_t *)(uintptr_t)(u + 0x158);
+    uint64_t pp = u ? *(volatile uint64_t *)(uintptr_t)(u + 0x38) : 0; if (!pp) return;
+    uint16_t c[4], t[2]; memcpy(c, (void *)(uintptr_t)pp, 8); memcpy(t, (void *)(uintptr_t)(pp + 0x10), 4);
+    int dx = abs((int)c[1] - x), dy = abs((int)c[3] - y); if ((dx > dy ? dx : dy) <= 1) return;
+    if (dx > 60 || dy > 60) return;   // lejos de verdad (otra zona, portal): no es cosa de la latencia
+    double now = nb_now(); char m[200];
+    if ((!t[0] && !t[1]) || (t[0] == c[1] && t[1] == c[3])) {   // la copia está parada (sin destino: 0,0): el servidor no la mueve cambiándole el destino (probado); solo se apunta
+        if (now - lastfix > 5) { lastfix = now; snprintf(m, sizeof m, "copia del servidor parada en (%u,%u), el invitado en (%u,%u): no la muevo", c[1], c[3], x, y); nb_log("sincronía:", m); }
+        return; }
+    if (t[0] == x && t[1] == y) return;   // ya va hacia donde está el invitado
+    { uint8_t *P = (uint8_t *)(uintptr_t)pp; memcpy(P + 0x10, &x, 2); memcpy(P + 0x12, &y, 2); memcpy(P + 0xc8, &x, 2); memcpy(P + 0xca, &y, 2); }
+    nfix++; snprintf(m, sizeof m, "la copia del servidor sigue hacia (%u,%u) desde (%u,%u); el invitado está quieto en (%u,%u): la llevo allí (%u)", t[0], t[1], c[1], c[3], x, y, nfix);
+    nb_log("sincronía:", m);
+}
+// DM_NET_DBG=1: cada 200 ms, posición (con fracción de casilla) de las unidades de jugador en el cliente propio y, en el anfitrión, en su
+// servidor. Con «t=» del reloj monótono: con las dos copias en la misma máquina las líneas de los dos registros se comparan directamente.
+// DM_NET_DBG=1: every 200 ms, positions (with sub-tile fraction) of the player units in the own client and, on the host, in its server.
+static int nb_pos_list(char *o, size_t n, uint64_t hash) {
+    int k = 0; size_t w = 0; o[0] = 0;
+    for (int bk = 0; bk < 128; bk++) for (uint64_t u = *(volatile uint64_t *)(uintptr_t)(hash + 8 * bk); u && k < 8; u = *(volatile uint64_t *)(uintptr_t)(u + 0x158)) {
+        uint32_t id = *(volatile uint32_t *)(uintptr_t)(u + 8); uint64_t pp = *(volatile uint64_t *)(uintptr_t)(u + 0x38); if (!pp) continue;
+        uint16_t c[4]; memcpy(c, (void *)(uintptr_t)pp, 8); uint16_t t[2]; memcpy(t, (void *)(uintptr_t)(pp + 0x10), 4);
+        int r = snprintf(o + w, n - w, "%s%u=(%.2f,%.2f→%u,%u)", k ? " " : "", id, c[1] + c[0] / 65536.0, c[3] + c[2] / 65536.0, t[0], t[1]);
+        if (r < 0 || (size_t)r >= n - w) break; w += (size_t)r; k++; }
+    return k;
+}
+static void nb_dbg_pos(uint8_t *b) {
+    static int on = -1; static double last; if (on < 0) { const char *e = getenv("DM_NET_DBG"); on = e && *e == '1'; } if (!on) return;
+    double now = nb_now(); if (now - last < 0.2) return; last = now;
+    if (*(volatile uint32_t *)(b + NP_CONN + 0x14) != 1) return;   // fuera de partida
+    char cl[400], sv[400] = ""; nb_pos_list(cl, sizeof cl, (uint64_t)(uintptr_t)(b + 0x2d673a0));
+    if (g_nb_mode == 1) { uint64_t gc = nb_game_client(b, g_nb_host_id), G = gc ? *(volatile uint64_t *)(uintptr_t)(gc + 0x2e0) : 0; if (G) nb_pos_list(sv, sizeof sv, G + 0x2230); }
+    char m[900]; snprintf(m, sizeof m, "t=%.2f cli %s%s%s", now, cl, sv[0] ? " | srv " : "", sv); nb_log("pos:", m);
+}
 static void nb_pump(uint8_t *b) {
     if (!g_nb_mode) return;
+    nb_dbg_pos(b); nb_guest_report(b);
     if (g_nb_sb_on && (g_nb_sb_ready || nb_now() - g_nb_sb_t0 > 3.0)) nb_seed_release(b);   // subida completa (o 3 s sin completarse: sigue sin cambiar)
     if (g_nb_local_x) { const char *why = g_nb_local_x; g_nb_local_x = NULL; uint32_t k = (uint32_t)strlen(why); uint8_t x[2 + 160] = {0xff, 'X'}; if (k > 160) k = 160;
         memcpy(x + 2, why, k); nb_join_ctl(b, x, 2 + k); }

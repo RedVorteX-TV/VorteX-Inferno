@@ -42,6 +42,10 @@ Lo elegido en una pestaña se conserva al pasar a la otra. Con el multijugador a
 | `DM_NET_JOIN=<ip:puerto>` | invitado | unirse |
 | `DM_NET_ANNOUNCE=0` | anfitrión | no anunciar en la red local |
 | `DM_NETPROBE=<archivo>` | los dos | registro de tráfico (pruebas) |
+| `DM_NET_POSSYNC=0` | los dos | quitar la sincronía de posición del invitado (en el invitado no manda `Q`; en el anfitrión no corrige) |
+| `DM_NET_STOPFIX=0` | anfitrión | quitar el arreglo de la parada con el stick (`nb_guest_stop`) |
+| `DM_NET_DBG=1` | los dos | cada 200 ms, en el registro, la posición (con fracción) y el destino de cada jugador en el cliente propio y, en el anfitrión, en su servidor, con `t=` del reloj monótono |
+| `DM_NET_TEST_DELAY_MS=<ms>[:<var>]` | los dos | prueba: retrasa lo recibido (latencia simulada, en orden) |
 | `DM_NET_WATCHDOG=0` | los dos | quitar el vigilante del bucle del juego (ver «Cierre desde el modo Gaming») |
 | `DM_NET_TEST_FREEZE_AT=<s>` | los dos | prueba: a los `<s>` s de conectar, el bucle del juego se para 12 s |
 | `DM_NET_TEST_SOCKBUF=<bytes>` | los dos | prueba: búferes del socket pequeños (para llenarlos enseguida) |
@@ -77,6 +81,7 @@ Todas las tramas de control empiezan por `0xff` y una letra; los desplazamientos
 | `A` / `X`+motivo | anfitrión → invitado | aceptado / rechazado (motivo con código, ver abajo) |
 | `0xff 'S'`+d2s | anfitrión → invitado | copia del personaje del invitado (el anfitrión es la autoridad) |
 | `0xff 'R'` | invitado → anfitrión | pide la posición del jugador del anfitrión; respuesta: un `0x15` normal |
+| `0xff 'Q'` | invitado → anfitrión | dónde está el invitado, cada 150 ms ya dentro: u32 LE id de su unidad @2, u16 LE x @6, u16 LE y @8, u8 moviéndose @10 (11 bytes). Ver «Sincronía de posición». Un anfitrión que no lo conoce lo ignora (no cambia `DM_NET_PROTO`) |
 | `0xff 'P'` | los dos sentidos | ping: u8 respuesta (0 pregunta, 1 respuesta), u64 LE marca de tiempo en ns del que pregunta. Se contesta al momento desde el hilo de recepción (sin pasar por la cola del juego) devolviendo la misma marca con respuesta = 1. Cada lado manda uno por segundo y registra cada 5 s `[netbridge] red: ping mín/media/máx` y el estado de la cola. Un lado que no lo conozca lo ignora (no hace falta subir `DM_NET_PROTO`). |
 
 **Semilla del mapa (v3).** El mapa de una partida sale de la semilla del personaje que la crea (`.d2s` +0x9b; el `.map` no
@@ -213,6 +218,27 @@ Ahora, cuando llega esa parada, el puente pone como destino el punto donde se pa
 - al pararse, los dos ven al invitado en el mismo punto;
 - el anfitrión anda y el invitado lo ve hacer el mismo recorrido;
 - el invitado sale con «Guardar y salir», y el anfitrión lo guarda y le manda su `.d2s`.
+
+**Sincronía de posición (`DM_NET_POSSYNC`, activa por defecto; 3 dic).** Medido con `DM_NET_DBG=1` en dos copias en la misma Odin (las
+líneas `pos:` de los dos registros llevan el mismo reloj): el invitado corre con el stick 1,5 s, para, corre otra vez y para.
+
+| Latencia simulada | Mientras anda (copia del servidor ↔ invitado) | Tras pararse, sin sincronía | Tras pararse, con sincronía |
+|---|---|---|---|
+| 0 | ≤ 2 casillas | ≤ 0,7 (mismo punto) | igual |
+| 120 ± 60 ms | ~4,4 (es la latencia) | ≤ 0,7 casi siempre | ≤ 0,36 (en una prueba corrigió una vez una copia que seguía) |
+| 350 ± 150 ms | 8–13 | a veces la copia **sigue ~10 casillas** y se queda allí (y el servidor llega a devolver al invitado hacia ella) | ≤ 0,9 |
+| 0, sin el arreglo de la parada (`DM_NET_STOPFIX=0`) | — | **9,9** siempre | **0,36**: corrige a 3 casillas y vuelve |
+
+Cómo funciona: el invitado manda `0xff 'Q'` cada 150 ms (~100 bytes/s). Cuando lleva dos avisos quieto y la copia de su unidad en el
+servidor está a más de 1 casilla **y todavía corre hacia otro sitio**, el anfitrión le cambia el destino al punto del invitado (lo mismo que
+`nb_guest_stop`, pero sin el límite de 6 casillas, que con latencia alta no se cumplía, y repetido con cada aviso). En el registro:
+`sincronía: la copia del servidor sigue hacia … la llevo allí`. Una copia **ya parada** no se puede mover así: el servidor no hace caso de un
+destino nuevo ni de un `0x03` inyectado en nombre del invitado (probado); entonces solo se apunta («no la muevo»). Con latencia normal no
+llega a pasar, porque la sincronía la alcanza mientras aún corre.
+
+**Al revés** (el anfitrión anda y el invitado lo mira), con 350 ± 150 ms: mientras anda va unas 3–9 casillas por detrás (la latencia) y al
+pararse queda a ≤ 1,4 casillas por eje. No hace falta corregir; si alguna vez hiciera falta, el invitado ya puede pedir la posición del
+anfitrión con `0xff 'R'` (respuesta `0x15`, que recoloca la unidad en su cliente).
 
 Antes de entrar no cambia nada: si el anfitrión rechaza al invitado, este sigue jugando solo en su partida local, como hasta ahora.
 
