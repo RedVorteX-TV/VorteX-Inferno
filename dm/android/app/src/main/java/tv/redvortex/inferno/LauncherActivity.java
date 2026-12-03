@@ -388,7 +388,10 @@ public class LauncherActivity extends Activity {
                 s.setReuseAddress(true); s.setBroadcast(true); s.setSoTimeout(500); s.bind(new InetSocketAddress(ANNOUNCE_PORT));
                 socket = s;
                 byte[] buf = new byte[512];
+                long lastAsk = 0;
                 while (listening) {
+                    long now = System.currentTimeMillis();
+                    if (now - lastAsk >= 1000) { lastAsk = now; askForGames(s); }
                     DatagramPacket p = new DatagramPacket(buf, buf.length);
                     try { s.receive(p); } catch (java.net.SocketTimeoutException e) { continue; }
                     parse(p.getAddress().getHostAddress(), new String(p.getData(), 0, p.getLength(), StandardCharsets.UTF_8));
@@ -399,6 +402,29 @@ public class LauncherActivity extends Activity {
             }
         }, "vxi-discovery").start();
         ui.post(refresh);
+    }
+
+    // Pregunta «VXIN?» cada segundo desde el mismo socket del 4001 (difusión general, la de cada interfaz y 127.0.0.1): los anfitriones
+    // contestan con su anuncio directamente a esta IP y puerto. Android pierde mucha difusión aunque tenga el MulticastLock; la
+    // respuesta directa no se pierde (docs/MULTIJUGADOR.md). Nuestra propia pregunta vuelve por la difusión, y parse() la ignora.
+    // "VXIN?" query every second from the 4001 socket; hosts reply unicast, which Android does not drop like broadcast
+    private static final byte[] QUERY = "VXIN?".getBytes(StandardCharsets.US_ASCII);
+    private void askForGames(DatagramSocket s) {
+        List<InetAddress> to = new ArrayList<>();
+        try {
+            to.add(InetAddress.getByName("255.255.255.255"));
+            to.add(InetAddress.getByName("127.0.0.1"));
+            for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                if (!n.isUp() || n.isLoopback()) continue;
+                for (java.net.InterfaceAddress ia : n.getInterfaceAddresses()) {
+                    InetAddress bc = ia.getBroadcast();
+                    if (bc != null && !to.contains(bc)) to.add(bc);
+                }
+            }
+        } catch (Exception ignored) { }
+        for (InetAddress a : to) {
+            try { s.send(new DatagramPacket(QUERY, QUERY.length, a, ANNOUNCE_PORT)); } catch (Exception ignored) { }
+        }
     }
 
     private void stopListening() {
