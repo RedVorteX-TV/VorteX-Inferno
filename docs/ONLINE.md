@@ -1,117 +1,116 @@
-# Online por Internet (propuesta, sin implementar)
+# Online por Internet, sin servidores
 
-Hoy las partidas solo se ven en la red local (anuncio UDP `VXIN`, ver `MULTIJUGADOR.md`) o con IP a mano por VPN (Tailscale).
-Objetivo: **una lista de partidas por Internet** y **unirse sin VPN ni tocar el router**, como Ryujinx (LDN con servidor público) o
-Eden (salas con lista pública). Este documento compara opciones y propone un plan; no cambia nada del código todavía.
+Jugar con un amigo por Internet **sin ningún servidor**: ni lista de partidas, ni relé, ni nada del proyecto en Internet. Todo lo
+hacen los dos equipos de los jugadores. (Sustituye a la propuesta anterior con lista y relé en un VPS, commit `aeee026`: descartada.)
 
-## 1. Cómo lo hacen Ryujinx y Eden (comprobado en su código, diciembre 2026)
+## Cómo se usa
 
-### Ryujinx — servidor LDN (`github.com/Ryubing/LdnServer`, MIT, C# / .NET)
-- El README lo define como servidor de *matchmaking* para la red inalámbrica local emulada: los jugadores crean «redes» en el
-  servidor y los demás las encuentran como si estuvieran cerca. Escucha en **TCP 30456** (`LDN_PORT`); usa **Redis** para las
-  estadísticas (partidas públicas/privadas, jugadores) y la librería `NetCoreServer`.
-- **El tráfico de la partida:** «By default, Ryujinx attempts to create a proxy server on the network owner's system, expose a port
-  to the internet, and tell joiners to connect to it. If this does not work, the proxy is done through the master server itself».
-  Es decir: primero **directo al anfitrión** (abre el puerto con **UPnP**; el protocolo tiene `ExternalProxy`, `ExternalProxyToken`
-  —un token de 16 bytes que el servidor entrega para autenticar a quien llega— y `ExternalProxyState`), y si falla, **relé por el
-  servidor central** (`master_proxy_count` en sus estadísticas).
-- **Privadas:** con *passphrase* (`PassphraseMessage`, 128 bytes): una partida es pública si no tiene. La passphrase separa grupos;
-  viaja al servidor (no es un reto y respuesta como el nuestro).
-- El servidor es solo para Ryujinx («Ryujinx-to-Ryujinx gameplay … may result in being added to the IP Ban list»): **no** se puede
-  usar el suyo; habría que montar uno propio.
+**Anfitrión** (pestaña Multijugador → «Crear partida»): poner **«Abrir a Internet: Sí»**. El launcher abre el puerto en el router
+y enseña un **código de partida** (`VX-XXXX-XXXX-XXXXX`). Con A se copia. El anfitrión se lo pasa a su amigo **por privado** (un
+mensaje, por voz...). Dentro del juego también sale en un aviso, y queda en `DM_HOME/codigo-partida.txt`.
 
-### Eden — salas (`git.eden-emu.dev/eden-emu/eden`, GPL-3.0, C++; heredado de yuzu/Citra)
-- Una **sala** es un servidor **ENet sobre UDP 24872** (`DefaultRoomPort` en `src/network/room.h`). El que crea la sala la aloja
-  (o se usa el ejecutable dedicado `yuzu_room` / imágenes Docker). Cada paquete LDN de un jugador va a la sala y la sala lo reenvía a
-  los miembros de destino (`room.cpp`): **todo el tráfico pasa por la sala**, siempre (relé).
-- **Lista pública:** la sala se anuncia por HTTP/JSON a un servicio web aparte (`POST /lobby`, `POST /lobby/{id}`, `GET /lobby`,
-  `DELETE /lobby/{id}` en `src/web_service/announce_room_json.cpp`). Por defecto `web_api_url = api.ynet-fun.xyz`
-  (`src/common/settings.h`), un servicio de la comunidad, configurable.
-- **NAT:** no hay perforación. La guía oficial (`docs/user/Multiplayer.md`) avisa de que una sala de la lista puede no funcionar si el
-  anfitrión no abrió el puerto, y `ServerHosting.md` explica montar una sala en un VPS con UDP 24872 abierto. Sala con contraseña,
-  máximo de miembros, juego preferido y moderación.
+**Invitado** («Unirse a una partida» → **«Código de partida (Internet)»**): escribir el código (o pegarlo: si está copiado, sale
+puesto). No importan las mayúsculas, los guiones ni confundir O/0 o I/L. También vale `IPv4:puerto`, `[IPv6]:puerto` o un nombre
+(DNS dinámico, Tailscale...). Lo demás es igual que en la red local: versión, contraseña, nivel mínimo y Elysium.
 
-**Conclusión:** ninguno perfora NAT. Ryujinx = lista + directo con UPnP + relé central de reserva; Eden = lista + relé que aloja
-alguien con el puerto abierto. Nada de su código nos sirve tal cual (otro lenguaje / GPL-3.0 / protocolo LDN), pero el **diseño** de
-Ryujinx es justo el que encaja aquí.
+## Cómo funciona
 
-## 2. Las dos piezas
+1. **El anfitrión abre su propio puerto** TCP 4000 en el router de su casa, en este orden: **PCP** (RFC 6887) → **NAT-PMP**
+   (RFC 6886) → **UPnP-IGD** (búsqueda SSDP en la red local + SOAP `AddPortMapping`). La regla del router se llama «VorteX Inferno»,
+   dura 1 h y el juego la renueva cada 15 min. El launcher la quita si al final no se juega abierto a Internet. Si el juego se
+   cierra, caduca sola en menos de una hora (apunta a un puerto que ya no escucha nadie).
+2. **IP pública:** se la dice el propio router (PCP / NAT-PMP / `GetExternalIPAddress`). **No se pregunta a ningún servicio de fuera.**
+   Solo se habla con la puerta de enlace y por multidifusión local (239.255.255.250:1900), y las peticiones HTTP solo van a
+   direcciones privadas.
+3. **IPv6:** si el equipo tiene una IPv6 global, también sale un código IPv6, con el mismo puerto y sin NAT. El puente escucha en
+   IPv6 e IPv4 a la vez (`IPV6_V6ONLY=0`). Que entre depende del cortafuegos del router o del operador.
+4. **El código** es base32 Crockford de `{etiqueta, IP, puerto, CRC-8}`: 13 cifras para IPv4 y 32 para IPv6. El CRC detecta erratas.
+   No es secreto: solo es una forma cómoda de dictar «IP:puerto».
+5. **El invitado** pone el código en `DM_NET_JOIN` y el puente (`dm_netprobe.c`) conecta directamente. Lo que pasa por el socket es
+   exactamente el protocolo de siempre (`H`/`W`/`K`/`J`...): **el protocolo del puente no cambia** (sigue siendo `DM_NET_PROTO` 4).
 
-### 2a. Lista de partidas (servicio HTTP/JSON pequeño)
-- `POST /v1/games` (anfitrión, al entrar en partida): los mismos campos del anuncio local v4 —`proto`, `version`, `name`, `diff`,
-  `minlvl`, `players`, `max`, `lock`, `ely`, `plat`— y nada más. Respuesta: `id` + `secret` (para actualizar/borrar) y la forma de
-  conectar (ver 2b). **Sin** nombre de personaje ni IP en la lista pública.
-- `PUT /v1/games/{id}` cada 15 s (latido; cambia jugadores/dificultad); caduca a los 45 s sin latido. `DELETE` al salir.
-- `GET /v1/games?version=…&proto=…&diff=…&q=…`: el mismo filtro que «Unirse» (dificultad, búsqueda sin tildes), solo partidas de
-  la misma versión y protocolo.
-- El launcher lo mezcla con la lista local (una columna «Internet» / «Red local»). Dirección del servicio configurable
-  (`DM_NET_LOBBY=<url>`, opción en el launcher): cualquiera puede montar el suyo.
+## Límites
 
-### 2b. Llegar al anfitrión a través del NAT (lo difícil)
+- **CGNAT** (el operador comparte una IP entre muchos clientes; habitual en datos móviles y en algunas fibras): el router no puede
+  abrir nada hacia Internet. Se detecta, porque la IP «externa» que da el router es privada o está en 100.64/10, y se avisa. Queda
+  IPv6 o una VPN entre los dos jugadores (Tailscale, ZeroTier) con la dirección manual, como antes.
+- **Router sin UPnP / NAT-PMP / PCP:** se avisa de abrir a mano `TCP 4000 → <IP del equipo>`. Con el puerto abierto así, el código
+  no sale solo: el invitado usa `IP-pública:4000`.
+- **Probarlo desde la misma casa:** conectar a la IP pública propia depende de que el router haga *hairpin NAT*. La prueba buena es
+  un invitado de fuera (p. ej. un móvil con datos).
+- Un invitado a la vez, como en la red local.
 
-| Opción | CGNAT / datos móviles | Latencia | Coste | Linux ARM64 + Android |
-|---|---|---|---|---|
-| **UPnP-IGD / NAT-PMP / PCP** (miniupnpc, BSD-3; libnatpmp) en el anfitrión: abre TCP 4000 y la lista publica IP:puerto | **No** (el router de casa no controla el NAT del operador; móvil casi nunca) | directa (la mejor) | 0 | fácil (C, sin dependencias) |
-| **Perforar NAT** (STUN/ICE: **libjuice**, MPL-2.0, C) | a veces: falla con NAT simétrico, frecuente en CGNAT y móvil; necesita TURN de reserva | directa si sale | STUN gratis; TURN = relé | fácil de compilar, **pero es UDP**: el puente es TCP y necesitaría una capa fiable encima (p. ej. libdatachannel/SCTP, MPL-2.0) |
-| **GameNetworkingSockets** (Valve, BSD-3) | P2P por ICE + relé propio (TURN) | buena | relé = servidor | pesado (protobuf, OpenSSL/libsodium); compila en ARM64/Android con trabajo; cambia el transporte entero |
-| **Relé propio** (como el maestro de Ryujinx o las salas de Eden): anfitrión e invitado se conectan **hacia fuera** a un servidor que empalma los dos sockets | **Sí, siempre** | +1 salto (~10-40 ms dentro de Europa) | ancho de banda del servidor | trivial: es un TCP más; **el puente no cambia** |
-| **Red privada integrada**: ZeroTier/**libzt** (BSL 1.1: restricciones de uso) o Tailscale **tsnet** (Go) + **Headscale** (BSD-3) propio | sí (con sus relés DERP / raíces) | buena | servidor de control + relés | libzt es C++ pero licencia no libre; tsnet obliga a meter Go en el APK; la más pesada de integrar |
+## Seguridad y privacidad
 
-**Ancho de banda real del puente** (medido en la Odin, anfitrión e invitado quietos en el campamento, incluida la carga inicial):
-~0,4 KB/s del anfitrión al invitado y ~0,13 KB/s al revés. En combate será más; contando 2-10 KB/s por sentido, una partida de
-una hora son ~10-70 MB por el relé, y **100 partidas a la vez**, ~1-2 MB/s (≈ 3-5 TB al mes si estuvieran siempre llenas).
-Un relé de este juego es barato: lo que manda es la latencia, no el volumen.
+- El código **lleva la IP pública del anfitrión**: hay que pasarlo solo a quien se quiera invitar. No se publica en ningún sitio.
+- **Contraseña** recomendada para partidas abiertas a Internet: reto y respuesta HMAC-SHA256 (la contraseña no viaja). 3 fallos
+  seguidos → esperas crecientes por IP. Con IPv6 la espera se aplica a toda la /64, para que no se pueda esquivar cambiando de
+  dirección.
+- El puerto abierto solo lleva al puente, que exige la misma versión del juego, la misma versión de VorteX Inferno y el mismo
+  protocolo antes de aceptar nada, y admite un solo invitado.
 
-## 3. Dónde vive el servidor y cuánto cuesta
+## Por qué así (y lo que se hace para no dar motivos a una reclamación DMCA)
 
-- Lista + relé caben en **un solo proceso** pequeño (Go o C; sin base de datos: todo en memoria) en el VPS más barato.
-- Precios orientativos (comprobar antes de contratar): un VPS ARM o x86 de 1-2 núcleos con ~20 TB de tráfico incluido cuesta
-  unos **4-5 € al mes** (p. ej. Hetzner). Hay niveles gratuitos (Oracle Cloud Free Tier con máquinas ARM y 10 TB de salida) pero
-  pueden retirar la máquina y piden tarjeta. La lista sola (sin relé) cabría en un plan gratuito de funciones (Cloudflare Workers),
-  pero el relé TCP no.
-- **Quién lo mantiene:** Adrian (o quien él diga), con una cuenta del proyecto, **no** con su correo personal. Copias de seguridad no
-  hacen falta (no guarda nada).
-- **Cualquiera puede montar el suyo:** binario + Dockerfile en `dm/tools/online/` y dirección en el launcher. Así una comunidad o
-  un grupo de amigos no depende del servidor oficial.
+Esto no es asesoramiento legal. Son las decisiones de diseño que reducen el riesgo en lo que depende del online:
 
-## 4. Seguridad y privacidad
+- **No hay ningún servidor ni servicio del proyecto.** No hay nada que dé de alta o coordine partidas para el público, que funcione
+  como sustituto de un servicio en línea oficial, o que se pueda señalar como «el servidor de VorteX Inferno».
+- **Sin lista pública ni descubrimiento por Internet.** Las partidas solo existen entre quienes se pasan el código por privado,
+  como una partida en red local a distancia.
+- **No se contacta con servicios de terceros** (ni del fabricante del juego, ni para saber la IP). No se emula ni se imita ningún
+  servicio oficial ni su protocolo.
+- **Nada del juego viaja ni está en el repositorio.** Solo pasa el tráfico de la partida entre los dos equipos (y el personaje del
+  invitado, como en la red local). El código del online es propio y no lleva datos ni marcas del juego.
+- **Se quita borrando un archivo** (ver abajo), por si alguna vez hace falta retirarlo deprisa.
 
-- La lista enseña solo lo del anuncio: nombre de la partida, dificultad, nivel mínimo, jugadores/máximo, candado, versión,
-  plataforma, Elysium. Ni IP (la da el servidor solo a quien se une), ni nombre de personaje, ni cuentas.
-- **Contraseña:** el reto y respuesta del protocolo 4 sigue igual de punta a punta: el relé solo ve el HMAC, nunca la contraseña.
-  Además, el relé exige un **token de un solo uso** por unión (como `ExternalProxyToken` de Ryujinx), para que nadie se cuele en un
-  empalme ajeno.
-- **Límites:** máximo de partidas y conexiones por IP, tamaño máximo de trama (ya es 0x10000), cortar conexiones sin datos en 60 s,
-  límite de peticiones a la lista, y la misma espera tras fallos de contraseña (la hace el anfitrión).
-- **Nada del juego** pasa por el servidor salvo el tráfico de la partida (que no contiene archivos del juego; el `.d2s` del invitado
-  sí viaja, igual que hoy en la red local). Opcional más adelante: cifrar el canal de punta a punta con una clave derivada del reto
-  (o TLS hasta el relé) para que el operador del relé no pueda leer los paquetes.
-- Registros del servidor: solo contadores; IPs como mucho unas horas y solo para límites.
+## Quitarlo del proyecto
 
-## 5. Encaje con lo que hay
+Todo el online está en **`dm/host/dm_online.h`** (solo cabecera, POSIX puro). El puente y el launcher lo usan así:
 
-- `dm_netprobe.c` sigue hablando su protocolo sobre un socket TCP. Solo cambia **cómo se abre**: además de `connect(ip:puerto)`
-  (`DM_NET_JOIN`) y `accept` (`DM_NET_HOST`), un modo relé: `DM_NET_RELAY=<host:puerto>` + `DM_NET_TOKEN=<token>`; el anfitrión abre
-  una conexión de control hacia el relé y, por cada invitado, otra que el relé empalma. Por el socket resultante pasa exactamente lo
-  mismo que hoy (`H`/`W`/`K`/`J`…).
-- El anuncio local `VXIN` y la dirección manual siguen igual. El launcher (Linux y Android) añade la lista de Internet y la registra
-  solo si el jugador marca «Partida pública en Internet» al crearla (por defecto, solo red local).
-- Android: mismo cliente (HTTP desde Kotlin o desde C con el `curl` que ya usa Linux para actualizar), mismas variables `DM_NET_*`.
+```c
+#if __has_include("dm_online.h")   // VX_ONLINE
+#include "dm_online.h"             // define VX_ONLINE
+#endif
+...
+#ifdef VX_ONLINE ... #endif
+```
 
-## 6. Recomendación y plan
+- **Para quitarlo:** `git rm dm/host/dm_online.h`. Compila igual, sin el online: la opción y la fila desaparecen y `DM_NET_JOIN` vuelve
+  a aceptar solo `IPv4:puerto`. No hay listas de fuentes que tocar, ni en Linux ni en Android. Comprobado: los dos archivos compilan
+  sin errores con y sin la cabecera.
+- Para limpiar también los bloques que quedan desactivados: `git grep -n VX_ONLINE` y borrar cada `#ifdef VX_ONLINE … #endif`.
+  También se puede borrar este documento.
+- Lo que **no** es del online y se queda: el puente escucha en IPv6 además de IPv4 (también vale para Tailscale o una red local IPv6).
 
-**Hacer lo de Ryujinx, en C/Go propio:** lista + directo con UPnP/NAT-PMP cuando se pueda + relé propio de reserva. El relé es lo
-que de verdad hace que funcione con CGNAT y datos móviles (la Thor en 4G/5G) y no toca el puente. La perforación ICE y las redes
-integradas no compensan su complejidad para un juego que consume tan poco.
+## Variables
 
-1. **Servidor** (`dm/tools/online/`, Go o C, un binario): lista en memoria con caducidad + relé TCP con tokens. Docker. ~2-3 días.
-2. **Puente:** modo relé (`DM_NET_RELAY`, `DM_NET_TOKEN`) en `dm_netprobe.c`, para Linux y Android a la vez. ~1 día + pruebas.
-3. **Launchers:** casilla «Partida pública en Internet», lista de Internet junto a la local, dirección del servicio configurable.
-   Linux ~1 día; Android, lo mismo en su launcher.
-4. **UPnP/NAT-PMP** (miniupnpc + libnatpmp) en el anfitrión: si abre el puerto, la lista ofrece conexión directa y el relé queda
-   de reserva (menos latencia, menos coste). ~1 día.
-5. Pruebas reales: Odin en wifi de casa ↔ Thor en datos móviles; medir ping con el `0xff 'P'` que ya existe; luego abrir a más gente.
-6. Más adelante (si hace falta): cifrado de punta a punta; varios invitados por partida (el puente hoy lleva uno).
+| Variable | Dónde | Qué |
+|---|---|---|
+| `DM_NET_PUBLIC=1` | anfitrión | abrir la partida a Internet (el puerto de `DM_NET_HOST` en el router) y sacar el código |
+| `DM_NET_JOIN=<código>` | invitado | además de `IP:puerto`: código `VX-…`, `[IPv6]:puerto`, IPv6 sola o `nombre[:puerto]` (puerto 4000 si no se pone) |
 
-**Coste:** ~4-5 € al mes de VPS (o 0 € en un nivel gratuito, con sus riesgos) y una semana de trabajo para tenerlo funcionando en
-Linux; Android sigue con el mismo `dm/host` y su launcher.
+`launcher.cfg`: `net_public=0/1` (se recuerda) y `net_code=` (lo último que se escribió).
+
+## Android
+
+Usa el mismo `dm/host` (el puente y `dm_online.h`): al recompilar, el juego ya abre el puerto, renueva la regla, saca el código
+(aviso y `codigo-partida.txt`) y acepta códigos en `DM_NET_JOIN`. En el launcher de Android hace falta:
+- Permiso `INTERNET` (ya hace falta para la red local). La búsqueda SSDP no necesita `MulticastLock`: la respuesta llega por unicast.
+- Si `/proc/net/route` no se puede leer, se prueba con la `.1` de la red local para PCP/NAT-PMP, y UPnP no necesita la puerta de enlace.
+- **Crear partida:** fila «Abrir a Internet» → `DM_NET_PUBLIC=1`. Para enseñar el código antes de jugar, el launcher puede leer
+  `codigo-partida.txt` o hacer lo mismo que `vxo_open()`. Si no, sale en el aviso dentro del juego.
+- **Unirse:** campo «Código de partida» → `DM_NET_JOIN=<lo escrito>` tal cual. El puente lo entiende. Para comprobar la contraseña
+  antes de arrancar, se decodifica con el mismo formato (ver `vxo_code_read`).
+- Textos (es/en): «Abrir a Internet» / «Open to the Internet», «Código de partida (Internet)» / «Game code (Internet)», «Código
+  copiado.» / «Code copied.», «Código no válido» / «Invalid code». Los avisos del juego salen del puente (ya traducidos).
+
+## Pruebas hechas (Odin, 3 dic 2026)
+
+- Códigos de ida y vuelta (IPv4 / IPv6, minúsculas, una cifra cambiada → rechazado). `vxo_resolve` con código, `IP:puerto`,
+  `[::1]:4000`, nombre y basura.
+- Router real de casa: UPnP (WANIPConnection:2) abre TCP 4000, da la IP pública y borra la regla (un segundo borrado falla, como
+  debe).
+- Juego: anfitrión con `DM_NET_PUBLIC=1` (UPnP, código en el registro y en `codigo-partida.txt`) + invitado con
+  `DM_NET_JOIN=vx-…` (código de 127.0.0.1:4000, en minúsculas) → aceptado, en la partida, posiciones y salida como siempre.
+- Launcher: capturas de «Abrir a Internet: Sí» con el código y de la fila «Código de partida».
+- **Falta:** un invitado de verdad desde fuera de casa (móvil con datos → Odin en la wifi de casa).

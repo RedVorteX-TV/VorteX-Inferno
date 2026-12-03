@@ -10,6 +10,10 @@
 #include "../host/dm.h"
 #include "../host/dm_vortex_version.h"
 #include "../host/dm_netproto.h"
+#if __has_include("../host/dm_online.h")   // VX_ONLINE: online por Internet sin servidores; quitarlo = borrar dm/host/dm_online.h (docs/ONLINE.md)
+#define VXO_LOG(...) LOG("launcher: " __VA_ARGS__)
+#include "../host/dm_online.h"
+#endif
 #include "../host/game_addrs.h"
 #include "font8x8/font8x8_latin.h"
 #include "save_transfer.h"
@@ -103,6 +107,16 @@ static char g_net_addr[64] = "192.168.1.2:4000";   // última dirección manual 
 // Se recuerdan el nombre, el nivel mínimo y el máximo; la contraseña solo si el jugador lo pide (g_mp_keep). | name/min level/max are remembered
 static int g_tab, g_mp_mode, g_mp_minlvl, g_mp_max = DM_NET_MAX_PLAYERS, g_mp_keep, g_mp_diff;   // g_mp_diff: filtro 0 todas, 1 normal, 2 pesadilla, 3 infierno
 static char g_mp_name[4 * DM_NET_NAME_MAX + 1], g_mp_pass[4 * DM_NET_PASS_MAX + 1], g_mp_search[4 * DM_NET_NAME_MAX + 1];
+#ifdef VX_ONLINE
+// Online sin servidores: g_mp_public = abrir la partida a Internet (el puerto en el router, desde este equipo); g_net_code = lo último
+// que se escribió en «Código de partida». La comprobación del router va en un hilo; g_vx_* es su resultado. | serverless online state
+static int g_mp_public; static char g_net_code[128];
+static SDL_atomic_t g_vx_state;   // 0 nada, 1 comprobando, 2 hecho | 0 idle, 1 checking, 2 done
+static vxo_status_t g_vx_st; static vxo_map_t g_vx_map;
+static int vx_check_thread(void *arg) { (void)arg; vxo_status_t st; vxo_open(4000, &st, &g_vx_map); g_vx_st = st; SDL_AtomicSet(&g_vx_state, 2); return 0; }
+static int vx_close_thread(void *arg) { (void)arg; vxo_close(4000, &g_vx_map); return 0; }
+static void vx_check_start(void) { if (SDL_AtomicGet(&g_vx_state) == 1) return; SDL_AtomicSet(&g_vx_state, 1); SDL_Thread *t = SDL_CreateThread(vx_check_thread, "vxo", NULL); if (t) SDL_DetachThread(t); else SDL_AtomicSet(&g_vx_state, 0); }
+#endif
 static const int k_lvls[] = {0, 2, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 99};   // nivel mínimo (0 = no) | min level
 
 static void cfg_load(void) {
@@ -118,6 +132,10 @@ static void cfg_load(void) {
         if (!strcmp(line, "net_max")) { int v = atoi(eq + 1); g_mp_max = v < 2 ? 2 : v > DM_NET_MAX_PLAYERS ? DM_NET_MAX_PLAYERS : v; continue; }
         if (!strcmp(line, "net_keeppass")) { g_mp_keep = atoi(eq + 1) == 1; continue; }
         if (!strcmp(line, "net_pass")) { snprintf(g_mp_pass, sizeof g_mp_pass, "%s", eq + 1); continue; }
+#ifdef VX_ONLINE
+        if (!strcmp(line, "net_public")) { g_mp_public = atoi(eq + 1) == 1; continue; }
+        if (!strcmp(line, "net_code")) { snprintf(g_net_code, sizeof g_net_code, "%s", eq + 1); continue; }
+#endif
         for (int i = 0; i < NOPT; i++) if (!strcmp(line, k_opt[i].key)) { int v = atoi(eq + 1); if (v >= 0 && v < k_opt[i].n) g_sel[i] = v; }
     }
     fclose(f);
@@ -128,6 +146,9 @@ static void cfg_save(void) {
     if (*g_net_addr) fprintf(f, "net_addr=%s\n", g_net_addr);
     fprintf(f, "net_name=%s\nnet_minlvl=%d\nnet_max=%d\nnet_keeppass=%d\n", g_mp_name, g_mp_minlvl, g_mp_max, g_mp_keep);
     if (g_mp_keep && *g_mp_pass) fprintf(f, "net_pass=%s\n", g_mp_pass);   // solo si el jugador lo pide | only if the player asks
+#ifdef VX_ONLINE
+    fprintf(f, "net_public=%d\n", g_mp_public); if (*g_net_code) fprintf(f, "net_code=%s\n", g_net_code);
+#endif
     fclose(f);
 }
 static int opt_index(const char *key) { for (int i = 0; i < NOPT; i++) if (!strcmp(k_opt[i].key, key)) return i; return -1; }
@@ -150,6 +171,10 @@ static void apply(void) {
         snprintf(v, sizeof v, "%d", g_mp_minlvl); setenv("DM_NET_MINLVL", v, 0);
         snprintf(v, sizeof v, "%d", g_mp_max); setenv("DM_NET_MAX", v, 0);
         if (*g_mp_pass) setenv("DM_NET_PASS", g_mp_pass, 0);
+#ifdef VX_ONLINE
+        if (g_mp_public) setenv("DM_NET_PUBLIC", "1", 0);
+        if (getenv("DM_NET_PUBLIC")) LOG("launcher: multijugador: abrir a Internet (DM_NET_PUBLIC=%s)", getenv("DM_NET_PUBLIC"));
+#endif
         LOG("launcher: multijugador: partida «%s», nivel mínimo %s, máximo %s, %s", getenv("DM_NET_NAME") ? getenv("DM_NET_NAME") : "", getenv("DM_NET_MINLVL"), getenv("DM_NET_MAX"),
             getenv("DM_NET_PASS") ? "con contraseña" : "sin contraseña");
     }
@@ -200,7 +225,12 @@ static void text_wrap(SDL_Renderer *r, const char *t, int x, int y, int maxw, in
 // ---- 画面 | drawing ----
 // Dos pestañas: «Juego» (las opciones de siempre) y «Multijugador». R1 / L1 (RB / LB, R / L según los iconos), Tab en el teclado o tocar la pestaña.
 // Two tabs: "Game" (the usual options) and "Multiplayer". R1 / L1 (RB / LB, R / L by the icon set), Tab on a keyboard or tapping the tab.
-enum { LW = 1280, LH = 720, ROW_Y = 168, ROW_H = 34, TAB_Y = 118, TAB_H = 40, PLAY_Y = ROW_Y + NOPT * ROW_H + 24, GAME_SLOTS = 7 };
+enum { LW = 1280, LH = 720, ROW_Y = 168, ROW_H = 34, TAB_Y = 118, TAB_H = 40, PLAY_Y = ROW_Y + NOPT * ROW_H + 24,
+#ifdef VX_ONLINE
+       GAME_SLOTS = 6 };   // una fila menos de partidas para «Código de partida» | one game row less for "Game code"
+#else
+       GAME_SLOTS = 7 };
+#endif
 static const SDL_Rect k_tab[2] = {{40, TAB_Y, 160, TAB_H}, {210, TAB_Y, 316, TAB_H}};
 static void local_ips(char *o, size_t n);
 
@@ -1060,14 +1090,26 @@ static int nc_frame(int fd, uint8_t *b, uint32_t cap, uint32_t *n) {   // lee un
     *n = L < cap ? L : cap; return 0;
 }
 static void nc_send(int fd, const uint8_t *p, uint32_t n) { uint8_t m[128] = {n & 0xff, n >> 8 & 0xff, 0, 0}; if (n > sizeof m - 4) return; memcpy(m + 4, p, n); send(fd, m, n + 4, MSG_NOSIGNAL); }
+static int net_talk(int fd, const char *pass, char *why, size_t wn);
 static int net_check(const char *ip, int port, const char *pass, char *why, size_t wn) {
+#ifdef VX_ONLINE   // ip puede ser también un código de partida, una IPv6 o un nombre (port < 0: va dentro) | ip may be a code, IPv6 or name
+    char t[200]; if (port > 0) snprintf(t, sizeof t, strchr(ip, ':') ? "[%s]:%d" : "%s:%d", ip, port); else snprintf(t, sizeof t, "%s", ip);
+    struct sockaddr_storage as[4]; socklen_t al[4]; int na = vxo_resolve(t, as, al, 4), fd = -1;
+    for (int i = 0; i < na && fd < 0; i++) fd = vxo_connect_to(&as[i], al[i], 3000);
+    if (fd < 0) return na ? -1 : -3;
+#else
     struct sockaddr_in a = {.sin_family = AF_INET, .sin_port = htons((uint16_t)port)}; if (inet_pton(AF_INET, ip, &a.sin_addr) != 1) return -1;
-    int fd = socket(AF_INET, SOCK_STREAM, 0), one = 1, res = -1; if (fd < 0) return -1;
+    int fd = socket(AF_INET, SOCK_STREAM, 0); if (fd < 0) return -1;
     fcntl(fd, F_SETFL, O_NONBLOCK);
     if (connect(fd, (struct sockaddr *)&a, sizeof a) && errno != EINPROGRESS) { close(fd); return -1; }
     struct pollfd pf = {fd, POLLOUT, 0}; int err = 0; socklen_t el = sizeof err;
     if (poll(&pf, 1, 3000) != 1 || getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &el) || err) { close(fd); return -1; }
-    fcntl(fd, F_SETFL, 0); setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+    fcntl(fd, F_SETFL, 0);
+#endif
+    return net_talk(fd, pass, why, wn);
+}
+static int net_talk(int fd, const char *pass, char *why, size_t wn) {
+    int one = 1, res = -1; setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
     struct timeval tv = {3, 0}; setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
     uint8_t h[2 + 1 + 40 + 32 + 16] = {0xff, 'H', DM_NET_PROTO}; strncpy((char *)h + 3, GAME_BUILD_ID_main, 39); strncpy((char *)h + 43, DM_VORTEX_VERSION, 31); strncpy((char *)h + 75, "linux", 15);
     nc_send(fd, h, sizeof h);
@@ -1098,6 +1140,8 @@ static int join_game(SDL_Renderer *r, SDL_Window *w, const char *ip, int port, i
         draw_busy(r, g_es ? "Conectando..." : "Connecting...", g_es ? "Comprobando la partida con el anfitrión." : "Checking the game with the host.");
         int c = net_check(ip, port, lock ? pass : NULL, why, sizeof why);
         LOG("launcher: comprobación de %s:%d → %d%s%s", ip, port, c, c == -2 ? " " : "", c == -2 ? why : "");
+        if (c == -3) { draw_msg(r, g_es ? "Código no válido" : "Invalid code", g_es ? "Revisa el código de partida (o la dirección): no se entiende o le falta alguna letra." : "Check the game code (or address): it can't be read or a character is missing.", C_RED);
+            wait_ab(&stick, &st); return 0; }
         if (c == 1) { lock = 1; continue; }   // pide contraseña (dirección manual) | needs a password (manual address)
         if (c == -2) {
             if (auto_pw && *auto_pw) return 0;
@@ -1109,7 +1153,7 @@ static int join_game(SDL_Renderer *r, SDL_Window *w, const char *ip, int port, i
                           : "Its game may still be loading. A: join anyway (the game keeps retrying for 10 minutes). B: back.", C_GOLD);
             SDL_Event e; int a = 0; while (!a) { if (!SDL_WaitEvent(&e)) continue; a = ui_action(&e, &stick, &st); if (a != 5 && a != 6 && a != 9 && a != 7) a = 0; }
             if (a != 5 && a != 7) return 0; }
-        char j[64]; snprintf(j, sizeof j, "%s:%d", ip, port); setenv("DM_NET_JOIN", j, 1);
+        char j[200]; if (port > 0) snprintf(j, sizeof j, strchr(ip, ':') ? "[%s]:%d" : "%s:%d", ip, port); else snprintf(j, sizeof j, "%s", ip); setenv("DM_NET_JOIN", j, 1);
         if (lock) setenv("DM_NET_PASS", pass, 1); else unsetenv("DM_NET_PASS");
         LOG("launcher: me uno a %s («%s»%s)", j, label, lock ? ", con contraseña" : ""); return 1;
     }
@@ -1117,7 +1161,7 @@ static int join_game(SDL_Renderer *r, SDL_Window *w, const char *ip, int port, i
 }
 
 // ---- Pantalla principal: filas de la pestaña activa | main screen: rows of the active tab ----
-enum { RK_OPT, RK_MODE, RK_NAME, RK_MINLVL, RK_MAX, RK_PASS, RK_KEEP, RK_DIFF, RK_SEARCH, RK_GAME, RK_MANUAL, RK_EMPTY, RK_PLAY, RK_QUIT };
+enum { RK_OPT, RK_MODE, RK_NAME, RK_MINLVL, RK_MAX, RK_PASS, RK_KEEP, RK_DIFF, RK_SEARCH, RK_GAME, RK_MANUAL, RK_EMPTY, RK_PUBLIC, RK_CODE, RK_PLAY, RK_QUIT };   // RK_PUBLIC / RK_CODE: VX_ONLINE
 typedef struct { int kind, idx, y; } rowref_t;   // y < 0: fuera de la vista (lista desplazada) | off-screen (scrolled list)
 static int g_gtop;   // primera partida visible | first visible game
 static int build_rows(rowref_t *o, int want_game) {   // want_game: índice en la lista filtrada que debe verse (-1 = da igual)
@@ -1125,7 +1169,11 @@ static int build_rows(rowref_t *o, int want_game) {   // want_game: índice en l
     #define ROW(k, i) do { o[n].kind = (k); o[n].idx = (i); o[n].y = ROW_Y + slot++ * ROW_H; n++; } while (0)
     if (g_tab == 0) for (int i = 0; i < NOPT; i++) ROW(RK_OPT, i);
     else { ROW(RK_MODE, 0);
-        if (g_mp_mode == 1) { ROW(RK_NAME, 0); ROW(RK_MINLVL, 0); ROW(RK_MAX, 0); ROW(RK_PASS, 0); ROW(RK_KEEP, 0); }
+        if (g_mp_mode == 1) { ROW(RK_NAME, 0); ROW(RK_MINLVL, 0); ROW(RK_MAX, 0); ROW(RK_PASS, 0); ROW(RK_KEEP, 0);
+#ifdef VX_ONLINE
+            ROW(RK_PUBLIC, 0);
+#endif
+        }
         else if (g_mp_mode == 2) { ROW(RK_DIFF, 0); ROW(RK_SEARCH, 0);
             int vis[16], nv = 0; for (int j = 0; j < g_ng; j++) if (game_passes(&g_g[j])) vis[nv++] = j;
             if (!nv) ROW(RK_EMPTY, 0);
@@ -1133,7 +1181,11 @@ static int build_rows(rowref_t *o, int want_game) {   // want_game: índice en l
                 if (g_gtop > nv - GAME_SLOTS) g_gtop = nv - GAME_SLOTS; if (g_gtop < 0) g_gtop = 0;
                 for (int j = 0; j < nv; j++) { o[n].kind = RK_GAME; o[n].idx = vis[j]; o[n].y = j >= g_gtop && j < g_gtop + GAME_SLOTS ? ROW_Y + (slot + j - g_gtop) * ROW_H : -1; n++; }
                 slot += nv < GAME_SLOTS ? nv : GAME_SLOTS; }
-            ROW(RK_MANUAL, 0); } }
+            ROW(RK_MANUAL, 0);
+#ifdef VX_ONLINE
+            ROW(RK_CODE, 0);
+#endif
+        } }
     #undef ROW
     o[n].kind = RK_PLAY; o[n].idx = 0; o[n].y = PLAY_Y; n++; o[n].kind = RK_QUIT; o[n].idx = 0; o[n].y = PLAY_Y; n++;
     return n;
@@ -1197,6 +1249,11 @@ static void draw_main(SDL_Renderer *r, const rowref_t *rows, int nr, int cur, SD
             if (*g_mp_search) snprintf(vb, sizeof vb, "%s", g_mp_search); else { snprintf(vb, sizeof vb, "%s", g_es ? "(todas)" : "(all)"); vc = dim; } break;
         case RK_EMPTY: text(r, g_ng ? (g_es ? "Ninguna partida encaja con el filtro" : "No game matches the filter") : (g_es ? "Buscando partidas en tu red local..." : "Looking for games on your local network..."), 64, y, 3, dim); continue;
         case RK_MANUAL: snprintf(lb, sizeof lb, g_es ? "Dirección manual: %s" : "Manual address: %s", g_net_addr); arrows = 0; break;
+#ifdef VX_ONLINE
+        case RK_PUBLIC: snprintf(lb, sizeof lb, "%s", g_es ? "Abrir a Internet" : "Open to the Internet"); snprintf(vb, sizeof vb, "%s", g_mp_public ? (g_es ? "Sí" : "Yes") : "No"); break;
+        case RK_CODE: snprintf(lb, sizeof lb, "%s", g_es ? "Código de partida (Internet)" : "Game code (Internet)"); arrows = 0;
+            if (*g_net_code) snprintf(vb, sizeof vb, "%s", g_net_code); else { snprintf(vb, sizeof vb, "%s", g_es ? "(escribir o pegar)" : "(type or paste)"); vc = dim; } break;
+#endif
         case RK_GAME: { const netgame_t *t = &g_g[w->idx]; char ti[200], tt[200]; game_title(t, ti, sizeof ti); trunc_to(tt, sizeof tt, ti, 24);
             int ok = net_compat(t) && t->ingame && !t->busy; SDL_Color c = ok ? (sel ? white : grey) : dim; text(r, tt, 64, y, 3, c);
             char info[160]; if (!net_compat(t)) snprintf(info, sizeof info, g_es ? "otra versión (%s)" : "other version (%s)", t->ver[0] ? t->ver : (g_es ? "antigua" : "old"));
@@ -1237,13 +1294,28 @@ static void draw_main(SDL_Renderer *r, const rowref_t *rows, int nr, int cur, SD
     case RK_SEARCH: snprintf(h, sizeof h, "%s", g_es ? "A: escribir. Filtra por el nombre de la partida o del personaje, sin distinguir mayúsculas ni tildes." : "A: type. Filters by game or character name, ignoring case and accents."); break;
     case RK_GAME: { const netgame_t *t = &g_g[cr->idx]; snprintf(h, sizeof h, g_es ? "Personaje: %s (%s, %s)  -  %s:%d  -  versión %s%s" : "Character: %s (%s, %s)  -  %s:%d  -  version %s%s",
             t->name[0] ? t->name : "-", t->ely ? "Elysium" : "normal", t->plat[0] ? t->plat : "?", t->ip, t->port, t->ver[0] ? t->ver : "?", t->lock ? (g_es ? "  -  con contraseña" : "  -  password") : ""); break; }
+#ifdef VX_ONLINE
+    case RK_PUBLIC:
+        if (!g_mp_public) snprintf(h, sizeof h, "%s", g_es ? "Sí: tu equipo abre el puerto en tu router (UPnP / NAT-PMP / PCP) y te da un código para pasárselo a tu amigo por privado. Sin servidores: nadie más ve la partida."
+                                                          : "Yes: your device opens the port on your router (UPnP / NAT-PMP / PCP) and gives you a code to send your friend privately. No servers: nobody else sees the game.");
+        else if (SDL_AtomicGet(&g_vx_state) != 2) snprintf(h, sizeof h, "%s", g_es ? "Abriendo el puerto en tu router..." : "Opening the port on your router...");
+        else if (g_vx_st.ok4 || g_vx_st.ok6) { hc = gold;
+            snprintf(h, sizeof h, g_es ? "Código: %s%s%s%s  -  A: copiarlo. Pásaselo a tu amigo por privado; dentro del juego también sale.%s%s"
+                                       : "Code: %s%s%s%s  -  A: copy it. Send it to your friend privately; it also shows in game.%s%s",
+                     g_vx_st.ok4 ? g_vx_st.code4 : g_vx_st.code6, g_vx_st.ok4 && g_vx_st.ok6 ? (g_es ? "  (IPv6: " : "  (IPv6: ") : "", g_vx_st.ok4 && g_vx_st.ok6 ? g_vx_st.code6 : "",
+                     g_vx_st.ok4 && g_vx_st.ok6 ? ")" : "", !g_vx_st.ok4 ? (g_es ? " Solo IPv6: " : " IPv6 only: ") : "", !g_vx_st.ok4 ? (g_es ? g_vx_st.why : g_vx_st.why_en) : ""); }
+        else { hc = C_RED; snprintf(h, sizeof h, g_es ? "No se pudo: %s. Alternativa: una VPN entre los dos (Tailscale, ZeroTier) y la dirección manual." : "Could not: %s. Alternative: a VPN between both (Tailscale, ZeroTier) and the manual address.", g_es ? g_vx_st.why : g_vx_st.why_en); }
+        break;
+    case RK_CODE: snprintf(h, sizeof h, "%s", g_es ? "Por Internet: el código «VX-...» que te pase el anfitrión. A: escribirlo (si lo tienes copiado, ya sale puesto)."
+                                                  : "Over the Internet: the \"VX-...\" code the host sends you. A: type it (if it is copied, it is already filled in)."); break;
+#endif
     case RK_MANUAL: snprintf(h, sizeof h, "%s", g_es ? "Para unirte por IP (o por la IP de Tailscale del anfitrión para jugar por internet)." : "To join by IP (or by the host's Tailscale IP to play over the internet)."); break;
     case RK_PLAY: if (g_tab == 0 && g_mp_mode) { snprintf(h, sizeof h, g_es ? "Multijugador: %s. Cámbialo en la pestaña Multijugador." : "Multiplayer: %s. Change it in the Multiplayer tab.",
                                              g_mp_mode == 1 ? (g_es ? "crear partida" : "host a game") : (g_es ? "unirse a una partida" : "join a game")); } break;
     }
     if (h[0]) text_wrap(r, h, 64, by + bh + 22, LW - 128, 2, hc);
     const char *help = cr->kind == RK_NAME || cr->kind == RK_PASS || cr->kind == RK_SEARCH ? (g_es ? "Arriba/abajo elegir  A escribir  Start jugar  B salir" : "Up/down select  A type  Start play  B quit")
-                     : cr->kind == RK_GAME || cr->kind == RK_MANUAL ? (g_es ? "Arriba/abajo elegir  A unirse  B salir" : "Up/down select  A join  B quit")
+                     : cr->kind == RK_GAME || cr->kind == RK_MANUAL || cr->kind == RK_CODE ? (g_es ? "Arriba/abajo elegir  A unirse  B salir" : "Up/down select  A join  B quit")
                      : (g_es ? "Arriba/abajo elegir  Izq/der cambiar  A aceptar  Start jugar  B salir" : "Up/down select  Left/right change  A confirm  Start play  B quit");
     text(r, help, 64, LH - 34, 2, dim);
 }
@@ -1317,6 +1389,7 @@ int dm_launcher(const char *home) {
     { const char *es = getenv("DM_LAUNCHER_EDITSHOT"); if (es && *es) { addr_edit(r); result = 0; } }   // pruebas | tests
     { const char *os = getenv("DM_LAUNCHER_OSKSHOT"); if (os && *os) { char b[64] = "Lucía y Kiara"; text_edit(r, w, g_es ? "Nombre de la partida" : "Game name", "", b, sizeof b, DM_NET_NAME_MAX, NULL, NULL); result = 0; } }
     rowref_t rows[64]; int nr = 0, cur = 0, ckind[2] = {RK_PLAY, RK_MODE}, cidx[2] = {0, 0}, redraw = 1;   // cursor de cada pestaña (tipo + índice): se conserva al cambiar
+    { const char *c = getenv("DM_LAUNCHER_ROW"); if (c && *c) ckind[1] = atoi(c); }   // pruebas: fila inicial de la pestaña Multijugador | tests
     while (result < 0) {
         SDL_Event e;
         if (!upd_asked && SDL_AtomicGet(&g_upd_done)) {   // aviso de actualización (una vez) | update notice (once)
@@ -1329,6 +1402,9 @@ int dm_launcher(const char *home) {
             }
         }
         if (g_tab == 1 && g_mp_mode == 2) { if (g_ds < 0) { disc_open(); redraw = 1; } if (disc_poll()) redraw = 1; } else if (g_ds >= 0) disc_close();
+#ifdef VX_ONLINE
+        { static int seen; int vs = SDL_AtomicGet(&g_vx_state); if (g_mp_mode == 1 && g_mp_public && vs == 0) vx_check_start(); if (vs != seen) { seen = vs; redraw = 1; } }
+#endif
         if (g_flash[0] && SDL_GetTicks() - g_flash_t >= 5000) { g_flash[0] = 0; redraw = 1; }
         // filas de la pestaña y el cursor (por tipo e índice: la lista de partidas cambia sola) | rows and cursor (by kind and index)
         { int want = -1; if (ckind[g_tab] == RK_GAME) { int k = 0; for (int j = 0; j < g_ng; j++) if (game_passes(&g_g[j])) { if (j == cidx[g_tab]) { want = k; break; } k++; } }
@@ -1395,7 +1471,7 @@ int dm_launcher(const char *home) {
             redraw = 1;
         }
         int k = rows[cur].kind, ix = rows[cur].idx;
-        if (change || (act && k != RK_NAME && k != RK_PASS && k != RK_SEARCH && k != RK_GAME && k != RK_MANUAL && k < RK_PLAY)) {
+        if (change || (act && k != RK_NAME && k != RK_PASS && k != RK_SEARCH && k != RK_GAME && k != RK_MANUAL && k != RK_CODE && k < RK_PLAY)) {
             int d = change ? change : 1; redraw = 1;
             switch (k) {
             case RK_OPT: g_sel[ix] = (g_sel[ix] + d + k_opt[ix].n) % k_opt[ix].n; if (ix == gi) LANG_ES(); break;
@@ -1403,6 +1479,15 @@ int dm_launcher(const char *home) {
             case RK_MINLVL: { int n = (int)(sizeof k_lvls / sizeof k_lvls[0]), j = 0; while (j < n - 1 && k_lvls[j] < g_mp_minlvl) j++; g_mp_minlvl = k_lvls[(j + d + n) % n]; break; }
             case RK_MAX: { int n = DM_NET_MAX_PLAYERS - 1; g_mp_max = 2 + ((g_mp_max - 2 + d) % n + n) % n; break; }
             case RK_KEEP: g_mp_keep = !g_mp_keep; break;
+#ifdef VX_ONLINE
+            case RK_PUBLIC:
+                if (act && !change && g_mp_public && SDL_AtomicGet(&g_vx_state) == 2 && (g_vx_st.ok4 || g_vx_st.ok6)) {   // A con el código listo: copiarlo
+                    SDL_SetClipboardText(g_vx_st.ok4 ? g_vx_st.code4 : g_vx_st.code6); snprintf(g_flash, sizeof g_flash, "%s", g_es ? "Código copiado." : "Code copied."); g_flash_t = SDL_GetTicks(); break; }
+                g_mp_public = !g_mp_public;
+                if (g_mp_public) vx_check_start();
+                else if (SDL_AtomicGet(&g_vx_state) == 2) { SDL_AtomicSet(&g_vx_state, 0); SDL_Thread *t = SDL_CreateThread(vx_close_thread, "vxo", NULL); if (t) SDL_DetachThread(t); }
+                break;
+#endif
             case RK_DIFF: g_mp_diff = (g_mp_diff + d + 4) % 4; break;
             case RK_PLAY: case RK_QUIT: if (change) cur = change < 0 ? nr - 2 : nr - 1; break;
             }
@@ -1421,6 +1506,13 @@ int dm_launcher(const char *home) {
                 else if (join_game(r, w, t->ip, t->port, t->lock, ti)) result = 1; }
             else if (k == RK_MANUAL) { if (addr_edit(r)) { int o[4], port; addr_parse(g_net_addr, o, &port); char ip[32]; snprintf(ip, sizeof ip, "%d.%d.%d.%d", o[0], o[1], o[2], o[3]);
                     if (join_game(r, w, ip, port, 0, g_net_addr)) result = 1; } }
+#ifdef VX_ONLINE
+            else if (k == RK_CODE && act) {
+                if (SDL_HasClipboardText()) { char *cb = SDL_GetClipboardText(); uint8_t ip6[16]; int pt; if (cb && vxo_code_read(cb, ip6, &pt)) snprintf(g_net_code, sizeof g_net_code, "%s", cb); SDL_free(cb); }
+                if (text_edit(r, w, g_es ? "Código de partida" : "Game code", g_es ? "El que te pasó el anfitrión (VX-...). Mayúsculas y guiones dan igual. También IP:puerto o un nombre." : "The one the host sent you (VX-...). Case and dashes don't matter. IP:port or a name also work.",
+                              g_net_code, sizeof g_net_code, 64, NULL, NULL) && *g_net_code)
+                    if (join_game(r, w, g_net_code, -1, 0, g_net_code)) result = 1; }
+#endif
             else if (k == RK_QUIT && act) result = 0;
             else if (k == RK_PLAY || start) {   // JUGAR / Start
                 if (g_mp_mode != 2) result = 1;
@@ -1434,6 +1526,9 @@ int dm_launcher(const char *home) {
         if (!tab && cur >= 0 && cur < nr) { ckind[g_tab] = rows[cur].kind; cidx[g_tab] = rows[cur].idx; }
     }
     disc_close(); cfg_save();
+#ifdef VX_ONLINE   // no se juega como anfitrión abierto a Internet: cerrar lo que se abrió en el router para enseñar el código | close the router port if unused
+    if (SDL_AtomicGet(&g_vx_state) == 2 && !(result == 1 && g_mp_mode == 1 && g_mp_public)) { LOG("launcher: online: cierro el puerto del router (no se usa)"); vxo_close(4000, &g_vx_map); }
+#endif
     for (int k = 0; k < 8; k++) if (pads[k]) SDL_GameControllerClose(pads[k]);
     SDL_DestroyTexture(g_font); g_font = NULL; SDL_DestroyRenderer(r); SDL_DestroyWindow(w);
     if (result == 1) apply();

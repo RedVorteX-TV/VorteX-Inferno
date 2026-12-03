@@ -114,6 +114,11 @@ void dm_netprobe_pump(uint8_t *b) {
 #include "dm_vortex_version.h"
 #include "dm_netproto.h"
 #include "dm_i18n.h"
+#if __has_include("dm_online.h")   // VX_ONLINE: online por Internet sin servidores; quitarlo = borrar dm_online.h (docs/ONLINE.md)
+#define VXO_LOG(...) LOG("[netbridge] " __VA_ARGS__)
+#include "dm_online.h"
+#endif
+#include <netdb.h>
 #include <fcntl.h>
 #include <sys/time.h>
 #include <dirent.h>
@@ -277,21 +282,35 @@ static void *nb_rx(void *arg) {
         static const char why[] = "\xffX#12||"; /* DM_NX_LOST */ np_frame *f = nb_frame((const uint8_t *)why, sizeof why - 1); pthread_mutex_lock(&g_nb_qlk); nb_push(&g_nb_qh, &g_nb_qt, f); pthread_mutex_unlock(&g_nb_qlk); }
     return NULL;
 }
+// Clave de la IP del otro lado para la espera tras fallos de contraseña: la IPv4 tal cual; de una IPv6, su /64 (quien tiene una IPv6
+// suele tener la /64 entera y podría ir cambiando de dirección). | peer key for the password-failure wait: the IPv4, or an IPv6's /64.
+static uint32_t nb_peer_key(const struct sockaddr_storage *a) {
+    if (a->ss_family == AF_INET) return ((const struct sockaddr_in *)a)->sin_addr.s_addr;
+    const uint8_t *b = ((const struct sockaddr_in6 *)a)->sin6_addr.s6_addr; static const uint8_t m4[12] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff};
+    if (!memcmp(b, m4, 12)) { uint32_t v; memcpy(&v, b + 12, 4); return v; }
+    uint32_t h = 2166136261u; for (int i = 0; i < 8; i++) h = (h ^ b[i]) * 16777619u; return h | 1;
+}
 static void *nb_listen(void *arg) {
-    int port = (int)(intptr_t)arg, ls = socket(AF_INET, SOCK_STREAM, 0), one = 1;
-    setsockopt(ls, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
-    struct sockaddr_in a = {.sin_family = AF_INET, .sin_port = htons((uint16_t)port), .sin_addr.s_addr = htonl(INADDR_ANY)};
-    if (ls < 0 || bind(ls, (struct sockaddr *)&a, sizeof a) || listen(ls, 1)) { nb_log("no puedo escuchar en el puerto", getenv("DM_NET_HOST")); return NULL; }
+    // IPv6 y IPv4 en el mismo socket (IPV6_V6ONLY=0): así entra también un invitado por IPv6 (online sin NAT, Tailscale...). Si el
+    // sistema no tiene IPv6, solo IPv4 como antes. | IPv6 + IPv4 on one socket; IPv4 only if the system has no IPv6.
+    int port = (int)(intptr_t)arg, ls = socket(AF_INET6, SOCK_STREAM, 0), one = 1, zero = 0, okb = 0;
+    if (ls >= 0) { setsockopt(ls, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one); setsockopt(ls, IPPROTO_IPV6, IPV6_V6ONLY, &zero, sizeof zero);
+        struct sockaddr_in6 a6 = {.sin6_family = AF_INET6, .sin6_port = htons((uint16_t)port), .sin6_addr = in6addr_any};
+        okb = !bind(ls, (struct sockaddr *)&a6, sizeof a6); if (!okb) { close(ls); ls = -1; } }
+    if (ls < 0) { ls = socket(AF_INET, SOCK_STREAM, 0); setsockopt(ls, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+        struct sockaddr_in a = {.sin_family = AF_INET, .sin_port = htons((uint16_t)port), .sin_addr.s_addr = htonl(INADDR_ANY)};
+        okb = ls >= 0 && !bind(ls, (struct sockaddr *)&a, sizeof a); }
+    if (ls < 0 || !okb || listen(ls, 1)) { nb_log("no puedo escuchar en el puerto", getenv("DM_NET_HOST")); return NULL; }
     nb_log("anfitrión escuchando en el puerto", getenv("DM_NET_HOST"));
     for (;;) {   // un invitado cada vez; al irse se acepta otro (cada conexión con su propio nº de cliente de transporte)
-        struct sockaddr_in pa; socklen_t pl = sizeof pa; int fd = accept(ls, (struct sockaddr *)&pa, &pl); if (fd < 0) { if (errno == EINTR) continue; nb_log("accept falló", NULL); sleep(1); continue; }
-        nb_sockopts(fd);
-        int wait = nb_fail_wait(pa.sin_addr.s_addr); char why[64] = "";
+        struct sockaddr_storage pa; socklen_t pl = sizeof pa; int fd = accept(ls, (struct sockaddr *)&pa, &pl); if (fd < 0) { if (errno == EINTR) continue; nb_log("accept falló", NULL); sleep(1); continue; }
+        nb_sockopts(fd); uint32_t pkey = nb_peer_key(&pa);
+        int wait = nb_fail_wait(pkey); char why[64] = "";
         if (wait > 0) { char a[16]; snprintf(a, sizeof a, "%d", wait); dm_nx_wire(why, sizeof why, DM_NX_WAIT, a, NULL); }
         else if (g_nb_fd >= 0) dm_nx_wire(why, sizeof why, DM_NX_FULL, NULL, NULL);
         if (why[0]) { uint32_t n = 2 + (uint32_t)strlen(why); uint8_t m[80] = {n & 0xff, n >> 8 & 0xff, 0, 0, 0xff, 'X'}; memcpy(m + 6, why, n - 2);
             send(fd, m, 4 + n, MSG_NOSIGNAL); close(fd); char t[200]; dm_nx_text(t, sizeof t, why, 1); nb_log("rechazo una conexión:", t); continue; }
-        g_nb_peer_ip = pa.sin_addr.s_addr;
+        g_nb_peer_ip = pkey;
         static int conns; if (conns++) g_nb_cid++;
         g_nb_hs = 0; g_nb_peer_left = 0; g_nb_peer_id = -1; g_nb_peer[0] = 0; g_nb_pick_due[1] = 0;
         g_nb_fd = fd; char m[32]; snprintf(m, sizeof m, "(cliente de transporte %u)", g_nb_cid); nb_log("invitado conectado", m);
@@ -299,17 +318,54 @@ static void *nb_listen(void *arg) {
     }
 }
 static void *nb_connect(void *arg) {
+#ifdef VX_ONLINE   // destino: código de partida, «IPv4:puerto», «[IPv6]:puerto» o «nombre:puerto» (dm_online.h)
+    int bad_said = 0;
+    for (int tries = 0; tries < 600; tries++) {   // hasta ~10 min reintentando cada segundo
+        struct sockaddr_storage as[4]; socklen_t al[4]; int na = vxo_resolve((const char *)arg, as, al, 4), fd = -1;
+        if (!na && !bad_said) { bad_said = 1; nb_log("no entiendo la dirección o el código (sigo intentándolo por si es un nombre que aún no resuelve)", (const char *)arg); }
+        for (int i = 0; i < na && fd < 0; i++) fd = vxo_connect_to(&as[i], al[i], 4000);
+        if (fd >= 0) {
+#else
     char host[128]; snprintf(host, sizeof host, "%s", (const char *)arg); char *c = strrchr(host, ':'); int port = c ? atoi(c + 1) : 4000; if (c) *c = 0;
     struct sockaddr_in a = {.sin_family = AF_INET, .sin_port = htons((uint16_t)port)}; inet_pton(AF_INET, host, &a.sin_addr);
     for (int tries = 0; tries < 600; tries++) {   // hasta ~10 min reintentando cada segundo
         int fd = socket(AF_INET, SOCK_STREAM, 0);
-        if (fd >= 0 && !connect(fd, (struct sockaddr *)&a, sizeof a)) { nb_sockopts(fd); g_nb_fd = fd; g_nb_link = 1; nb_log("conectado al anfitrión", (const char *)arg);
+        if (fd >= 0 && !connect(fd, (struct sockaddr *)&a, sizeof a)) {
+#endif
+            nb_sockopts(fd); g_nb_fd = fd; g_nb_link = 1; nb_log("conectado al anfitrión", (const char *)arg);
             uint8_t h[2 + 1 + 40 + 32 + 16] = {0xff, 'H', NB_PROTO}; strncpy((char *)h + 3, GAME_BUILD_ID_main, 39); strncpy((char *)h + 43, NB_PORT, 31); strncpy((char *)h + 75, NB_PLAT, 15);
             nb_send(h, sizeof h); return nb_rx(NULL); }
         if (fd >= 0) close(fd); sleep(1);
     }
     nb_log("no pude conectar con el anfitrión", (const char *)arg); return NULL;
 }
+#ifdef VX_ONLINE
+// ---- Abrir la partida a Internet (DM_NET_PUBLIC=1, anfitrión): el propio equipo abre el puerto en su router (PCP / NAT-PMP / UPnP) y lo
+//      renueva cada 15 min; el código de partida sale en el registro, en un aviso dentro del juego y en DM_HOME/codigo-partida.txt.
+//      Sin servidores: nadie más se entera de la partida; el anfitrión pasa el código a quien quiera. Ver docs/ONLINE.md.
+//      Open the game to the Internet (host): this device opens its own router port and renews it; the code goes to the log, an in-game
+//      notice and DM_HOME/codigo-partida.txt. No servers: nobody else learns about the game; the host shares the code with whoever it wants.
+static void nb_online_notice(const char *t) { char *m = strdup(t); if (m && !__sync_bool_compare_and_swap(&g_nb_notice, NULL, m)) free(m); }
+static void *nb_online_host(void *arg) {
+    int port = (int)(intptr_t)arg, told = 0, fails = 0; vxo_map_t mp; memset(&mp, 0, sizeof mp); char last[120] = "";
+    for (;;) {
+        vxo_status_t st; int ok = vxo_open(port, &st, &mp);
+        char codes[120]; snprintf(codes, sizeof codes, "%s%s%s", st.code4, st.code4[0] && st.code6[0] ? "  " : "", st.code6);
+        if (ok && strcmp(codes, last)) {
+            snprintf(last, sizeof last, "%s", codes); char m[300];
+            snprintf(m, sizeof m, "IPv4 %s (%s)%s%s", st.ok4 ? st.code4 : "-", st.ok4 ? st.how4 : st.why, st.ok6 ? " | IPv6 " : "", st.ok6 ? st.code6 : ""); nb_log("online: código de partida", m);
+            const char *h = getenv("DM_HOME"); if (h) { char f[1100]; snprintf(f, sizeof f, "%s/codigo-partida.txt", h); FILE *o = fopen(f, "w");
+                if (o) { if (st.ok4) fprintf(o, "%s\n", st.code4); if (st.ok6) fprintf(o, "%s\n", st.code6); fclose(o); } }
+            snprintf(m, sizeof m, nb_es() ? "Partida abierta a Internet. Código para tu amigo: %s" : "Game open to the Internet. Code for your friend: %s", st.ok4 ? st.code4 : st.code6);
+            nb_online_notice(m); told = 1; fails = 0; }
+        else if (!ok) { fails++; nb_log("online: no se pudo abrir la partida a Internet:", st.why);
+            if (!told) { char m[300]; snprintf(m, sizeof m, nb_es() ? "Internet: %s. La partida sigue abierta en la red local." : "Internet: %s. The game is still open on the local network.", nb_es() ? st.why : st.why_en);
+                nb_online_notice(m); told = 1; } }
+        sleep(ok ? VXO_RENEW : fails < 3 ? 60 : 600);
+    }
+    return NULL;
+}
+#endif
 // ---- Anuncio en la red local (anfitrión): cada segundo un datagrama UDP a la difusión 255.255.255.255:NB_DISC_PORT (y a 127.0.0.1 para pruebas en el mismo equipo)
 //      «VXIN|proto|puerto|en_partida|elysium|lleno|personaje|plataforma|versión» (versión = DM_VORTEX_VERSION). Los launchers (Linux y Android) lo escuchan para listar partidas.
 //      Preguntar y responder: el anfitrión también escucha en NB_DISC_PORT; a cada pregunta «VXIN?» que llegue contesta con el mismo anuncio
@@ -416,7 +472,11 @@ static void nb_start(void) {
         char m[200]; snprintf(m, sizeof m, "«%s», nivel mínimo %d, máximo %d jugadores, %s", g_nb_gname[0] ? g_nb_gname : "(sin nombre)", g_nb_minlvl, g_nb_max, g_nb_pass[0] ? "con contraseña" : "sin contraseña");
         nb_log("anfitrión: partida", m);
         g_nb_mode = 1; g_nb_port = atoi(h); pthread_create(&t, NULL, nb_listen, (void *)(intptr_t)atoi(h)); pthread_detach(t);
-        const char *na = getenv("DM_NET_ANNOUNCE"); if (!na || *na != '0') { pthread_create(&t, NULL, nb_announce, NULL); pthread_detach(t); } }
+        const char *na = getenv("DM_NET_ANNOUNCE"); if (!na || *na != '0') { pthread_create(&t, NULL, nb_announce, NULL); pthread_detach(t); }
+#ifdef VX_ONLINE
+        const char *pu = getenv("DM_NET_PUBLIC"); if (pu && *pu == '1') { pthread_create(&t, NULL, nb_online_host, (void *)(intptr_t)atoi(h)); pthread_detach(t); }
+#endif
+    }
     else if (j && *j) { g_nb_mode = 2; pthread_create(&t, NULL, nb_connect, (void *)j); pthread_detach(t); }
     if (g_nb_mode) { const char *w = getenv("DM_NET_WATCHDOG"); if (!w || *w != '0') { pthread_create(&t, NULL, nb_watchdog, NULL); pthread_detach(t); } }
 }

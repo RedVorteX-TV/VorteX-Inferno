@@ -27,6 +27,8 @@ Lo elegido en una pestaña se conserva al pasar a la otra. Con el multijugador a
     el mismo saludo que el juego) y solo arranca el juego si vale. Un rechazo (contraseña, versión…) se enseña ahí mismo. Si el anfitrión
     no responde (su juego aún carga), se puede unir igualmente: el juego reintenta 10 minutos.
   - **Dirección manual** (editor con la cruceta; se recuerda como `net_addr=`). Sirve para Tailscale/VPN.
+  - **Por Internet, sin servidores:** «Abrir a Internet» al crear y «Código de partida» al unirse. Ver `docs/ONLINE.md`
+    (todo en `dm/host/dm_online.h`; borrarlo quita el online).
 - **Teclado en pantalla**: cruceta/stick para moverse, A tecla, B borrar, X mayúsculas, Y espacio, Start aceptar, Select cancelar;
   también táctil y teclado físico (Enter acepta, Esc cancela). Sin `|` ni caracteres de control (van en el anuncio).
 
