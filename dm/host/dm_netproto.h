@@ -14,9 +14,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-// Lo que admite el puente hoy: el anfitrión y UN invitado a la vez. El anuncio ya lleva «jugadores|máximo» para cuando admita más.
-// What the bridge supports today: the host and ONE guest at a time. The announce already carries "players|max" for when it supports more.
-#define DM_NET_MAX_PLAYERS 2
+// Jugadores por partida contando al anfitrión: hasta 3 invitados a la vez (el juego admite 8; se deja en 4 por la subida del anfitrión,
+// que manda a cada invitado todo lo de la partida, y porque el anfitrión es una portátil o un móvil). | Players per game, host included.
+#define DM_NET_MAX_PLAYERS 4
 #define DM_NET_NAME_MAX 24          // caracteres del nombre de la partida | game-name characters
 #define DM_NET_PASS_MAX 32          // caracteres de la contraseña | password characters
 #define DM_NET_NONCE 16
@@ -71,7 +71,7 @@ static inline int dm_net_ct_eq(const uint8_t *a, const uint8_t *b, size_t n) { u
 
 // ---- Motivos de rechazo | refusal reasons ----
 enum { DM_NX_PROTO = 1, DM_NX_BUILD, DM_NX_PORT, DM_NX_NOTINGAME, DM_NX_ELY_GUEST, DM_NX_ELY_HOST, DM_NX_FULL, DM_NX_PASS, DM_NX_WAIT,
-       DM_NX_LEVEL, DM_NX_NOHELLO, DM_NX_LOST, DM_NX_MAP, DM_NX_NOCHAR, DM_NX_N };
+       DM_NX_LEVEL, DM_NX_NOHELLO, DM_NX_LOST, DM_NX_MAP, DM_NX_NOCHAR, DM_NX_NAME, DM_NX_N };
 static const char *const dm_nx_es[DM_NX_N] = { "",
     "versión del multijugador distinta (anfitrión %s, tú %s): actualizad los dos a la misma versión",
     "versión del juego distinta: hace falta la misma actualización del juego en los dos",
@@ -86,7 +86,8 @@ static const char *const dm_nx_es[DM_NX_N] = { "",
     "falta el saludo",
     "se perdió la conexión con el anfitrión",
     "el personaje entró antes de recibir el mapa del anfitrión; sal y vuelve a entrar en la partida",
-    "el anfitrión no recibió tu personaje" };
+    "el anfitrión no recibió tu personaje",
+    "ya hay un personaje llamado %s en la partida" };
 static const char *const dm_nx_en[DM_NX_N] = { "",
     "different multiplayer version (host %s, you %s): update both to the same version",
     "different game version: both need the same game update",
@@ -101,7 +102,8 @@ static const char *const dm_nx_en[DM_NX_N] = { "",
     "missing greeting",
     "the connection to the host was lost",
     "the character entered before the host's map arrived; leave and enter the game again",
-    "the host did not receive your character" };
+    "the host did not receive your character",
+    "there is already a character named %s in the game" };
 // Motivo en el cable | reason on the wire: "#<code>|<a>|<b>"
 static inline void dm_nx_wire(char *o, size_t n, int code, const char *a, const char *b) { snprintf(o, n, "#%d|%s|%s", code, a ? a : "", b ? b : ""); }
 // Del cable al texto (texto libre de versiones anteriores: tal cual) | wire to text (free text from older versions: as is)

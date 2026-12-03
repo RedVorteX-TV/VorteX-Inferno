@@ -14,7 +14,7 @@ Lo elegido en una pestaña se conserva al pasar a la otra. Con el multijugador a
 - **Crear partida**: el juego escucha en TCP 4000 y anuncia la partida en la red local (UDP 4001). La ayuda muestra tu IP local.
   - **Nombre de la partida** (hasta 24 caracteres; teclado en pantalla). Vacío: los demás ven «Partida de <personaje>».
   - **Nivel mínimo del personaje** (sin mínimo, 2, 5, 10 … 99). Lo comprueba el anfitrión con el `.d2s` que sube el invitado.
-  - **Máximo de jugadores**: de momento **2** (el puente lleva un invitado cada vez); el anuncio ya lleva `jugadores|máximo`.
+  - **Máximo de jugadores**: de **2 a 4** contándose a sí mismo (hasta 3 invitados a la vez, desde la 1.2.0); el anuncio lleva `jugadores|máximo`.
   - **Contraseña** (opcional) y **Recordar la contraseña** (por defecto no; si sí, va a `launcher.cfg` como `net_pass=`).
   - Se recuerdan en `launcher.cfg`: `net_name=`, `net_minlvl=`, `net_max=`, `net_keeppass=`.
 - **Unirse a una partida**: la lista de la red local aparece en la misma pestaña y se actualiza sola.
@@ -39,7 +39,7 @@ Lo elegido en una pestaña se conserva al pasar a la otra. Con el multijugador a
 | `DM_NET_HOST=<puerto>` | anfitrión | crear partida (4000) |
 | `DM_NET_NAME=<texto>` | anfitrión | nombre de la partida (UTF-8; se limpia: sin `\|` ni controles, máx. 24 caracteres). Vacía = sin nombre |
 | `DM_NET_MINLVL=<0-99>` | anfitrión | nivel mínimo (0 = ninguno) |
-| `DM_NET_MAX=<n>` | anfitrión | máximo de jugadores contándose a sí mismo; se limita a 2..`DM_NET_MAX_PLAYERS` (hoy 2) |
+| `DM_NET_MAX=<n>` | anfitrión | máximo de jugadores contándose a sí mismo; se limita a 2..`DM_NET_MAX_PLAYERS` (4) |
 | `DM_NET_PASS=<texto>` | los dos | anfitrión: contraseña de su partida (vacía = sin contraseña). Invitado: la que escribió el jugador |
 | `DM_NET_JOIN=<ip:puerto>` | invitado | unirse |
 | `DM_NET_ANNOUNCE=0` | anfitrión | no anunciar en la red local |
@@ -53,7 +53,7 @@ Lo elegido en una pestaña se conserva al pasar a la otra. Con el multijugador a
 | `DM_NET_TEST_SOCKBUF=<bytes>` | los dos | prueba: búferes del socket pequeños (para llenarlos enseguida) |
 
 Requisitos: misma versión del juego (`GAME_BUILD_ID`), del protocolo del puente (`DM_NET_PROTO`) y de **VorteX Inferno**
-(`DM_VORTEX_VERSION`). Un invitado cada vez (`DM_NET_MAX_PLAYERS` = 2 en `dm/host/dm_netproto.h`).
+(`DM_VORTEX_VERSION`). Hasta 3 invitados a la vez (`DM_NET_MAX_PLAYERS` = 4 en `dm/host/dm_netproto.h`; ver «Varios invitados»).
 
 ### Versión de VorteX Inferno
 
@@ -146,7 +146,7 @@ llamada (`sendmsg` con cabecera y datos; antes eran dos `send()`, y con `TCP_NOD
 127.0.0.1:4001. Texto ASCII sin fin de línea:
 `VXIN|proto|puerto|en_partida|elysium|lleno|personaje|plataforma|versión|nombre_partida|dificultad|nivel_mín|jugadores|máximo|contraseña`
 (el personaje y el nombre pueden ir vacíos). Los campos 10-15 son de la v4: dificultad `-1` = aún eligiendo (fuera de partida), 0/1/2;
-nivel mínimo 0 = ninguno; `jugadores` = 0 fuera de partida, 1 + invitado dentro; `lleno` = 1 si ya hay un invitado conectado o se
+nivel mínimo 0 = ninguno; `jugadores` = 0 fuera de partida, 1 + invitados dentro; `lleno` = 1 si ya hay máximo − 1 invitados conectados o se
 llegó al máximo; contraseña `0`/`1` (nunca la contraseña). Ejemplo: `VXIN|4|4000|1|0|0|Lucia|linux|1.1.1|Sala de Lucía|0|10|1|2|1`.
 Ocupa como mucho ~200 bytes: el que escucha debe leer al menos 400. Un lanzador de antes ignora los campos de más.
 Desde la 1.1.0 la etiqueta es `VXIN` (antes era otra; las versiones tienen que coincidir igualmente para jugar juntos).
@@ -302,6 +302,35 @@ Salir **guardando** no cambia: «Guardar y salir» guarda como siempre (también
 **Si vuelve a pasar:** antes de reiniciar, desde el modo escritorio o por SSH:
 `ps -eLo pid,tid,stat,wchan:32,comm | grep -i vortex`, `ss -tnp | grep vortex` y `cat /proc/<pid>/stack`. Y guardar el `boot.log`:
 con el vigilante, las líneas `vigilante:` dicen en qué se quedó cada hilo. Para cerrarlo sin reiniciar: `kill -9 <pid del juego>`.
+
+## Varios invitados (1.2.0)
+
+El anfitrión admite hasta `DM_NET_MAX − 1` invitados a la vez (`DM_NET_MAX_PLAYERS` = 4: el juego admite 8, pero el anfitrión es una
+portátil o un móvil y su subida manda a cada invitado todo lo de la partida). Todo lo que ya había para un invitado va ahora **por invitado**,
+en una ficha (`nb_peer` en `dm_netprobe.c`): socket y su cerrojo de envío, saludo, reto y contraseña, nivel mínimo (con su propia retención
+hasta ver el `.d2s`), nombre del personaje, id de cliente del juego, id de su unidad, autoguardado al recoger y sincronía de posición.
+El lado del invitado no cambia (sigue teniendo una sola conexión, con el anfitrión).
+
+- **Plazas.** El hilo que acepta ocupa una plaza libre y le da un **nº de cliente de transporte nuevo** (nunca se repite: también uno nuevo
+  en cada entrada a la partida por la misma conexión). Al cerrarse la conexión, el hilo que recibe deja en la cola `0xff 'L'` (si estaba
+  dentro: el servidor lo guarda y lo saca, como antes) y `0xff 'Z'`; el hilo principal suelta la plaza al procesar `'Z'`, que es lo último de
+  esa conexión. Los marcos internos llevan una marca (`internal`): un `'L'` / `'Z'` que llegue por la red no hace nada.
+- **Cada `.d2s` a su dueño.** El servidor serializa a todos (`0x5dd1d0(id, …)`); el anfitrión manda la copia (`0xff 'S'`) al invitado
+  cuyo personaje tiene **ese nombre** (+0x12b), nunca por posición. El id de cliente del juego de cada invitado sale de ahí; para los trozos
+  que no son `.d2s` se usa la regla de antes (el primer id es el anfitrión, uno nuevo es del único invitado aceptado que aún no tiene id).
+- **Nombres repetidos.** Dos personajes con el mismo nombre no pueden estar en la misma partida: el anfitrión rechaza la entrada
+  (`#15`, «ya hay un personaje llamado X en la partida»).
+- **Paquetes del servidor.** Lo que el servidor manda a un cliente de transporte sale por el socket de ese invitado. Los invitados se ven
+  entre ellos sin nada más: el servidor les manda las altas (`0x59`) de los demás como en una partida en red del juego.
+- **Registro:** «invitado conectado (cliente de transporte N, plaza P, k de máx invitados)», «plaza libre», y «jugadores en la partida: N»
+  cada vez que cambia el contador del servidor (`G+0x140`).
+
+**Probado en la Odin** (`~/d2r-vtest/quad.sh`: anfitriona Lucia + Kiara, Mira, Nadia; cada copia del juego en esta máquina usa ~1,6 GB y
+caben **3 a la vez**; con 4 la GPU se queda sin memoria, cosa de la prueba en un solo equipo): 3 jugadores dentro a la vez, contador del
+servidor 1→2→3→2→1; cada invitada recibe solo su `.d2s` y lo confirma; autoguardado al recoger por invitada; Kiara recibe el alta de Mira y
+Mira la de Kiara; una plaza liberada la ocupa la siguiente con un cliente de transporte nuevo (Nadia en la plaza de Kiara); con
+`DM_NET_MAX=2` la segunda invitada recibe «la partida está llena» y sigue sola. El cuarto jugador usa el mismo código (plaza 2) pero no se
+pudo meter dentro en un solo equipo.
 
 ## Pendiente
 

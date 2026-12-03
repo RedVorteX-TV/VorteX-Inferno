@@ -1239,7 +1239,7 @@ static void draw_main(SDL_Renderer *r, const rowref_t *rows, int nr, int cur, SD
             if (*g_mp_name) snprintf(vb, sizeof vb, "%s", g_mp_name); else { snprintf(vb, sizeof vb, "%s", g_es ? "(Partida de tu personaje)" : "(Your character's game)"); vc = dim; } break;
         case RK_MINLVL: snprintf(lb, sizeof lb, "%s", g_es ? "Nivel mínimo del personaje" : "Minimum character level");
             if (g_mp_minlvl) snprintf(vb, sizeof vb, "%d", g_mp_minlvl); else snprintf(vb, sizeof vb, "%s", g_es ? "Sin mínimo" : "No minimum"); break;
-        case RK_MAX: snprintf(lb, sizeof lb, "%s", g_es ? "Máximo de jugadores" : "Maximum players"); snprintf(vb, sizeof vb, g_es ? "%d (de momento, 2)" : "%d (for now, 2)", g_mp_max); break;
+        case RK_MAX: snprintf(lb, sizeof lb, "%s", g_es ? "Máximo de jugadores" : "Maximum players"); snprintf(vb, sizeof vb, "%d", g_mp_max); break;
         case RK_PASS: snprintf(lb, sizeof lb, "%s", g_es ? "Contraseña" : "Password"); arrows = 0;
             if (*g_mp_pass) { int k = 0; for (const char *p = g_mp_pass; *p && k < 32; k++) { utf8_next(&p); vb[k] = '*'; } vb[k] = 0; } else { snprintf(vb, sizeof vb, "%s", g_es ? "Sin contraseña" : "No password"); vc = dim; } break;
         case RK_KEEP: snprintf(lb, sizeof lb, "%s", g_es ? "Recordar la contraseña" : "Remember the password"); snprintf(vb, sizeof vb, "%s", g_mp_keep ? (g_es ? "Sí" : "Yes") : "No"); break;
@@ -1287,7 +1287,7 @@ static void draw_main(SDL_Renderer *r, const rowref_t *rows, int nr, int cur, SD
         break;
     case RK_NAME: snprintf(h, sizeof h, g_es ? "El nombre que verán los demás en su lista (hasta %d letras). A: escribir. Vacío: «Partida de» y tu personaje." : "The name others see in their list (up to %d letters). A: type. Empty: your character's name.", DM_NET_NAME_MAX); break;
     case RK_MINLVL: snprintf(h, sizeof h, "%s", g_es ? "Si el personaje de quien se une no llega a este nivel, no puede entrar. Lo comprueba tu partida." : "If the joining character is below this level it cannot enter. Your game checks it."); break;
-    case RK_MAX: snprintf(h, sizeof h, "%s", g_es ? "Contándote a ti. De momento el multijugador admite 2 jugadores: tú y un invitado." : "Including you. For now multiplayer supports 2 players: you and one guest."); break;
+    case RK_MAX: snprintf(h, sizeof h, "%s", g_es ? "Contándote a ti: de 2 a 4 jugadores (tú y hasta 3 invitados)." : "Including you: 2 to 4 players (you and up to 3 guests)."); break;
     case RK_PASS: snprintf(h, sizeof h, "%s", g_es ? "Opcional; A: escribirla (vacía = sin contraseña). Quien se una tendrá que ponerla. No viaja por la red: se comprueba con un reto." : "Optional; A: type it (empty = no password). Whoever joins must enter it. It never travels over the network: a challenge checks it."); break;
     case RK_KEEP: snprintf(h, sizeof h, "%s", g_es ? "Sí: se guarda en launcher.cfg en este equipo para la próxima vez." : "Yes: it is saved in launcher.cfg on this device for next time."); break;
     case RK_DIFF: snprintf(h, sizeof h, "%s", g_es ? "Solo las partidas de esa dificultad. Las que aún están eligiendo salen siempre." : "Only games at that difficulty. Games still choosing always show."); break;
