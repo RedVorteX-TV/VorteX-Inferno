@@ -105,7 +105,7 @@ static char g_cfg[1200];
 static char g_net_addr[64] = "192.168.1.2:4000";   // última dirección manual de «Unirse» | last manual address for "Join"
 // Pestaña Multijugador | Multiplayer tab. g_mp_mode: 0 solo, 1 crear partida, 2 unirse (no se recuerda: siempre empieza en solo)
 // Se recuerdan el nombre, el nivel mínimo y el máximo; la contraseña solo si el jugador lo pide (g_mp_keep). | name/min level/max are remembered
-static int g_tab, g_mp_mode, g_mp_minlvl, g_mp_max = DM_NET_MAX_PLAYERS, g_mp_keep, g_mp_diff;   // g_mp_diff: filtro 0 todas, 1 normal, 2 pesadilla, 3 infierno
+static int g_tab, g_mp_mode, g_mp_minlvl, g_mp_max = DM_NET_DEFAULT_PLAYERS, g_mp_keep, g_mp_diff;   // g_mp_diff: filtro 0 todas, 1 normal, 2 pesadilla, 3 infierno
 static char g_mp_name[4 * DM_NET_NAME_MAX + 1], g_mp_pass[4 * DM_NET_PASS_MAX + 1], g_mp_search[4 * DM_NET_NAME_MAX + 1];
 #ifdef VX_ONLINE
 // Online sin servidores: g_mp_public = abrir la partida a Internet (el puerto en el router, desde este equipo); g_net_code = lo último
@@ -979,7 +979,7 @@ static int disc_poll(void) {   // 1 si la lista cambió | 1 if the list changed
         m[k] = 0; netgame_t t = {0}; char *f[16]; int nf = 0; for (char *q = m; q && nf < 16; ) { f[nf++] = q; q = strchr(q, '|'); if (q) *q++ = 0; }   // campos vacíos cuentan (personaje sin nombre)
         if (nf < 6 || strcmp(f[0], "VXIN")) continue;
         t.proto = atoi(f[1]); t.port = atoi(f[2]); t.ingame = atoi(f[3]); t.ely = atoi(f[4]); t.busy = atoi(f[5]); if (nf > 6) snprintf(t.name, sizeof t.name, "%s", f[6]); if (nf > 7) snprintf(t.plat, sizeof t.plat, "%s", f[7]); if (nf > 8) snprintf(t.ver, sizeof t.ver, "%s", f[8]);
-        t.diff = -1; t.max = DM_NET_MAX_PLAYERS; t.players = t.ingame;
+        t.diff = -1; t.max = 2; t.players = t.ingame;   // anuncio sin esos campos (protocolo < 4): entonces el máximo era 2
         if (nf > 9) dm_net_clean_name(t.gname, sizeof t.gname, f[9], DM_NET_NAME_MAX); if (nf > 10) t.diff = atoi(f[10]); if (nf > 11) t.minlvl = atoi(f[11]);
         if (nf > 12) t.players = atoi(f[12]); if (nf > 13) t.max = atoi(f[13]); if (nf > 14) t.lock = atoi(f[14]) != 0;
         inet_ntop(AF_INET, &from.sin_addr, t.ip, sizeof t.ip); t.seen = SDL_GetTicks(); int lo = !strncmp(t.ip, "127.", 4), j;
@@ -1287,7 +1287,7 @@ static void draw_main(SDL_Renderer *r, const rowref_t *rows, int nr, int cur, SD
         break;
     case RK_NAME: snprintf(h, sizeof h, g_es ? "El nombre que verán los demás en su lista (hasta %d letras). A: escribir. Vacío: «Partida de» y tu personaje." : "The name others see in their list (up to %d letters). A: type. Empty: your character's name.", DM_NET_NAME_MAX); break;
     case RK_MINLVL: snprintf(h, sizeof h, "%s", g_es ? "Si el personaje de quien se une no llega a este nivel, no puede entrar. Lo comprueba tu partida." : "If the joining character is below this level it cannot enter. Your game checks it."); break;
-    case RK_MAX: snprintf(h, sizeof h, "%s", g_es ? "Contándote a ti: de 2 a 4 jugadores (tú y hasta 3 invitados)." : "Including you: 2 to 4 players (you and up to 3 guests)."); break;
+    case RK_MAX: snprintf(h, sizeof h, "%s", g_es ? "Contándote a ti: de 2 a 8 jugadores. Más de 4 puede ir lento si tu equipo no es potente." : "Including you: 2 to 8 players. More than 4 may run slowly if your device is not powerful."); break;
     case RK_PASS: snprintf(h, sizeof h, "%s", g_es ? "Opcional; A: escribirla (vacía = sin contraseña). Quien se una tendrá que ponerla. No viaja por la red: se comprueba con un reto." : "Optional; A: type it (empty = no password). Whoever joins must enter it. It never travels over the network: a challenge checks it."); break;
     case RK_KEEP: snprintf(h, sizeof h, "%s", g_es ? "Sí: se guarda en launcher.cfg en este equipo para la próxima vez." : "Yes: it is saved in launcher.cfg on this device for next time."); break;
     case RK_DIFF: snprintf(h, sizeof h, "%s", g_es ? "Solo las partidas de esa dificultad. Las que aún están eligiendo salen siempre." : "Only games at that difficulty. Games still choosing always show."); break;

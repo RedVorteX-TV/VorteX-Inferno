@@ -205,7 +205,7 @@ static np_frame *g_nb_sb_h, *g_nb_sb_t; static uint32_t g_nb_sb_size, g_nb_sb_go
 static const char *g_nb_local_x;     // invitado: rechazo decidido aquí (no por el anfitrión), pendiente para el bombeo
 enum { NB_D2S_SEED = 0x9b, NB_D2S_CKS = 0x0c };
 // Opciones de la partida (anfitrión): DM_NET_NAME, DM_NET_PASS, DM_NET_MINLVL, DM_NET_MAX (las pone el launcher) | game options (host)
-static char g_nb_gname[4 * DM_NET_NAME_MAX + 1], g_nb_pass[4 * DM_NET_PASS_MAX + 1]; static int g_nb_minlvl, g_nb_max = DM_NET_MAX_PLAYERS;
+static char g_nb_gname[4 * DM_NET_NAME_MAX + 1], g_nb_pass[4 * DM_NET_PASS_MAX + 1]; static int g_nb_minlvl, g_nb_max = DM_NET_DEFAULT_PLAYERS;
 static volatile int g_nb_diff = -1;  // anfitrión: dificultad de su partida (S2C 0x01, byte 1: 0 normal, 1 pesadilla, 2 infierno); -1 = aún no está en partida
 static int nb_es(void) { int g = dm_lang_group(); return g == DM_LG_ES || g == DM_LG_MX; }   // textos del puente: español o inglés | bridge texts: Spanish or English
 // Intentos fallidos de contraseña por IP (anfitrión): a partir del 3.º seguido hay que esperar 5, 10, 20, 40 y 60 s | failed password attempts per IP
@@ -501,7 +501,7 @@ static void nb_start(void) {
         const char *e = getenv("DM_NET_NAME"); if (e) dm_net_clean_name(g_nb_gname, sizeof g_nb_gname, e, DM_NET_NAME_MAX);
         e = getenv("DM_NET_PASS"); if (e) snprintf(g_nb_pass, sizeof g_nb_pass, "%s", e);
         e = getenv("DM_NET_MINLVL"); g_nb_minlvl = e ? atoi(e) : 0; if (g_nb_minlvl < 0 || g_nb_minlvl > 99) g_nb_minlvl = 0;
-        e = getenv("DM_NET_MAX"); g_nb_max = e ? atoi(e) : DM_NET_MAX_PLAYERS; if (g_nb_max < 2) g_nb_max = 2; if (g_nb_max > DM_NET_MAX_PLAYERS) g_nb_max = DM_NET_MAX_PLAYERS;
+        e = getenv("DM_NET_MAX"); g_nb_max = e ? atoi(e) : DM_NET_DEFAULT_PLAYERS; if (g_nb_max < 2) g_nb_max = 2; if (g_nb_max > DM_NET_MAX_PLAYERS) g_nb_max = DM_NET_MAX_PLAYERS;
         char m[200]; snprintf(m, sizeof m, "«%s», nivel mínimo %d, máximo %d jugadores, %s", g_nb_gname[0] ? g_nb_gname : "(sin nombre)", g_nb_minlvl, g_nb_max, g_nb_pass[0] ? "con contraseña" : "sin contraseña");
         nb_log("anfitrión: partida", m);
         g_nb_mode = 1; g_nb_port = atoi(h); pthread_create(&t, NULL, nb_listen, (void *)(intptr_t)atoi(h)); pthread_detach(t);

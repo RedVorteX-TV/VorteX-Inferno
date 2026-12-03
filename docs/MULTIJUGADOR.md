@@ -14,7 +14,7 @@ Lo elegido en una pestaña se conserva al pasar a la otra. Con el multijugador a
 - **Crear partida**: el juego escucha en TCP 4000 y anuncia la partida en la red local (UDP 4001). La ayuda muestra tu IP local.
   - **Nombre de la partida** (hasta 24 caracteres; teclado en pantalla). Vacío: los demás ven «Partida de <personaje>».
   - **Nivel mínimo del personaje** (sin mínimo, 2, 5, 10 … 99). Lo comprueba el anfitrión con el `.d2s` que sube el invitado.
-  - **Máximo de jugadores**: de **2 a 4** contándose a sí mismo (hasta 3 invitados a la vez, desde la 1.2.0); el anuncio lleva `jugadores|máximo`.
+  - **Máximo de jugadores**: de **2 a 8** contándose a sí mismo (hasta 7 invitados a la vez, desde la 1.2.0); **4 por defecto**. Más de 4 puede ir lento si el equipo del anfitrión no es potente; el anuncio lleva `jugadores|máximo`.
   - **Contraseña** (opcional) y **Recordar la contraseña** (por defecto no; si sí, va a `launcher.cfg` como `net_pass=`).
   - Se recuerdan en `launcher.cfg`: `net_name=`, `net_minlvl=`, `net_max=`, `net_keeppass=`.
 - **Unirse a una partida**: la lista de la red local aparece en la misma pestaña y se actualiza sola.
@@ -39,7 +39,7 @@ Lo elegido en una pestaña se conserva al pasar a la otra. Con el multijugador a
 | `DM_NET_HOST=<puerto>` | anfitrión | crear partida (4000) |
 | `DM_NET_NAME=<texto>` | anfitrión | nombre de la partida (UTF-8; se limpia: sin `\|` ni controles, máx. 24 caracteres). Vacía = sin nombre |
 | `DM_NET_MINLVL=<0-99>` | anfitrión | nivel mínimo (0 = ninguno) |
-| `DM_NET_MAX=<n>` | anfitrión | máximo de jugadores contándose a sí mismo; se limita a 2..`DM_NET_MAX_PLAYERS` (4) |
+| `DM_NET_MAX=<n>` | anfitrión | máximo de jugadores contándose a sí mismo; se limita a 2..`DM_NET_MAX_PLAYERS` (8); sin ella, `DM_NET_DEFAULT_PLAYERS` (4) |
 | `DM_NET_PASS=<texto>` | los dos | anfitrión: contraseña de su partida (vacía = sin contraseña). Invitado: la que escribió el jugador |
 | `DM_NET_JOIN=<ip:puerto>` | invitado | unirse |
 | `DM_NET_ANNOUNCE=0` | anfitrión | no anunciar en la red local |
@@ -53,7 +53,7 @@ Lo elegido en una pestaña se conserva al pasar a la otra. Con el multijugador a
 | `DM_NET_TEST_SOCKBUF=<bytes>` | los dos | prueba: búferes del socket pequeños (para llenarlos enseguida) |
 
 Requisitos: misma versión del juego (`GAME_BUILD_ID`), del protocolo del puente (`DM_NET_PROTO`) y de **VorteX Inferno**
-(`DM_VORTEX_VERSION`). Hasta 3 invitados a la vez (`DM_NET_MAX_PLAYERS` = 4 en `dm/host/dm_netproto.h`; ver «Varios invitados»).
+(`DM_VORTEX_VERSION`). Hasta 7 invitados a la vez (`DM_NET_MAX_PLAYERS` = 8, por defecto `DM_NET_DEFAULT_PLAYERS` = 4, en `dm/host/dm_netproto.h`; ver «Varios invitados»).
 
 ### Versión de VorteX Inferno
 
@@ -305,8 +305,10 @@ con el vigilante, las líneas `vigilante:` dicen en qué se quedó cada hilo. Pa
 
 ## Varios invitados (1.2.0)
 
-El anfitrión admite hasta `DM_NET_MAX − 1` invitados a la vez (`DM_NET_MAX_PLAYERS` = 4: el juego admite 8, pero el anfitrión es una
-portátil o un móvil y su subida manda a cada invitado todo lo de la partida). Todo lo que ya había para un invitado va ahora **por invitado**,
+El anfitrión admite hasta `DM_NET_MAX − 1` invitados a la vez: de 2 a 8 jugadores como el juego (`DM_NET_MAX_PLAYERS` = 8), **4 por
+defecto** (`DM_NET_DEFAULT_PLAYERS`). Con más de 4, el equipo del anfitrión mueve el servidor de todos (jugadores en zonas distintas a la
+vez) además de su propia partida, y su subida manda a cada invitado todo lo de la partida (medido en el campamento: ~17 KB por invitado y
+minuto; en combate bastante más, del orden de decenas de KB/s): el launcher avisa de que puede ir lento si el equipo no es potente. Todo lo que ya había para un invitado va ahora **por invitado**,
 en una ficha (`nb_peer` en `dm_netprobe.c`): socket y su cerrojo de envío, saludo, reto y contraseña, nivel mínimo (con su propia retención
 hasta ver el `.d2s`), nombre del personaje, id de cliente del juego, id de su unidad, autoguardado al recoger y sincronía de posición.
 El lado del invitado no cambia (sigue teniendo una sola conexión, con el anfitrión).

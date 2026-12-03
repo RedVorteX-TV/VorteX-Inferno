@@ -14,9 +14,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-// Jugadores por partida contando al anfitrión: hasta 3 invitados a la vez (el juego admite 8; se deja en 4 por la subida del anfitrión,
-// que manda a cada invitado todo lo de la partida, y porque el anfitrión es una portátil o un móvil). | Players per game, host included.
-#define DM_NET_MAX_PLAYERS 4
+// Jugadores por partida contando al anfitrión: hasta 8, como el juego (7 invitados a la vez). Por defecto 4: con más, el equipo del
+// anfitrión mueve el servidor de todos (zonas distintas a la vez) además de su partida, y su subida manda a cada invitado todo lo de la partida.
+// Players per game, host included: up to 8 like the game; 4 by default (beyond that the host's device must be powerful).
+#define DM_NET_MAX_PLAYERS 8
+#define DM_NET_DEFAULT_PLAYERS 4
 #define DM_NET_NAME_MAX 24          // caracteres del nombre de la partida | game-name characters
 #define DM_NET_PASS_MAX 32          // caracteres de la contraseña | password characters
 #define DM_NET_NONCE 16
