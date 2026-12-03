@@ -61,7 +61,9 @@ if ! in_box; then
   if command -v distrobox >/dev/null && ! distrobox list 2>/dev/null | grep -qw "$BOX" && distrobox list 2>/dev/null | grep -qw d2r; then
     if command -v podman >/dev/null && { podman stop -t 5 d2r >/dev/null 2>&1; podman rename d2r "$BOX" >> "$LOG" 2>&1; }; then
       echo "  contenedor d2r → $BOX" | tee -a "$LOG"
-      rm -f "$HOME/.local/share/applications/d2r.desktop"; distrobox generate-entry "$BOX" >> "$LOG" 2>&1 || true
+      # su acceso «terminal del contenedor» se quita y no se crea otro: vortex-inferno.desktop es el del juego (paso 6)
+      # its "container terminal" menu entry is removed and not recreated: vortex-inferno.desktop is the game's (step 6)
+      rm -f "$HOME/.local/share/applications/d2r.desktop"
     else BOX=d2r; fi
   elif command -v toolbox >/dev/null && ! command -v distrobox >/dev/null && ! toolbox list -c 2>/dev/null | grep -qw "$BOX" && toolbox list -c 2>/dev/null | grep -qw d2r; then
     { command -v podman >/dev/null && podman stop -t 5 d2r >/dev/null 2>&1; podman rename d2r "$BOX" >> "$LOG" 2>&1; } || BOX=d2r
@@ -128,7 +130,7 @@ if ! in_box && [ -z "${VORTEX_NO_BOX:-}" ]; then
   if command -v distrobox >/dev/null; then
     if ! distrobox list 2>/dev/null | grep -qw "$BOX"; then
       say "Creando el contenedor distrobox '$BOX' (Fedora $FEDORA, solo la primera vez, unos minutos)"
-      distrobox create -Y -n "$BOX" -i "registry.fedoraproject.org/fedora-toolbox:$FEDORA" >> "$LOG" 2>&1 || die "no se pudo crear el contenedor"
+      distrobox create -Y --no-entry -n "$BOX" -i "registry.fedoraproject.org/fedora-toolbox:$FEDORA" >> "$LOG" 2>&1 || die "no se pudo crear el contenedor"
     fi
     exec distrobox enter "$BOX" -- bash "$SELF" "${ARGS[@]}"
   elif command -v toolbox >/dev/null; then
