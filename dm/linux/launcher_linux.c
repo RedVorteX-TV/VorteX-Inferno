@@ -930,12 +930,23 @@ static int addr_edit(SDL_Renderer *r) {
 }
 // Devuelve 1 con DM_NET_JOIN puesto, 0 = volver a las opciones | returns 1 with DM_NET_JOIN set, 0 = back to the options
 static int join_ui(SDL_Renderer *r) {
-    int s = socket(AF_INET, SOCK_DGRAM, 0), one = 1; netgame_t g[8]; int ng = 0, cur = 0, stick = 0, res = -1; Uint32 st = 0;
-    if (s >= 0) { setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one); struct sockaddr_in a = {.sin_family = AF_INET, .sin_port = htons(4001), .sin_addr.s_addr = htonl(INADDR_ANY)};
+    int s = socket(AF_INET, SOCK_DGRAM, 0), one = 1; netgame_t g[8]; int ng = 0, cur = 0, stick = 0, res = -1; Uint32 st = 0, tq = 0;
+    if (s >= 0) { setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one); setsockopt(s, SOL_SOCKET, SO_BROADCAST, &one, sizeof one);
+        struct sockaddr_in a = {.sin_family = AF_INET, .sin_port = htons(4001), .sin_addr.s_addr = htonl(INADDR_ANY)};
         if (bind(s, (struct sockaddr *)&a, sizeof a)) { LOG("launcher: no puedo escuchar anuncios en el puerto 4001 (errno %d)", errno); close(s); s = -1; } else fcntl(s, F_SETFL, O_NONBLOCK); }
     const SDL_Color gold = {212, 162, 76, 255}, white = {235, 228, 214, 255}, grey = {150, 140, 128, 255}, dim = {110, 100, 90, 255};
     while (res < 0) {
         char m[160]; struct sockaddr_in from; socklen_t fl = sizeof from; ssize_t k;
+        // Pregunta «VXIN?» cada segundo (difusión a 255.255.255.255 y a la de cada interfaz): los anfitriones contestan con su anuncio
+        // directamente a esta IP y puerto, que no se pierde como la difusión (docs/MULTIJUGADOR.md). | "VXIN?" query every second; hosts reply unicast
+        if (s >= 0 && SDL_GetTicks() - tq >= 1000) { tq = SDL_GetTicks();
+            struct sockaddr_in d = {.sin_family = AF_INET, .sin_port = htons(4001), .sin_addr.s_addr = htonl(INADDR_BROADCAST)};
+            sendto(s, "VXIN?", 5, 0, (struct sockaddr *)&d, sizeof d); d.sin_addr.s_addr = htonl(INADDR_LOOPBACK); sendto(s, "VXIN?", 5, 0, (struct sockaddr *)&d, sizeof d);
+            struct ifaddrs *ifs = NULL;
+            if (!getifaddrs(&ifs)) { for (struct ifaddrs *i = ifs; i; i = i->ifa_next) {
+                    if (!i->ifa_addr || i->ifa_addr->sa_family != AF_INET || !(i->ifa_flags & IFF_UP) || (i->ifa_flags & IFF_LOOPBACK) || !(i->ifa_flags & IFF_BROADCAST) || !i->ifa_broadaddr) continue;
+                    d.sin_addr = ((struct sockaddr_in *)i->ifa_broadaddr)->sin_addr; sendto(s, "VXIN?", 5, 0, (struct sockaddr *)&d, sizeof d); }
+                freeifaddrs(ifs); } }
         while (s >= 0 && (k = recvfrom(s, m, sizeof m - 1, 0, (struct sockaddr *)&from, &fl)) > 0) {
             m[k] = 0; netgame_t t = {0}; char *f[9]; int nf = 0; for (char *q = m; q && nf < 9; ) { f[nf++] = q; q = strchr(q, '|'); if (q) *q++ = 0; }   // campos vacíos cuentan (personaje sin nombre)
             if (nf < 6 || strcmp(f[0], "VXIN")) continue;
@@ -943,7 +954,9 @@ static int join_ui(SDL_Renderer *r) {
             inet_ntop(AF_INET, &from.sin_addr, t.ip, sizeof t.ip); t.seen = SDL_GetTicks(); int lo = !strncmp(t.ip, "127.", 4), j;
             for (j = 0; j < ng; j++) if (g[j].port == t.port && !strcmp(g[j].name, t.name) && (!strcmp(g[j].ip, t.ip) || lo || !strncmp(g[j].ip, "127.", 4))) break;   // la misma partida por bucle y por la red: una sola fila, con la IP de red
             if (j < ng) { if (lo && strncmp(g[j].ip, "127.", 4)) snprintf(t.ip, sizeof t.ip, "%s", g[j].ip); g[j] = t; } else if (ng < 8) g[ng++] = t; }
-        for (int j = 0; j < ng; j++) if (SDL_GetTicks() - g[j].seen > 10000) { g[j] = g[--ng]; j--; }   // 10 s sin anuncio (igual que Android) | 10 s without an announcement (same as Android)
+        // dejó de anunciarse: 10 s sin oírla (el anuncio sale cada segundo; con 4 s, cuatro paquetes perdidos la hacían parpadear). Android usa lo mismo.
+        // stopped announcing: 10 s without hearing it (with 4 s, four lost packets made it flicker). Android uses the same value.
+        for (int j = 0; j < ng; j++) if (SDL_GetTicks() - g[j].seen > 10000) { g[j] = g[--ng]; j--; }
         int nrow = ng + 2; if (cur >= nrow) cur = nrow - 1;
         SDL_SetRenderDrawColor(r, 18, 10, 9, 255); SDL_RenderClear(r);
         SDL_SetRenderDrawColor(r, 60, 14, 12, 255); SDL_Rect band = {0, 0, LW, 112}; SDL_RenderFillRect(r, &band);

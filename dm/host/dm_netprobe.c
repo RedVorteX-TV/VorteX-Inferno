@@ -113,6 +113,8 @@ void dm_netprobe_pump(uint8_t *b) {
 #include "dm_vortex_version.h"
 #include <ifaddrs.h>
 #include <net/if.h>
+#include <sys/uio.h>
+#include <sys/select.h>
 // ---- Saludo (protocolo NB_PROTO; igual en Linux y Android: solo código común y constantes del juego) ----
 //  invitado → 'H' {u8 proto, char juego[40], char port[32], char plataforma[16]}   al conectar (port = DM_VORTEX_VERSION: tiene que coincidir)
 //  anfitrión → 'W' {u8 proto, u8 en_partida, u8 elysium, char nombre[16]}        o 'X' "motivo" y corta
@@ -134,7 +136,7 @@ void dm_netprobe_pump(uint8_t *b) {
 #define NB_PICK_MIN 2.0
 #define NB_PORT DM_VORTEX_VERSION   // versión de VorteX Inferno (dm_vortex_version.h): se exige igual, como NB_PROTO y el juego
 
-typedef struct np_frame { struct np_frame *next; uint32_t len; uint8_t data[]; } np_frame;
+typedef struct np_frame { struct np_frame *next; double at; uint32_t len; uint8_t data[]; } np_frame;   // at = llegada (CLOCK_MONOTONIC, s)
 static char g_nb_peer[17]; static int g_nb_mode; static int g_nb_peer_left; static int g_nb_peer_id; static int g_nb_host_id = -1; static double g_nb_pick_due[2], g_nb_pick_last[2];            // 0 nada, 1 anfitrión, 2 invitado
 static int g_nb_fd = -1;         // socket conectado
 static uint32_t g_nb_cid = 1;
@@ -150,19 +152,46 @@ static int g_nb_host_ely = -1;       // invitado: modo de la partida del anfitri
 static int g_nb_hs;                  // anfitrión: 0 sin saludo, 1 saludo válido, 2 invitado aceptado
 static np_frame *g_nb_hold_h, *g_nb_hold_t, *g_nb_loc_h, *g_nb_loc_t;   // invitado: C2S retenido / S2C local retenido (hilo principal)
 static uint8_t g_nb_jd2s[0x200]; static uint32_t g_nb_jd2s_n; static int g_nb_jsent;
-static np_frame *nb_frame(const uint8_t *p, uint32_t n) { np_frame *f = malloc(sizeof *f + n); if (f) { f->next = NULL; f->len = n; memcpy(f->data, p, n); } return f; }
+static np_frame *nb_frame(const uint8_t *p, uint32_t n) { np_frame *f = malloc(sizeof *f + n); if (f) { f->next = NULL; f->at = 0; f->len = n; memcpy(f->data, p, n); } return f; }
 static void nb_push(np_frame **h, np_frame **t, np_frame *f) { if (!f) return; if (*t) (*t)->next = f; else *h = f; *t = f; }
 static void nb_free_list(np_frame **h, np_frame **t) { for (np_frame *f = *h, *n; f; f = n) { n = f->next; free(f); } *h = *t = NULL; }
 
 static void nb_log(const char *fmt, const char *s) { LOG("[netbridge] %s %s", fmt, s ? s : ""); if (g_np) { pthread_mutex_lock(&g_np_lk); fprintf(g_np, "{\"nb\":\"%s %s\"}\n", fmt, s ? s : ""); fflush(g_np); pthread_mutex_unlock(&g_np_lk); } }
 static int nb_readn(int fd, void *p, size_t n) { uint8_t *b = p; while (n) { ssize_t r = recv(fd, b, n, 0); if (r <= 0) { if (r < 0 && errno == EINTR) continue; return -1; } b += r; n -= (size_t)r; } return 0; }
+static double nb_now(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return ts.tv_sec + ts.tv_nsec / 1e9; }
+// Cabecera y datos en UNA sola llamada (sendmsg con dos trozos): con TCP_NODELAY, dos send() salían como dos paquetes por mensaje
+// (el doble de paquetes y de tiempo de antena en la wifi). Mismo formato en el socket: u32 longitud (LE) + bytes.
+// Header and payload in ONE call (sendmsg, two iovecs): with TCP_NODELAY two send() calls went out as two packets per message.
 static void nb_send(const uint8_t *p, uint32_t len) {
     int fd = g_nb_fd; if (fd < 0 || !len) return;
     pthread_mutex_lock(&g_nb_wlk);
     uint8_t hdr[4] = {len & 0xff, len >> 8 & 0xff, len >> 16 & 0xff, len >> 24 & 0xff};
-    if (send(fd, hdr, 4, MSG_NOSIGNAL) != 4 || send(fd, p, len, MSG_NOSIGNAL) != (ssize_t)len) { nb_log("error al enviar; corto", NULL); close(fd); g_nb_fd = -1; }
+    struct iovec iov[2] = {{hdr, 4}, {(void *)p, len}}; struct msghdr mh = {.msg_iov = iov, .msg_iovlen = 2}; int bad = 0;
+    while (mh.msg_iovlen) {
+        ssize_t w = sendmsg(fd, &mh, MSG_NOSIGNAL); if (w < 0) { if (errno == EINTR) continue; bad = 1; break; }
+        while (mh.msg_iovlen && (size_t)w >= mh.msg_iov[0].iov_len) { w -= (ssize_t)mh.msg_iov[0].iov_len; mh.msg_iov++; mh.msg_iovlen--; }   // envío parcial: seguir donde se quedó
+        if (mh.msg_iovlen) { mh.msg_iov[0].iov_base = (uint8_t *)mh.msg_iov[0].iov_base + w; mh.msg_iov[0].iov_len -= (size_t)w; }
+    }
+    if (bad) { nb_log("error al enviar; corto", NULL); close(fd); g_nb_fd = -1; }
     else g_nb_out++;
     pthread_mutex_unlock(&g_nb_wlk);
+}
+// ---- Ping (marco de control 0xff 'P' {u8 respuesta, u64 t_ns}): cada segundo cada lado manda uno y el otro lo devuelve al momento desde
+//      su hilo de recepción (sin pasar por la cola del juego), así el tiempo medido es solo el de la red. Cada 5 s se registra mín / media / máx.
+//      Un otro lado sin ping (versiones anteriores) lo ignora: los marcos de control desconocidos no hacen nada.
+//      Ping: every second each side sends one, the other echoes it at once from its receive thread; min / mean / max logged every 5 s.
+static pthread_mutex_t g_nb_stlk = PTHREAD_MUTEX_INITIALIZER;
+static double g_nb_rtt_min = 1e9, g_nb_rtt_max, g_nb_rtt_sum; static int g_nb_rtt_n;
+static void nb_ping_send(int reply, uint64_t t) {
+    uint8_t m[11] = {0xff, 'P', (uint8_t)reply}; for (int i = 0; i < 8; i++) m[3 + i] = (uint8_t)(t >> (8 * i)); nb_send(m, sizeof m);
+}
+static int nb_ping_rx(const uint8_t *d, uint32_t n) {   // hilo de recepción: 1 si era un ping (ya atendido)
+    if (n != 11 || d[0] != 0xff || d[1] != 'P') return 0;
+    uint64_t t = 0; for (int i = 0; i < 8; i++) t |= (uint64_t)d[3 + i] << (8 * i);
+    if (!d[2]) { nb_ping_send(1, t); return 1; }
+    double ms = (nb_now() * 1e9 - (double)t) / 1e6; if (ms < 0 || ms > 60000) return 1;
+    pthread_mutex_lock(&g_nb_stlk); if (ms < g_nb_rtt_min) g_nb_rtt_min = ms; if (ms > g_nb_rtt_max) g_nb_rtt_max = ms; g_nb_rtt_sum += ms; g_nb_rtt_n++; pthread_mutex_unlock(&g_nb_stlk);
+    return 1;
 }
 static void *nb_rx(void *arg) {
     (void)arg;
@@ -173,6 +202,8 @@ static void *nb_rx(void *arg) {
         if (!len || len > 0x10000) { nb_log("marco inválido; corto", NULL); break; }
         np_frame *f = malloc(sizeof *f + len); if (!f) break; f->next = NULL; f->len = len;
         if (nb_readn(fd, f->data, len)) { free(f); break; }
+        if (nb_ping_rx(f->data, len)) { free(f); continue; }
+        f->at = nb_now();
         pthread_mutex_lock(&g_nb_qlk); if (g_nb_qt) g_nb_qt->next = f; else g_nb_qh = f; g_nb_qt = f; pthread_mutex_unlock(&g_nb_qlk);
     }
     nb_log("conexión cerrada", NULL); if (g_nb_fd >= 0) { close(g_nb_fd); g_nb_fd = -1; }
@@ -213,15 +244,33 @@ static void *nb_connect(void *arg) {
     nb_log("no pude conectar con el anfitrión", (const char *)arg); return NULL;
 }
 // ---- Anuncio en la red local (anfitrión): cada segundo un datagrama UDP a la difusión 255.255.255.255:NB_DISC_PORT (y a 127.0.0.1 para pruebas en el mismo equipo)
-//      «VXIN|proto|puerto|en_partida|elysium|lleno|personaje|plataforma|versión» (versión = DM_VORTEX_VERSION). El lanzador (y en el futuro la app de Android) lo escucha para listar partidas.
+//      «VXIN|proto|puerto|en_partida|elysium|lleno|personaje|plataforma|versión» (versión = DM_VORTEX_VERSION). Los launchers (Linux y Android) lo escuchan para listar partidas.
+//      Preguntar y responder: el anfitrión también escucha en NB_DISC_PORT; a cada pregunta «VXIN?» que llegue contesta con el mismo anuncio
+//      DIRECTAMENTE a la IP y puerto de quien preguntó (unicast). La difusión se pierde a ratos en wifi (ahorro de energía, filtros de Android);
+//      la respuesta directa no, y llega al momento. Ver docs/MULTIJUGADOR.md. | Query/response: a "VXIN?" query gets the same announce, unicast.
 #define NB_DISC_PORT 4001
 static pthread_mutex_t g_nb_annlk = PTHREAD_MUTEX_INITIALIZER; static char g_nb_ann_name[17]; static int g_nb_ann_ingame, g_nb_ann_ely, g_nb_port = 4000;
+static double nb_proc_age(void) {   // segundos desde que arrancó este proceso (para medir cuánto tarda el primer anuncio) | seconds since this process started
+    FILE *f = fopen("/proc/self/stat", "r"); if (!f) return -1; char buf[1024]; size_t k = fread(buf, 1, sizeof buf - 1, f); fclose(f); buf[k] = 0;
+    char *p = strrchr(buf, ')'); if (!p) return -1; unsigned long long st = 0; int fld = 2;   // campo 22 = starttime (tics desde el arranque)
+    for (char *q = p + 1; *q && fld < 22; q++) if (*q == ' ') { fld++; if (fld == 22) st = strtoull(q + 1, NULL, 10); }
+    struct timespec ts; clock_gettime(CLOCK_BOOTTIME, &ts); long hz = sysconf(_SC_CLK_TCK); return hz > 0 ? ts.tv_sec + ts.tv_nsec / 1e9 - (double)st / hz : -1;
+}
+static void nb_ann_msg(char *m, size_t n) {
+    pthread_mutex_lock(&g_nb_annlk);
+    snprintf(m, n, "VXIN|%d|%d|%d|%d|%d|%s|%s|%s", NB_PROTO, g_nb_port, g_nb_ann_ingame, g_nb_ann_ely, g_nb_fd >= 0, g_nb_ann_name, NB_PLAT, NB_PORT); pthread_mutex_unlock(&g_nb_annlk);
+}
 static void *nb_announce(void *arg) {
     (void)arg; int s = socket(AF_INET, SOCK_DGRAM, 0), one = 1; if (s < 0) return NULL; setsockopt(s, SOL_SOCKET, SO_BROADCAST, &one, sizeof one);
     struct sockaddr_in bc = {.sin_family = AF_INET, .sin_port = htons(NB_DISC_PORT), .sin_addr.s_addr = htonl(INADDR_BROADCAST)}, lo = bc; lo.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    for (;;) { char m[128]; pthread_mutex_lock(&g_nb_annlk);
-        snprintf(m, sizeof m, "VXIN|%d|%d|%d|%d|%d|%s|%s|%s", NB_PROTO, g_nb_port, g_nb_ann_ingame, g_nb_ann_ely, g_nb_fd >= 0, g_nb_ann_name, NB_PLAT, NB_PORT); pthread_mutex_unlock(&g_nb_annlk);
+    // escuchar preguntas en NB_DISC_PORT (compartido con un launcher en el mismo equipo: SO_REUSEADDR); si no se puede, solo se anuncia
+    setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+    struct sockaddr_in any = {.sin_family = AF_INET, .sin_port = htons(NB_DISC_PORT), .sin_addr.s_addr = htonl(INADDR_ANY)};
+    int qok = !bind(s, (struct sockaddr *)&any, sizeof any); if (!qok) nb_log("anuncio: no puedo escuchar preguntas en el puerto 4001 (solo difusión)", NULL);
+    int first = 1; unsigned nq = 0; double tq = nb_now();
+    for (;;) { char m[128]; nb_ann_msg(m, sizeof m);
         sendto(s, m, strlen(m), 0, (struct sockaddr *)&bc, sizeof bc); sendto(s, m, strlen(m), 0, (struct sockaddr *)&lo, sizeof lo);
+        if (first) { first = 0; char t[64]; snprintf(t, sizeof t, "%.1f s después de arrancar el proceso", nb_proc_age()); nb_log("anuncio: primer envío", t); }
         // 255.255.255.255 solo sale por la interfaz de la ruta por defecto: con Tailscale / ZeroTier / contenedores (podman, distrobox) o
         // datos móviles esa no es la wifi, y los demás no ven la partida. Así que además se envía a la difusión de CADA interfaz IPv4 activa.
         // 255.255.255.255 only leaves through the default-route interface: with Tailscale / ZeroTier / containers or mobile data that is not
@@ -238,7 +287,19 @@ static void *nb_announce(void *arg) {
             }
             freeifaddrs(ifs);
         }
-        sleep(1); }
+        // hasta el próximo anuncio (1 s): contestar las preguntas que lleguen | until the next announce: answer incoming queries
+        double until = nb_now() + 1.0;
+        for (;;) {
+            double left = until - nb_now(); if (left <= 0) break;
+            if (!qok) { usleep((useconds_t)(left * 1e6)); break; }
+            fd_set rs; FD_ZERO(&rs); FD_SET(s, &rs); struct timeval tv = {(time_t)left, (suseconds_t)((left - (time_t)left) * 1e6)};
+            if (select(s + 1, &rs, NULL, NULL, &tv) <= 0) continue;
+            char q[64]; struct sockaddr_in from; socklen_t fl = sizeof from; ssize_t k = recvfrom(s, q, sizeof q - 1, 0, (struct sockaddr *)&from, &fl);
+            if (k < 5 || memcmp(q, "VXIN?", 5)) continue;   // nuestros propios anuncios y los de otros anfitriones también llegan aquí: se ignoran
+            nb_ann_msg(m, sizeof m); sendto(s, m, strlen(m), 0, (struct sockaddr *)&from, sizeof from); nq++;
+            if (nb_now() - tq >= 30) { char ip[32], t[64]; inet_ntop(AF_INET, &from.sin_addr, ip, sizeof ip); snprintf(t, sizeof t, "%u en 30 s (última de %s)", nq, ip); nb_log("anuncio: preguntas contestadas", t); nq = 0; tq = nb_now(); }
+        }
+    }
     return NULL;
 }
 static void nb_start(void) {
@@ -355,7 +416,32 @@ static void nb_join_ctl(uint8_t *b, const uint8_t *d, uint32_t n) {   // invitad
 // Hilo principal del juego, cada fotograma: entrega lo que llegó por la red
 static void nb_pump(uint8_t *b) {
     if (!g_nb_mode) return;
-    np_frame *f; pthread_mutex_lock(&g_nb_qlk); f = g_nb_qh; g_nb_qh = g_nb_qt = NULL; pthread_mutex_unlock(&g_nb_qlk);
+    // prueba: DM_NET_TEST_DELAY_MS=<ms>[:<variación ms>] retrasa la entrega de lo recibido (simula la latencia de una wifi; el ping no la incluye)
+    // test: DM_NET_TEST_DELAY_MS=<ms>[:<jitter ms>] delays delivery of what was received (simulates Wi-Fi latency; the ping does not include it)
+    static double dly = -1, jit; if (dly < 0) { const char *e = getenv("DM_NET_TEST_DELAY_MS"); dly = e ? atof(e) / 1000 : 0; const char *c = e ? strchr(e, ':') : NULL; jit = c ? atof(c + 1) / 1000 : 0;
+        if (e) { char m[64]; snprintf(m, sizeof m, "%.0f ms ± %.0f ms", dly * 1000, jit * 1000); nb_log("prueba: retardo artificial de entrada", m); } }
+    np_frame *f; pthread_mutex_lock(&g_nb_qlk);
+    if (dly > 0) {   // solo los que ya «han llegado»; el resto se queda en cola, en orden
+        static double due; double now = nb_now(); np_frame *h = g_nb_qh, *last = NULL;
+        if (!due && h) due = h->at + dly + jit * ((double)rand() / RAND_MAX);
+        for (np_frame *x = h; x && x->at + dly <= now && due <= now; x = x->next) { last = x; due = x->next ? x->next->at + dly + jit * ((double)rand() / RAND_MAX) : 0; if (due < now) due = now; }
+        if (last) { f = h; g_nb_qh = last->next; if (!g_nb_qh) g_nb_qt = NULL; last->next = NULL; } else f = NULL;
+    } else { f = g_nb_qh; g_nb_qh = g_nb_qt = NULL; }
+    pthread_mutex_unlock(&g_nb_qlk);
+    {   // medidas cada 5 s: ping y cola (cuántos marcos de red se entregan por vuelta del bucle; se vacía entera en cada vuelta)
+        // stats every 5 s: ping and queue (network frames delivered per game-loop turn; the queue is drained whole every turn)
+        static double t5, tping; static unsigned qmax, qsum, turns, busy; unsigned qn = 0; for (np_frame *x = f; x; x = x->next) qn++;
+        if (qn > qmax) qmax = qn; qsum += qn; turns++; if (qn) busy++;
+        double now = nb_now(); int linked = g_nb_fd >= 0 && (g_nb_mode == 1 ? g_nb_hs >= 1 : g_nb_link);
+        if (linked && now - tping >= 1.0) { tping = now; nb_ping_send(0, (uint64_t)(now * 1e9)); }
+        if (!t5) t5 = now;
+        else if (now - t5 >= 5.0) {
+            if (linked) { char m[200]; pthread_mutex_lock(&g_nb_stlk);
+                if (g_nb_rtt_n) snprintf(m, sizeof m, "ping %.1f / %.1f / %.1f ms (mín/media/máx, %d); cola %u máx, %.2f media por vuelta, %u de %u vueltas con datos (%.0f vueltas/s)",
+                                         g_nb_rtt_min, g_nb_rtt_sum / g_nb_rtt_n, g_nb_rtt_max, g_nb_rtt_n, qmax, turns ? (double)qsum / turns : 0, busy, turns, turns / (now - t5));
+                else snprintf(m, sizeof m, "ping sin respuesta; cola %u máx, %.2f media por vuelta, %u de %u vueltas con datos (%.0f vueltas/s)", qmax, turns ? (double)qsum / turns : 0, busy, turns, turns / (now - t5));
+                g_nb_rtt_min = 1e9; g_nb_rtt_max = g_nb_rtt_sum = 0; g_nb_rtt_n = 0; pthread_mutex_unlock(&g_nb_stlk); nb_log("red:", m); }
+            t5 = now; qmax = qsum = turns = busy = 0; } }
     while (f) {
         np_frame *n = f->next; uint64_t span[2] = {(uint64_t)(uintptr_t)f->data, (uint64_t)(uintptr_t)(f->data + f->len)};
         if (f->len >= 2 && f->data[0] == 0xff && f->data[1] != 'S') { if (g_nb_mode == 1) nb_host_ctl(b, f->data, f->len); else nb_join_ctl(b, f->data, f->len); free(f); f = n; continue; }
