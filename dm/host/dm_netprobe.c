@@ -115,6 +115,8 @@ void dm_netprobe_pump(uint8_t *b) {
 #include "dm_netproto.h"
 #include "dm_i18n.h"
 #include <fcntl.h>
+#include <sys/time.h>
+#include <dirent.h>
 #include <ifaddrs.h>
 #include <net/if.h>
 #include <sys/uio.h>
@@ -195,6 +197,26 @@ static void nb_free_list(np_frame **h, np_frame **t) { for (np_frame *f = *h, *n
 static void nb_log(const char *fmt, const char *s) { LOG("[netbridge] %s %s", fmt, s ? s : ""); if (g_np) { pthread_mutex_lock(&g_np_lk); fprintf(g_np, "{\"nb\":\"%s %s\"}\n", fmt, s ? s : ""); fflush(g_np); pthread_mutex_unlock(&g_np_lk); } }
 static int nb_readn(int fd, void *p, size_t n) { uint8_t *b = p; while (n) { ssize_t r = recv(fd, b, n, 0); if (r <= 0) { if (r < 0 && errno == EINTR) continue; return -1; } b += r; n -= (size_t)r; } return 0; }
 static double nb_now(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return ts.tv_sec + ts.tv_nsec / 1e9; }
+// Opciones del socket del puente (los dos lados): sin retraso de Nagle; envío con tope de 10 s (un par que deja de leer —app en segundo
+// plano, wifi caída sin aviso— ya no puede dejar colgado al hilo que envía, que puede ser el del juego o el del servidor: pasado el tope
+// se corta como una pérdida de conexión); y keepalive + TCP_USER_TIMEOUT para notar en ~30 s un par muerto aunque no llegue nada.
+// Bridge socket options (both sides): no Nagle; sends capped at 10 s (a peer that stops reading —app in background, wifi gone without notice—
+// can no longer hang the sending thread, which may be the game's or the server's: past the cap it is cut like a lost connection);
+// keepalive + TCP_USER_TIMEOUT to notice a dead peer in ~30 s even when nothing arrives.
+static void nb_sockopts(int fd) {
+    int one = 1; setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+    struct timeval tv = {2, 0}; setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
+    setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &one, sizeof one);
+#ifdef TCP_KEEPIDLE
+    int idle = 10, intvl = 5, cnt = 4; setsockopt(fd, IPPROTO_TCP, TCP_KEEPIDLE, &idle, sizeof idle);
+    setsockopt(fd, IPPROTO_TCP, TCP_KEEPINTVL, &intvl, sizeof intvl); setsockopt(fd, IPPROTO_TCP, TCP_KEEPCNT, &cnt, sizeof cnt);
+#endif
+#ifdef TCP_USER_TIMEOUT
+    unsigned ut = 30000; setsockopt(fd, IPPROTO_TCP, TCP_USER_TIMEOUT, &ut, sizeof ut);
+#endif
+    const char *tb = getenv("DM_NET_TEST_SOCKBUF");   // prueba: búferes pequeños para llenarlos enseguida (probar el tope de envío)
+    if (tb && atoi(tb) > 0) { int n = atoi(tb); setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &n, sizeof n); setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &n, sizeof n); }
+}
 // Cabecera y datos en UNA sola llamada (sendmsg con dos trozos): con TCP_NODELAY, dos send() salían como dos paquetes por mensaje
 // (el doble de paquetes y de tiempo de antena en la wifi). Mismo formato en el socket: u32 longitud (LE) + bytes.
 // Header and payload in ONE call (sendmsg, two iovecs): with TCP_NODELAY two send() calls went out as two packets per message.
@@ -202,13 +224,18 @@ static void nb_send(const uint8_t *p, uint32_t len) {
     int fd = g_nb_fd; if (fd < 0 || !len) return;
     pthread_mutex_lock(&g_nb_wlk);
     uint8_t hdr[4] = {len & 0xff, len >> 8 & 0xff, len >> 16 & 0xff, len >> 24 & 0xff};
-    struct iovec iov[2] = {{hdr, 4}, {(void *)p, len}}; struct msghdr mh = {.msg_iov = iov, .msg_iovlen = 2}; int bad = 0;
+    struct iovec iov[2] = {{hdr, 4}, {(void *)p, len}}; struct msghdr mh = {.msg_iov = iov, .msg_iovlen = 2}; int bad = 0; const double t0 = nb_now();
     while (mh.msg_iovlen) {
-        ssize_t w = sendmsg(fd, &mh, MSG_NOSIGNAL); if (w < 0) { if (errno == EINTR) continue; bad = 1; break; }
+        // tope total de 10 s: SO_SNDTIMEO (2 s) solo despierta la llamada; si sale por él con algo enviado, sendmsg devuelve un trozo y no -1
+        // 10 s cap in total: SO_SNDTIMEO (2 s) only wakes the call up; when it fires after sending something sendmsg returns a part, not -1
+        if (nb_now() - t0 > 10) { errno = EAGAIN; bad = 1; break; }
+        ssize_t w = sendmsg(fd, &mh, MSG_NOSIGNAL);
+        if (w < 0) { if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) continue; bad = 1; break; }
         while (mh.msg_iovlen && (size_t)w >= mh.msg_iov[0].iov_len) { w -= (ssize_t)mh.msg_iov[0].iov_len; mh.msg_iov++; mh.msg_iovlen--; }   // envío parcial: seguir donde se quedó
         if (mh.msg_iovlen) { mh.msg_iov[0].iov_base = (uint8_t *)mh.msg_iov[0].iov_base + w; mh.msg_iov[0].iov_len -= (size_t)w; }
     }
-    if (bad) { nb_log("error al enviar; corto", NULL); close(fd); g_nb_fd = -1; }
+    if (bad) { nb_log(errno == EAGAIN || errno == EWOULDBLOCK ? "el otro lado no lee desde hace 10 s; corto" : "error al enviar; corto", NULL);
+        shutdown(fd, SHUT_RDWR); if (g_nb_fd == fd) g_nb_fd = -1; }   // shutdown despierta al hilo que recibe y él cierra; close() lo dejaba colgado en recv()
     else g_nb_out++;
     pthread_mutex_unlock(&g_nb_wlk);
 }
@@ -230,9 +257,9 @@ static int nb_ping_rx(const uint8_t *d, uint32_t n) {   // hilo de recepción: 1
     return 1;
 }
 static void *nb_rx(void *arg) {
-    (void)arg;
+    (void)arg; const int myfd = g_nb_fd; if (myfd < 0) return NULL;
     for (;;) {
-        int fd = g_nb_fd; if (fd < 0) return NULL;
+        int fd = myfd;
         uint8_t hdr[4]; if (nb_readn(fd, hdr, 4)) break;
         uint32_t len = hdr[0] | hdr[1] << 8 | hdr[2] << 16 | (uint32_t)hdr[3] << 24;
         if (!len || len > 0x10000) { nb_log("marco inválido; corto", NULL); break; }
@@ -242,7 +269,7 @@ static void *nb_rx(void *arg) {
         f->at = nb_now();
         pthread_mutex_lock(&g_nb_qlk); if (g_nb_qt) g_nb_qt->next = f; else g_nb_qh = f; g_nb_qt = f; pthread_mutex_unlock(&g_nb_qlk);
     }
-    nb_log("conexión cerrada", NULL); if (g_nb_fd >= 0) { close(g_nb_fd); g_nb_fd = -1; }
+    nb_log("conexión cerrada", NULL); if (g_nb_fd == myfd) g_nb_fd = -1; close(myfd);
     if (g_nb_mode == 1 && g_nb_hs == 2 && !g_nb_peer_left) {   // corte sin aviso: el servidor guarda y saca al invitado como si hubiera salido (0x69); marco interno 0xff 'L' + nº de cliente
         uint8_t m[3] = {0xff, 'L', (uint8_t)g_nb_cid}; np_frame *f = nb_frame(m, 3); pthread_mutex_lock(&g_nb_qlk); nb_push(&g_nb_qh, &g_nb_qt, f); pthread_mutex_unlock(&g_nb_qlk); nb_log("anfitrión: el invitado se cortó; lo saco de la partida guardándolo", NULL); }
     if (g_nb_mode == 1) g_nb_hs = 0;
@@ -258,7 +285,7 @@ static void *nb_listen(void *arg) {
     nb_log("anfitrión escuchando en el puerto", getenv("DM_NET_HOST"));
     for (;;) {   // un invitado cada vez; al irse se acepta otro (cada conexión con su propio nº de cliente de transporte)
         struct sockaddr_in pa; socklen_t pl = sizeof pa; int fd = accept(ls, (struct sockaddr *)&pa, &pl); if (fd < 0) { if (errno == EINTR) continue; nb_log("accept falló", NULL); sleep(1); continue; }
-        setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+        nb_sockopts(fd);
         int wait = nb_fail_wait(pa.sin_addr.s_addr); char why[64] = "";
         if (wait > 0) { char a[16]; snprintf(a, sizeof a, "%d", wait); dm_nx_wire(why, sizeof why, DM_NX_WAIT, a, NULL); }
         else if (g_nb_fd >= 0) dm_nx_wire(why, sizeof why, DM_NX_FULL, NULL, NULL);
@@ -275,8 +302,8 @@ static void *nb_connect(void *arg) {
     char host[128]; snprintf(host, sizeof host, "%s", (const char *)arg); char *c = strrchr(host, ':'); int port = c ? atoi(c + 1) : 4000; if (c) *c = 0;
     struct sockaddr_in a = {.sin_family = AF_INET, .sin_port = htons((uint16_t)port)}; inet_pton(AF_INET, host, &a.sin_addr);
     for (int tries = 0; tries < 600; tries++) {   // hasta ~10 min reintentando cada segundo
-        int fd = socket(AF_INET, SOCK_STREAM, 0), one = 1;
-        if (fd >= 0 && !connect(fd, (struct sockaddr *)&a, sizeof a)) { setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one); g_nb_fd = fd; g_nb_link = 1; nb_log("conectado al anfitrión", (const char *)arg);
+        int fd = socket(AF_INET, SOCK_STREAM, 0);
+        if (fd >= 0 && !connect(fd, (struct sockaddr *)&a, sizeof a)) { nb_sockopts(fd); g_nb_fd = fd; g_nb_link = 1; nb_log("conectado al anfitrión", (const char *)arg);
             uint8_t h[2 + 1 + 40 + 32 + 16] = {0xff, 'H', NB_PROTO}; strncpy((char *)h + 3, GAME_BUILD_ID_main, 39); strncpy((char *)h + 43, NB_PORT, 31); strncpy((char *)h + 75, NB_PLAT, 15);
             nb_send(h, sizeof h); return nb_rx(NULL); }
         if (fd >= 0) close(fd); sleep(1);
@@ -355,6 +382,29 @@ static void *nb_announce(void *arg) {
     }
     return NULL;
 }
+// Vigilante (solo con multijugador): si el bucle del juego no avanza en 10 s, apunta en boot.log en qué está cada hilo
+// (/proc/self/task: estado y wchan; D = esperando al núcleo o a la GPU, futex = un cerrojo, sk_stream_wait/wait_woken = un socket).
+// Solo registra; no toca nada. Para diagnosticar «se queda colgado» sin SSH.
+// Watchdog (multiplayer only): if the game loop does not advance for 10 s, log what every thread is doing (/proc/self/task: state and
+// wchan). Logging only; it changes nothing. To diagnose "it hangs" without SSH.
+static void nb_dump_threads(void) {
+    DIR *d = opendir("/proc/self/task"); if (!d) return; struct dirent *e; char line[200];
+    while ((e = readdir(d))) { if (e->d_name[0] == '.') continue; char p[96], comm[32] = "?", wch[64] = "?", st = '?'; FILE *f;
+        snprintf(p, sizeof p, "/proc/self/task/%s/comm", e->d_name); if ((f = fopen(p, "r"))) { if (fgets(comm, sizeof comm, f)) comm[strcspn(comm, "\n")] = 0; fclose(f); }
+        snprintf(p, sizeof p, "/proc/self/task/%s/wchan", e->d_name); if ((f = fopen(p, "r"))) { if (!fgets(wch, sizeof wch, f)) strcpy(wch, "?"); fclose(f); }
+        snprintf(p, sizeof p, "/proc/self/task/%s/stat", e->d_name); if ((f = fopen(p, "r"))) { char b[256]; if (fgets(b, sizeof b, f)) { char *r = strrchr(b, ')'); if (r && r[1]) st = r[2]; } fclose(f); }
+        snprintf(line, sizeof line, "  hilo %s %-15s %c %s", e->d_name, comm, st, wch); nb_log("vigilante:", line); }
+    closedir(d);
+}
+static void *nb_watchdog(void *arg) {
+    (void)arg; uint64_t last = 0; double since = nb_now(); int told = 0;
+    for (;;) { sleep(1); uint64_t fr = *(volatile uint64_t *)&g_np_frames; double now = nb_now();
+        if (fr != last) { if (told) { char m[64]; snprintf(m, sizeof m, "%.0f s", now - since); nb_log("vigilante: el bucle del juego vuelve a avanzar tras", m); }
+            last = fr; since = now; told = 0; continue; }
+        if (!told && fr && now - since >= 10) { told = 1; char m[160]; snprintf(m, sizeof m, "desde hace 10 s (fotograma %llu; conexión %s, saludo %d/%d)", (unsigned long long)fr,
+                                                g_nb_fd >= 0 ? "abierta" : "cerrada", g_nb_hs, g_nb_js); nb_log("vigilante: el bucle del juego no avanza", m); nb_dump_threads(); } }
+    return NULL;
+}
 static void nb_start(void) {
     const char *h = getenv("DM_NET_HOST"), *j = getenv("DM_NET_JOIN"), *c = getenv("DM_NET_CID"); pthread_t t;
     if (c) g_nb_cid = (uint32_t)atoi(c);
@@ -368,6 +418,7 @@ static void nb_start(void) {
         g_nb_mode = 1; g_nb_port = atoi(h); pthread_create(&t, NULL, nb_listen, (void *)(intptr_t)atoi(h)); pthread_detach(t);
         const char *na = getenv("DM_NET_ANNOUNCE"); if (!na || *na != '0') { pthread_create(&t, NULL, nb_announce, NULL); pthread_detach(t); } }
     else if (j && *j) { g_nb_mode = 2; pthread_create(&t, NULL, nb_connect, (void *)j); pthread_detach(t); }
+    if (g_nb_mode) { const char *w = getenv("DM_NET_WATCHDOG"); if (!w || *w != '0') { pthread_create(&t, NULL, nb_watchdog, NULL); pthread_detach(t); } }
 }
 // ---- Guardado del invitado: el servidor del anfitrión serializa a TODOS los jugadores (0x6f3730) y deja cada .d2s en 0x5dd1d0(id, trozo, len, 1);
 //      el anfitrión captura el del invitado y se lo manda (marco 0xff 'S' + .d2s); el invitado lo guarda en memoria y lo escribe en su carpeta de trabajo
@@ -624,6 +675,9 @@ static void nb_pump(uint8_t *b) {
             int id = k == 0 ? g_nb_host_id : (g_nb_peer_left ? -1 : g_nb_peer_id); g_nb_pick_due[k] = 0; g_nb_pick_last[k] = now;
             if (nb_save_client(b, id)) nb_log(k ? "autoguardado por recoger objeto: invitado" : "autoguardado por recoger objeto: anfitrión", NULL); }
         else if (g_nb_pick_due[k] && now >= g_nb_pick_due[k]) g_nb_pick_due[k] = g_nb_pick_last[k] + NB_PICK_MIN; }
+    {   // prueba: DM_NET_TEST_FREEZE_AT=<s>: <s> segundos después de conectar, el bucle del juego se para 12 s (probar el vigilante)
+        static double t0; static int done; const char *e = getenv("DM_NET_TEST_FREEZE_AT");
+        if (e && g_nb_mode && !done && g_nb_fd >= 0) { double now = nb_now(); if (!t0) t0 = now; else if (now - t0 >= atof(e)) { done = 1; nb_log("prueba: paro el bucle del juego 12 s", NULL); sleep(12); } } }
     {   // prueba: DM_NET_TEST_PICK_AT=<s>: el invitado manda un 0x16 (recoger) con un id inexistente <s> segundos después de conectar
         static double t0; static int done; const char *e = getenv("DM_NET_TEST_PICK_AT");
         if (e && g_nb_mode == 2 && !done && g_nb_fd >= 0) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); double now = ts.tv_sec + ts.tv_nsec / 1e9;

@@ -42,6 +42,9 @@ Lo elegido en una pestaña se conserva al pasar a la otra. Con el multijugador a
 | `DM_NET_JOIN=<ip:puerto>` | invitado | unirse |
 | `DM_NET_ANNOUNCE=0` | anfitrión | no anunciar en la red local |
 | `DM_NETPROBE=<archivo>` | los dos | registro de tráfico (pruebas) |
+| `DM_NET_WATCHDOG=0` | los dos | quitar el vigilante del bucle del juego (ver «Cierre desde el modo Gaming») |
+| `DM_NET_TEST_FREEZE_AT=<s>` | los dos | prueba: a los `<s>` s de conectar, el bucle del juego se para 12 s |
+| `DM_NET_TEST_SOCKBUF=<bytes>` | los dos | prueba: búferes del socket pequeños (para llenarlos enseguida) |
 
 Requisitos: misma versión del juego (`GAME_BUILD_ID`), del protocolo del puente (`DM_NET_PROTO`) y de **VorteX Inferno**
 (`DM_VORTEX_VERSION`). Un invitado cada vez (`DM_NET_MAX_PLAYERS` = 2 en `dm/host/dm_netproto.h`).
@@ -214,6 +217,42 @@ Ahora, cuando llega esa parada, el puente pone como destino el punto donde se pa
 Antes de entrar no cambia nada: si el anfitrión rechaza al invitado, este sigue jugando solo en su partida local, como hasta ahora.
 
 Sigue pasando, como en el juego original, que dos jugadores no pueden ocupar la misma casilla: al aparecer juntos se separan un paso.
+
+### C — al cerrar el juego desde el modo Gaming siendo anfitrión se queda colgado (3 dic)
+
+**Lo que dicen los registros del caso de Adrian** (`boot.log` de la instalación, diario de `systemd`, `~/.local/share/Steam/logs`):
+- La partida de anfitrión con la Thor de invitado (15:45 – 15:49). A las 15:48:23 se abre el menú de Steam y a las 15:48:29 se vuelve al
+  juego. **Desde ese momento el bucle del juego ya no avanza**: la línea `red:` que se escribe cada 5 s desde el bucle deja de salir, pero
+  el hilo del servidor sigue vivo, y no hay corte de conexión.
+- **Steam no le mandó nada al juego** hasta que Adrian mantuvo pulsado el botón de encendido (15:49:05) y la Odin empezó a reiniciarse:
+  entonces llegó el `SIGTERM` (15:49:11), el juego salió ordenadamente en 0,03 s y, al deshacerse el montaje de la AppImage, un hilo cayó
+  con `SIGBUS` (volcado de memoria). La cadena de procesos es la normal (`armada-game-launch` → `steam-launch-wrapper` → `reaper` →
+  AppImage → juego): no hay ningún huérfano.
+
+**Lo que se comprobó aquí** (script de prueba con dos copias en la Odin, `SIGTERM` al juego como hace Steam): anfitrión con invitado
+en partida, y anfitrión que hace «Guardar y salir» con el invitado aún conectado: **sale en 0,6 s** en los dos casos. Los hilos del puente
+(`accept`, `recv`, anuncio UDP) no impiden salir porque la salida es `_exit`. No se pudo reproducir el bloqueo (ni en el escritorio ni en
+gamescope anidado).
+
+**Cambios** (no cambian el protocolo):
+1. **Envío con tope.** `nb_send` bloqueaba sin límite si el otro lado dejaba de leer (app de Android en segundo plano, wifi caída sin
+   aviso). Se llama desde el bucle del juego (ping), desde el servidor (paquetes para el invitado) y desde el hilo que recibe, así que podía
+   dejar el juego parado. Ahora: `SO_SNDTIMEO` de 2 s y **10 s en total por mensaje**; pasado eso se corta («el otro lado no lee desde hace
+  10 s; corto») como cualquier pérdida de conexión (el anfitrión guarda y saca al invitado). Al cortar se hace `shutdown()`, que despierta
+  al hilo que recibe (antes `close()` lo dejaba esperando en `recv()`).
+2. **Par muerto.** `SO_KEEPALIVE` (10 s + 4 × 5 s) y `TCP_USER_TIMEOUT` 30 s: un invitado que desaparece sin cerrar ya no deja la partida
+   «llena» para siempre.
+3. **Vigilante** (`DM_NET_WATCHDOG=0` lo quita): si el bucle del juego no avanza en 10 s con el multijugador activo, escribe en `boot.log`
+   en qué está cada hilo (estado y `wchan`: `D` = esperando al núcleo o a la GPU, `futex` = un cerrojo, `sk_stream_wait_memory` = un
+   envío) y, cuando vuelve a avanzar, cuánto estuvo parado. Probado con `DM_NET_TEST_FREEZE_AT`.
+4. **Salida sin volcado.** Al empezar la salida ordenada, el proceso ya no escribe volcado de memoria y un `SIGBUS` tardío (el montaje de la
+   AppImage desaparece porque Steam también cierra su runtime) termina con `_exit(0)` en vez de como un fallo.
+
+Salir **guardando** no cambia: «Guardar y salir» guarda como siempre (también al invitado); el `SIGTERM` no guarda, igual que antes.
+
+**Si vuelve a pasar:** antes de reiniciar, desde el modo escritorio o por SSH:
+`ps -eLo pid,tid,stat,wchan:32,comm | grep -i vortex`, `ss -tnp | grep vortex` y `cat /proc/<pid>/stack`. Y guardar el `boot.log`:
+con el vigilante, las líneas `vigilante:` dicen en qué se quedó cada hilo. Para cerrarlo sin reiniciar: `kill -9 <pid del juego>`.
 
 ## Pendiente
 

@@ -13,6 +13,9 @@
 #include <stdatomic.h>
 #include <signal.h>
 #include <unistd.h>
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
 void tact_prefetch_stop(void);
 void granny_prof_dump(void);
 void hlecount_flush(void);
@@ -24,9 +27,20 @@ static sem_t g_term_sem;
 static void on_term(int sig) { (void)sig; sem_post(&g_term_sem); }
 static void *term_main(void *arg) { (void)arg; while (sem_wait(&g_term_sem)) {} dm_host_shutdown("SIGTERM"); return NULL; }
 #endif
+#ifdef __linux__
+static void on_late_fault(int sig) { (void)sig; _exit(0); }
+#endif
 void dm_host_shutdown(const char *why) {
     static _Atomic int once; if (atomic_exchange(&once, 1)) return;
     uint64_t t0 = now_ns(); LOG("收到 %s：优雅退出", why);
+#ifdef __linux__
+    // 退出途中不再写核心转储、也不把迟到的 SIGBUS 当崩溃：Steam 关游戏时把 SIGTERM 同时发给 AppImage 的运行时，它一退就卸下挂载，
+    // 我们还在收尾的线程一碰映射的文件就 SIGBUS（实测：核心转储 + 退出变慢）。此时进程本来就要结束，直接 _exit(0)。
+    // While exiting: no core dump, and a late SIGBUS is not a crash. Steam sends SIGTERM to the AppImage runtime at the same time;
+    // it unmounts as it leaves and our wrapping-up threads get SIGBUS on mapped files (seen: core dump + slower exit). The process is ending anyway: _exit(0).
+    prctl(PR_SET_DUMPABLE, 0, 0, 0, 0);
+    { struct sigaction q = {.sa_handler = on_late_fault, .sa_flags = SA_ONSTACK}; sigaction(SIGBUS, &q, NULL); }   // SIGSEGV no: el puerto lo usa para la protección de escritura de texturas
+#endif
 #ifdef __APPLE__
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 1500 * NSEC_PER_MSEC), dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), ^{
         LOG("【红】优雅退出 1.5 秒未完成，直接退出"); _exit(0); });
