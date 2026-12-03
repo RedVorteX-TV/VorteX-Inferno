@@ -22,7 +22,18 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.text.Editable;
+import android.text.InputFilter;
+import android.text.SpannableString;
+import android.text.TextWatcher;
+import android.text.style.ForegroundColorSpan;
+import android.view.KeyEvent;
+import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
+import android.widget.CheckBox;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -44,6 +55,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.text.Normalizer;
 import java.util.Locale;
 import java.util.Map;
 
@@ -102,10 +114,25 @@ public class LauncherActivity extends Activity {
     private LinearLayout hostPanel, joinPanel, gamesList;
     private TextView gamesEmpty, hostInfo;
     private EditText addrEdit;
+    // Pestañas «Juego» / «Multijugador», como el launcher de Linux: R1 / L1, Tab o tocándolas | tabs, as on Linux: R1 / L1, Tab or touch
+    private int tab;
+    private final Button[] tabBtn = new Button[2];
+    private final LinearLayout[] tabBody = new LinearLayout[2];
+    private TextView tabHint;
+    // Crear partida: nombre, nivel mínimo, máximo, contraseña y abrir a Internet | host options
+    private static final int[] LEVELS = {0, 2, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 99};
+    private EditText nameEdit, passEdit, searchEdit, codeEdit;
+    private Spinner lvlSpin, maxSpin, diffSpin;
+    private CheckBox keepPass, publicBox;
+    private TextView publicInfo;
+    private Button copyCode;
+    private volatile NetTools.Open opened;    // lo abierto en el router (null = nada) | what is open on the router
+    private volatile boolean opening;
+    private boolean playedPublic;
 
     // Partidas anunciadas en la red local (VXIN|proto|puerto|en_partida|elysium|lleno|personaje|plataforma|versión), por ip:puerto
     // Games announced on the local network, keyed by ip:port
-    private static final class Game { String ip, name, platform, version = ""; int port, proto; boolean inGame, elysium, full; long seen;
+    private static final class Game { String ip, name, platform, version = "", gname = ""; int port, proto, diff = -1, minlvl, players, max; boolean inGame, elysium, full, lock; long seen;
         // misma versión de VorteX Inferno y mismo protocolo: si no, el anfitrión la rechazaría | same VorteX Inferno version and protocol, or the host refuses
         boolean compatible() { return proto == BuildConfig.DM_NET_PROTO && version.equals(BuildConfig.DM_VORTEX_VERSION); } }
     private final Map<String, Game> games = Collections.synchronizedMap(new LinkedHashMap<>());
@@ -161,6 +188,80 @@ public class LauncherActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = top; return lp;
     }
 
+    private Spinner spinner(String[] items, int sp) {
+        Spinner s = new Spinner(this);
+        ArrayAdapter<String> a = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, items) {
+            @Override public View getView(int pos, View cv, android.view.ViewGroup parent) { TextView v = (TextView) super.getView(pos, cv, parent); v.setTextColor(TEXT); v.setTextSize(sp); return v; }
+        };
+        a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        s.setAdapter(a);
+        return s;
+    }
+
+    private EditText edit(String text, String hint, boolean password) {
+        EditText e = new EditText(this); e.setTextColor(TEXT); e.setHintTextColor(DIM); e.setTextSize(18); e.setSingleLine(true);
+        if (password) e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        if (hint != null) e.setHint(hint);
+        e.setText(text);
+        return e;
+    }
+
+    private CheckBox check(String text, boolean on) {
+        CheckBox c = new CheckBox(this); c.setText(text); c.setTextColor(TEXT); c.setTextSize(17); c.setChecked(on);
+        c.setButtonTintList(android.content.res.ColorStateList.valueOf(RED));
+        return c;
+    }
+
+    // Lo mismo que dm_net_clean_name (dm_netproto.h): sin «|» ni caracteres de control (van dentro del anuncio) | no '|' nor controls
+    static final int NAME_MAX = 24, PASS_MAX = 32;
+    private static final InputFilter CLEAN = (src, start, end, dst, ds, de) -> {
+        StringBuilder b = null;
+        for (int k = start; k < end; k++) { char c = src.charAt(k); if (c == '|' || c < 0x20 || c == 0x7f) { if (b == null) b = new StringBuilder(src.subSequence(start, k)); } else if (b != null) b.append(c); }
+        return b == null ? null : b.toString();
+    };
+    static String cleanName(String s) {
+        StringBuilder b = new StringBuilder(); int n = 0;
+        for (int k = 0; k < s.length() && n < NAME_MAX; ) { int cp = s.codePointAt(k); k += Character.charCount(cp);
+            if (cp == '|' || cp < 0x20 || cp == 0x7f) continue; b.appendCodePoint(cp); n++; }
+        return b.toString().trim();
+    }
+
+    // ---- Pestañas | tabs ----
+    private void setTab(int k) {
+        tab = k;
+        for (int i = 0; i < 2; i++) {
+            tabBody[i].setVisibility(i == k ? View.VISIBLE : View.GONE);
+            GradientDrawable g = (GradientDrawable) tabBtn[i].getBackground(); g.setColor(i == k ? RED : 0xff3a2c26);
+            tabBtn[i].setTextColor(i == k ? Color.WHITE : 0xffb8aaa0);
+        }
+        updateTabLabels(); updateTabHint();
+    }
+    // Con el multijugador activo, la pestaña lleva un punto dorado (como en Linux) | gold dot on the tab while multiplayer is on
+    private void updateTabLabels() {
+        if (tabBtn[1] == null || netGroup == null) return;
+        String base = t("Multijugador", "Multiplayer");
+        if (netGroup.getCheckedRadioButtonId() - 100 > 0) {
+            SpannableString sp = new SpannableString(base + "  ●"); sp.setSpan(new ForegroundColorSpan(0xffffd27f), base.length() + 2, base.length() + 3, 0);
+            tabBtn[1].setText(sp);
+        } else tabBtn[1].setText(base);
+    }
+    // R1 / L1 según los iconos elegidos (RB / LB con Xbox, R / L con Switch) | button names follow the chosen icons
+    private void updateTabHint() {
+        if (tabHint == null) return;
+        String g = "";
+        for (int k = 0; k < OPTS.length; k++) if (OPTS[k].key.equals("glyph") && optSpin[k] != null) g = OPTS[k].val[optSpin[k].getSelectedItemPosition()];
+        String keys = g.equals("xbox") ? "RB / LB" : g.equals("switch") ? "R / L" : g.equals("ps") ? "R1 / L1" : "R1 / L1 (RB / LB)";
+        tabHint.setText(Lang.tf("Cambia de pestaña con %s (Tab en el teclado) o tocándola.", "Switch tabs with %s (Tab on a keyboard) or by tapping them.", keys));
+    }
+    @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        int k = e.getKeyCode();
+        if (tabBtn[0] != null && (k == KeyEvent.KEYCODE_BUTTON_R1 || k == KeyEvent.KEYCODE_BUTTON_L1 || k == KeyEvent.KEYCODE_TAB)) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) { setTab(tab == 0 ? 1 : 0); tabBtn[tab].requestFocus(); }
+            return true;
+        }
+        return super.dispatchKeyEvent(e);
+    }
+
     private View build() {
         ScrollView scroll = new ScrollView(this); scroll.setBackgroundColor(BG); scroll.setFillViewport(true);
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(32), dp(20), dp(32), dp(20));
@@ -195,49 +296,56 @@ public class LauncherActivity extends Activity {
                 TextView adv = label(t("Avanzado: ya copié el paquete hecho en el PC a Download/VorteX Inferno → Jugar igualmente",
                                        "Advanced: I already copied a PC-made pack to Download/VorteX Inferno → play anyway"), 13, DIM, false);
                 adv.setFocusable(true); adv.setPadding(0, dp(10), 0, 0);
-                adv.setOnClickListener(v -> play(null, null));
+                adv.setOnClickListener(v -> play(null, null, null));
                 sp.addView(adv);
             }
             prep.requestFocus();
         }
 
+        // Pestañas: «Juego» (idioma y opciones) y «Multijugador», como en Linux | tabs: "Game" (language, options) and "Multiplayer", as on Linux
+        LinearLayout bar = new LinearLayout(this); bar.setOrientation(LinearLayout.HORIZONTAL); root.addView(bar, gap(dp(16)));
+        for (int k = 0; k < 2; k++) {
+            final int kk = k;
+            tabBtn[k] = button(k == 0 ? t("Juego", "Game") : t("Multijugador", "Multiplayer"), false); tabBtn[k].setTextSize(19);
+            tabBtn[k].setOnClickListener(v -> setTab(kk));
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1); if (k == 1) tl.leftMargin = dp(8);
+            bar.addView(tabBtn[k], tl);
+            tabBody[k] = new LinearLayout(this); tabBody[k].setOrientation(LinearLayout.VERTICAL);
+        }
+        tabHint = label("", 12, DIM, false); tabHint.setGravity(Gravity.CENTER_HORIZONTAL); root.addView(tabHint, gap(dp(4)));
+        root.addView(tabBody[0]); root.addView(tabBody[1]);
+        LinearLayout gameTab = tabBody[0], netTab = tabBody[1];
+
         // Idioma del juego | Game language
-        LinearLayout lp = panel(); root.addView(lp, gap(dp(16)));
+        LinearLayout lp = panel(); gameTab.addView(lp, gap(dp(12)));
         lp.addView(label(t("Idioma del juego", "Game language"), 18, TEXT, true));
-        langSpinner = new Spinner(this);
-        ArrayAdapter<String> a = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, t(LANG_ES, LANG_EN)) {
-            @Override public View getView(int pos, View cv, android.view.ViewGroup parent) { TextView v = (TextView) super.getView(pos, cv, parent); v.setTextColor(TEXT); v.setTextSize(18); return v; }
-        };
-        a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        langSpinner.setAdapter(a);
+        langSpinner = spinner(t(LANG_ES, LANG_EN), 18);
         langSpinner.setSelection(Math.max(0, Math.min(LANG_VAL.length - 1, prefs.getInt("lang", 0))));
         lp.addView(langSpinner);
         lp.addView(label(t("Texto y voces a la vez. Las voces van en ese idioma si tus archivos las traen; si no, en inglés.",
                            "Text and voices together. Voices use that language when your files include it, otherwise English."), 13, DIM, false));
 
         // Opciones (como en Linux) | options (as on Linux)
-        LinearLayout op = panel(); root.addView(op, gap(dp(12)));
+        LinearLayout op = panel(); gameTab.addView(op, gap(dp(12)));
         op.addView(label(t("Opciones", "Options"), 18, TEXT, true));
         for (int k = 0; k < OPTS.length; k++) {
             Opt o = OPTS[k];
             op.addView(label(t(o.es, o.en), 16, TEXT, false), gap(dp(10)));
-            Spinner sp = new Spinner(this);
-            ArrayAdapter<String> oa = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, t(o.itEs, o.itEn)) {
-                @Override public View getView(int pos, View cv, android.view.ViewGroup parent) { TextView v = (TextView) super.getView(pos, cv, parent); v.setTextColor(TEXT); v.setTextSize(17); return v; }
-            };
-            oa.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-            sp.setAdapter(oa);
+            Spinner sp = spinner(t(o.itEs, o.itEn), 17);
             sp.setSelection(Math.max(0, Math.min(o.val.length - 1, prefs.getInt("opt_" + o.key, o.def))));
             op.addView(sp);
             op.addView(label(t(o.helpEs, o.helpEn), 12, DIM, false));
             optSpin[k] = sp;
+            if (o.key.equals("glyph")) sp.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+                @Override public void onItemSelected(AdapterView<?> pa, View v, int pos, long id) { updateTabHint(); }
+                @Override public void onNothingSelected(AdapterView<?> pa) { } });
         }
 
         // Multijugador | Multiplayer
-        LinearLayout np = panel(); root.addView(np, gap(dp(12)));
+        LinearLayout np = panel(); netTab.addView(np, gap(dp(12)));
         np.addView(label(t("Multijugador (experimental)", "Multiplayer (experimental)"), 18, TEXT, true));
         netGroup = new RadioGroup(this); netGroup.setOrientation(RadioGroup.HORIZONTAL);
-        String[] opts = {t("No", "No"), t("Crear partida", "Host a game"), t("Unirse", "Join a game")};
+        String[] opts = {t("Jugar solo", "Play alone"), t("Crear partida", "Host a game"), t("Unirse", "Join a game")};
         for (int i = 0; i < opts.length; i++) {
             RadioButton r = new RadioButton(this); r.setText(opts[i]); r.setTextColor(TEXT); r.setTextSize(18); r.setId(100 + i);
             r.setButtonTintList(android.content.res.ColorStateList.valueOf(RED)); r.setPadding(dp(4), 0, dp(24), 0);
@@ -245,37 +353,99 @@ public class LauncherActivity extends Activity {
         }
         np.addView(netGroup);
 
+        // Crear partida | host
         hostPanel = new LinearLayout(this); hostPanel.setOrientation(LinearLayout.VERTICAL);
         hostInfo = label("", 14, DIM, false); hostPanel.addView(hostInfo);
+        hostPanel.addView(label(t("Nombre de la partida", "Game name"), 16, TEXT, false), gap(dp(10)));
+        nameEdit = edit(prefs.getString("net_name", ""), t("Vacío: «Partida de <tu personaje>»", "Empty: \"<your character>'s game\""), false);
+        nameEdit.setFilters(new InputFilter[]{ new InputFilter.LengthFilter(4 * NAME_MAX), CLEAN });
+        hostPanel.addView(nameEdit);
+        hostPanel.addView(label(t("Nivel mínimo del personaje", "Minimum character level"), 16, TEXT, false), gap(dp(10)));
+        String[] lv = new String[LEVELS.length]; lv[0] = t("Sin mínimo", "No minimum"); for (int k = 1; k < LEVELS.length; k++) lv[k] = String.valueOf(LEVELS[k]);
+        lvlSpin = spinner(lv, 17);
+        int keepLvl = prefs.getInt("net_minlvl", 0); for (int k = 0; k < LEVELS.length; k++) if (LEVELS[k] == keepLvl) lvlSpin.setSelection(k);
+        hostPanel.addView(lvlSpin);
+        hostPanel.addView(label(t("Lo comprueba el anfitrión con el personaje que entra; si no llega, se le dice al invitado.",
+                                  "The host checks it with the joining character; if it falls short, the guest is told."), 12, DIM, false));
+        hostPanel.addView(label(t("Máximo de jugadores", "Maximum players"), 16, TEXT, false), gap(dp(10)));
+        maxSpin = spinner(new String[]{"2"}, 17); hostPanel.addView(maxSpin);
+        hostPanel.addView(label(t("De momento, 2: tú y un invitado.", "For now, 2: you and one guest."), 12, DIM, false));
+        hostPanel.addView(label(t("Contraseña (opcional)", "Password (optional)"), 16, TEXT, false), gap(dp(10)));
+        passEdit = edit(prefs.getBoolean("net_keeppass", false) ? prefs.getString("net_pass", "") : "", t("Sin contraseña", "No password"), true);
+        passEdit.setFilters(new InputFilter[]{ new InputFilter.LengthFilter(PASS_MAX), CLEAN });
+        hostPanel.addView(passEdit);
+        keepPass = check(t("Recordar la contraseña", "Remember the password"), prefs.getBoolean("net_keeppass", false)); hostPanel.addView(keepPass);
+        hostPanel.addView(label(t("Sin ella no se puede entrar. No viaja por la red: se comprueba con un reto.",
+                                  "Nobody gets in without it. It never travels over the network: it is checked with a challenge."), 12, DIM, false));
+        if (NetTools.hasOnline()) {
+            publicBox = check(t("Abrir a Internet", "Open to the Internet"), prefs.getBoolean("net_public", false)); hostPanel.addView(publicBox, gap(dp(10)));
+            hostPanel.addView(label(t("Abre el puerto en tu router y te da un código de partida para pasárselo a tu amigo por privado. El código lleva tu IP pública: no lo publiques.",
+                                      "Opens the port on your router and gives you a game code to send to your friend privately. The code carries your public IP: don't post it."), 12, DIM, false));
+            publicInfo = label("", 15, TEXT, false); hostPanel.addView(publicInfo, gap(dp(4)));
+            copyCode = button(t("Copiar el código", "Copy the code"), false); copyCode.setVisibility(View.GONE);
+            copyCode.setOnClickListener(v -> { NetTools.Open o = opened; if (o == null) return; String c = o.ok4 ? o.code4 : o.code6;
+                ClipboardManager cm = getSystemService(ClipboardManager.class); if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("VorteX Inferno", c));
+                android.widget.Toast.makeText(this, t("Código copiado.", "Code copied."), android.widget.Toast.LENGTH_SHORT).show(); });
+            hostPanel.addView(copyCode, gap(dp(6)));
+            publicBox.setOnCheckedChangeListener((cb, on) -> updatePublic());
+        }
         np.addView(hostPanel);
 
+        // Unirse | join
         joinPanel = new LinearLayout(this); joinPanel.setOrientation(LinearLayout.VERTICAL);
         joinPanel.addView(label(t("Partidas en tu red local (se actualiza sola)", "Games on your local network (updates by itself)"), 15, TEXT, false), gap(dp(8)));
+        LinearLayout filt = new LinearLayout(this); filt.setOrientation(LinearLayout.HORIZONTAL); filt.setGravity(Gravity.CENTER_VERTICAL);
+        diffSpin = spinner(new String[]{t("Todas las dificultades", "All difficulties"), t("Normal", "Normal"), t("Pesadilla", "Nightmare"), t("Infierno", "Hell")}, 16);
+        filt.addView(diffSpin, new LinearLayout.LayoutParams(0, -2, 1));
+        searchEdit = edit("", t("Buscar por nombre", "Search by name"), false);
+        filt.addView(searchEdit, new LinearLayout.LayoutParams(0, -2, 1));
+        joinPanel.addView(filt);
+        diffSpin.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(AdapterView<?> pa, View v, int pos, long id) { gamesList.setTag(null); showGames(); }
+            @Override public void onNothingSelected(AdapterView<?> pa) { } });
+        searchEdit.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence c, int a, int b, int d) { }
+            @Override public void onTextChanged(CharSequence c, int a, int b, int d) { }
+            @Override public void afterTextChanged(Editable e) { gamesList.setTag(null); showGames(); } });
         gamesList = new LinearLayout(this); gamesList.setOrientation(LinearLayout.VERTICAL); joinPanel.addView(gamesList);
         gamesEmpty = label(t("Buscando partidas…", "Looking for games…"), 14, DIM, false); joinPanel.addView(gamesEmpty);
         joinPanel.addView(label(t("Tu versión: ", "Your version: ") + BuildConfig.DM_VORTEX_VERSION, 12, DIM, false));
         joinPanel.addView(label(t("O escribe la dirección (IP:puerto), por ejemplo por Tailscale o ZeroTier:",
                                   "Or type the address (IP:port), for example over Tailscale or ZeroTier:"), 14, DIM, false), gap(dp(10)));
         LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); row.setGravity(Gravity.CENTER_VERTICAL);
-        addrEdit = new EditText(this); addrEdit.setTextColor(TEXT); addrEdit.setTextSize(18); addrEdit.setSingleLine(true);
+        addrEdit = edit(prefs.getString("net_addr", "192.168.1.2:" + GAME_PORT), null, false);
         addrEdit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        addrEdit.setText(prefs.getString("net_addr", "192.168.1.2:" + GAME_PORT));
         row.addView(addrEdit, new LinearLayout.LayoutParams(0, -2, 1));
         Button joinAddr = button(t("Unirse a esta dirección", "Join this address"), false);
-        joinAddr.setOnClickListener(v -> { String addr = addrEdit.getText().toString().trim(); if (validAddr(addr)) { prefs.edit().putString("net_addr", addr).apply(); play(null, addr); } else addrEdit.setError(t("Formato: 192.168.1.20:4000", "Format: 192.168.1.20:4000")); });
+        joinAddr.setOnClickListener(v -> joinManual());
         row.addView(joinAddr);
         joinPanel.addView(row);
+        if (NetTools.hasOnline()) {
+            joinPanel.addView(label(t("Código de partida (Internet)", "Game code (Internet)"), 16, TEXT, false), gap(dp(12)));
+            joinPanel.addView(label(t("El que te pasa el anfitrión (VX-…). También vale IP:puerto, [IPv6]:puerto o un nombre.",
+                                      "The one the host sends you (VX-…). IP:port, [IPv6]:port or a host name also work."), 12, DIM, false));
+            LinearLayout crow = new LinearLayout(this); crow.setOrientation(LinearLayout.HORIZONTAL); crow.setGravity(Gravity.CENTER_VERTICAL);
+            codeEdit = edit(prefs.getString("net_code", ""), "VX-XXXX-XXXX-XXXXX", false);
+            codeEdit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            crow.addView(codeEdit, new LinearLayout.LayoutParams(0, -2, 1));
+            Button joinCode = button(t("Unirse con el código", "Join with the code"), false);
+            joinCode.setOnClickListener(v -> { String c = codeEdit.getText().toString().trim(); if (c.isEmpty()) return;
+                prefs.edit().putString("net_code", c).apply(); join(c, false, c); });
+            crow.addView(joinCode);
+            joinPanel.addView(crow);
+        }
         np.addView(joinPanel);
 
         netGroup.setOnCheckedChangeListener((g, id) -> updateNet());
-        netGroup.check(100);   // como en Linux, siempre empieza en «No» | as on Linux, always starts at "No"
+        netGroup.check(100);   // como en Linux, siempre empieza en «Jugar solo» | as on Linux, always starts at "Play alone"
+        setTab(0);
 
         Button play = button(t("Jugar", "Play"), true); play.setTextSize(22);
         play.setOnClickListener(v -> {
             int mode = netGroup.getCheckedRadioButtonId() - 100;
-            if (mode == 1) play(String.valueOf(GAME_PORT), null);
-            else if (mode == 2) { String addr = addrEdit.getText().toString().trim(); if (validAddr(addr)) { prefs.edit().putString("net_addr", addr).apply(); play(null, addr); } }
-            else play(null, null);
+            if (mode == 1) playHost();
+            else if (mode == 2) joinManual();
+            else play(null, null, null);
         });
         root.addView(play, gap(dp(18)));
         if (ready && !SetupService.running) play.requestFocus();
@@ -388,6 +558,108 @@ public class LauncherActivity extends Activity {
                     "\nWhile hosting, do not leave the app or turn the screen off: Android suspends it and the others get disconnected."));
         }
         if (mode == 2) startListening(); else stopListening();
+        updateTabLabels();
+        updatePublic();
+    }
+
+    // ---- Abrir a Internet (dm_online.h, por NetTools) | open to the Internet ----
+    private void updatePublic() {
+        if (publicBox == null) return;
+        boolean want = publicBox.isChecked() && netGroup.getCheckedRadioButtonId() - 100 == 1;
+        if (!want) {
+            publicInfo.setVisibility(View.GONE); copyCode.setVisibility(View.GONE);
+            if (opened != null && !opening) { opened = null; new Thread(() -> NetTools.close(GAME_PORT), "vxi-online").start(); }
+            return;
+        }
+        publicInfo.setVisibility(View.VISIBLE);
+        if (opened != null) { showOpen(opened); return; }
+        if (opening) return;
+        opening = true; publicInfo.setTextColor(DIM); publicInfo.setText(t("Abriendo el puerto en tu router…", "Opening the port on your router…")); copyCode.setVisibility(View.GONE);
+        new Thread(() -> {
+            NetTools.Open o = NetTools.open(GAME_PORT);
+            ui.post(() -> { opening = false; opened = o; if (isFinishing()) return; updatePublic(); });
+        }, "vxi-online").start();
+    }
+    private void showOpen(NetTools.Open o) {
+        if (o.ok4 || o.ok6) {
+            publicInfo.setTextColor(0xffffd27f);
+            String txt = t("Código de partida: ", "Game code: ") + (o.ok4 ? o.code4 : o.code6);
+            if (o.ok4 && o.ok6) txt += "  (IPv6: " + o.code6 + ")";
+            if (!o.ok4) txt += "\n" + t("Solo IPv6: ", "IPv6 only: ") + o.why;
+            txt += "\n" + t("Pásaselo a tu amigo por privado. Puedes jugar ya: el juego mantiene el puerto abierto mientras dure la partida.",
+                            "Send it to your friend privately. You can play now: the game keeps the port open while the game lasts.");
+            publicInfo.setText(txt); copyCode.setVisibility(View.VISIBLE);
+        } else {
+            publicInfo.setTextColor(0xffff8a7a);
+            publicInfo.setText(Lang.tf("No se pudo: %s. Alternativa: una VPN entre los dos (Tailscale, ZeroTier) y la dirección manual.",
+                                       "Could not: %s. Alternative: a VPN between both (Tailscale, ZeroTier) and the manual address.", o.why));
+            copyCode.setVisibility(View.GONE);
+        }
+    }
+
+    // ---- Unirse: contraseña y comprobación con el anfitrión antes de arrancar (como en Linux) | join: password and pre-check ----
+    private void joinManual() {
+        String addr = addrEdit.getText().toString().trim();
+        if (addr.isEmpty() || (!NetTools.hasOnline() && !validAddr(addr))) { addrEdit.setError(t("Formato: 192.168.1.20:4000", "Format: 192.168.1.20:4000")); return; }
+        prefs.edit().putString("net_addr", addr).apply();
+        join(addr, false, addr);
+    }
+    private void join(String target, boolean lock, String label) {
+        if (lock) askPass(target, label); else runCheck(target, null, label);
+    }
+    private void askPass(String target, String label) {
+        EditText pe = new EditText(this); pe.setSingleLine(true); pe.setTextSize(18);   // colores del tema del diálogo | dialog theme colours
+        pe.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        pe.setFilters(new InputFilter[]{ new InputFilter.LengthFilter(PASS_MAX), CLEAN });
+        new AlertDialog.Builder(this).setTitle(Lang.tf("Contraseña de «%s»", "Password for \"%s\"", label))
+            .setMessage(t("Esta partida tiene contraseña. Pídesela al anfitrión.", "This game has a password. Ask the host for it."))
+            .setView(pe)
+            .setPositiveButton(t("Entrar", "Join"), (d, w) -> runCheck(target, pe.getText().toString(), label))
+            .setNegativeButton(t("Cancelar", "Cancel"), null).show();
+        pe.requestFocus();
+    }
+    private void runCheck(String target, String pass, String label) {
+        AlertDialog busy = new AlertDialog.Builder(this).setTitle(t("Conectando…", "Connecting…"))
+            .setMessage(t("Comprobando la partida con el anfitrión.", "Checking the game with the host.")).setCancelable(false).show();
+        new Thread(() -> {
+            NetTools.Check c = NetTools.check(target, pass);
+            ui.post(() -> {
+                busy.dismiss();
+                if (isFinishing()) return;
+                if (c.code == NetTools.OK) startJoin(target, pass);
+                else if (c.code == NetTools.NEEDS_PASS) askPass(target, label);
+                else if (c.code == NetTools.BAD_CODE) msg(t("Código no válido", "Invalid code"),
+                        t("Revisa el código de partida (o la dirección): no se entiende o le falta alguna letra.", "Check the game code (or address): it can't be read or a character is missing."));
+                else if (c.code == NetTools.REFUSED) msg(t("No se puede entrar", "Can't join"),
+                        (c.why.isEmpty() ? "" : Character.toUpperCase(c.why.charAt(0)) + c.why.substring(1)) + ".");
+                else new AlertDialog.Builder(this).setTitle(t("El anfitrión no responde", "The host does not answer"))
+                        .setMessage(t("Puede que su juego aún esté cargando. Puedes unirte igualmente: el juego lo reintenta durante 10 minutos.",
+                                      "Its game may still be loading. You can join anyway: the game keeps retrying for 10 minutes."))
+                        .setPositiveButton(t("Unirse igualmente", "Join anyway"), (d, w) -> startJoin(target, pass))
+                        .setNegativeButton(t("Volver", "Back"), null).show();
+            });
+        }, "vxi-check").start();
+    }
+    private void msg(String title, String body) { new AlertDialog.Builder(this).setTitle(title).setMessage(body).setPositiveButton("OK", null).show(); }
+    private void startJoin(String target, String pass) {
+        ArrayList<String> env = new ArrayList<>();
+        if (pass != null && !pass.isEmpty()) env.add("DM_NET_PASS=" + pass);
+        play(null, target, env);
+    }
+
+    // ---- Crear partida | host ----
+    private void playHost() {
+        String name = cleanName(nameEdit.getText().toString()), pass = passEdit.getText().toString();
+        int lvl = LEVELS[Math.max(0, lvlSpin.getSelectedItemPosition())];
+        boolean keep = keepPass.isChecked(), pub = publicBox != null && publicBox.isChecked();
+        SharedPreferences.Editor ed = prefs.edit().putString("net_name", name).putInt("net_minlvl", lvl).putInt("net_max", 2).putBoolean("net_keeppass", keep).putBoolean("net_public", pub);
+        if (keep) ed.putString("net_pass", pass); else ed.remove("net_pass");
+        ed.apply();
+        ArrayList<String> env = new ArrayList<>();
+        env.add("DM_NET_NAME=" + name); env.add("DM_NET_MINLVL=" + lvl); env.add("DM_NET_MAX=2");
+        if (!pass.isEmpty()) env.add("DM_NET_PASS=" + pass);
+        if (pub) { env.add("DM_NET_PUBLIC=1"); playedPublic = true; }
+        play(String.valueOf(GAME_PORT), null, env);
     }
 
     private static String localIp() {
@@ -462,31 +734,62 @@ public class LauncherActivity extends Activity {
         Game g = new Game();
         try { g.proto = Integer.parseInt(f[1]); g.port = Integer.parseInt(f[2]); } catch (NumberFormatException e) { return; }
         g.ip = ip; g.inGame = f[3].equals("1"); g.elysium = f[4].equals("1"); g.full = f[5].equals("1"); g.name = f[6]; g.platform = f[7]; if (f.length > 8) g.version = f[8]; g.seen = System.currentTimeMillis();
+        // v4: nombre_partida|dificultad|nivel_mín|jugadores|máximo|contraseña (docs/MULTIJUGADOR.md) | v4 fields
+        try {
+            if (f.length > 9) g.gname = cleanName(f[9]);
+            if (f.length > 10) g.diff = Integer.parseInt(f[10]);
+            if (f.length > 11) g.minlvl = Integer.parseInt(f[11]);
+            if (f.length > 13) { g.players = Integer.parseInt(f[12]); g.max = Integer.parseInt(f[13]); }
+            if (f.length > 14) g.lock = f[14].equals("1");
+        } catch (NumberFormatException ignored) { }
         games.put(ip + ":" + g.port, g);
     }
 
+    // Sin mayúsculas ni tildes, para buscar | folded for searching
+    private static String fold(String s) { return Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT); }
+
     private void showGames() {
         long now = System.currentTimeMillis();
+        List<Game> all = new ArrayList<>();
+        synchronized (games) { games.values().removeIf(g -> now - g.seen > LIST_TTL_MS); all.addAll(games.values()); }
+        // Filtros: dificultad (las que aún eligen pasan siempre) y nombre de partida o de personaje | filters: difficulty and name
+        int df = diffSpin == null ? 0 : diffSpin.getSelectedItemPosition();
+        String q = searchEdit == null ? "" : fold(searchEdit.getText().toString().trim());
         List<Game> list = new ArrayList<>();
-        synchronized (games) { games.values().removeIf(g -> now - g.seen > LIST_TTL_MS); list.addAll(games.values()); }
+        for (Game g : all) {
+            if (df > 0 && g.diff >= 0 && g.diff != df - 1) continue;
+            if (!q.isEmpty() && !fold(g.gname).contains(q) && !fold(g.name).contains(q)) continue;
+            list.add(g);
+        }
         // No rehacer los botones si no ha cambiado nada (perdería el foco del mando) | don't rebuild unchanged rows (the controller would lose focus)
         StringBuilder sig = new StringBuilder();
-        for (Game g : list) sig.append(g.ip).append(g.port).append(g.inGame).append(g.full).append(g.name).append(g.version).append(';');
+        for (Game g : list) sig.append(g.ip).append(g.port).append(g.inGame).append(g.full).append(g.name).append(g.version).append(g.gname).append(g.diff)
+                               .append(g.minlvl).append(g.players).append(g.max).append(g.lock).append(';');
         if (sig.toString().equals(gamesList.getTag())) return;
         gamesList.setTag(sig.toString());
         gamesList.removeAllViews();
         gamesEmpty.setVisibility(list.isEmpty() ? View.VISIBLE : View.GONE);
+        gamesEmpty.setText(all.isEmpty() ? t("Buscando partidas…", "Looking for games…") : t("Ninguna partida con esos filtros.", "No game matches those filters."));
+        String[] dn = {t("Normal", "Normal"), t("Pesadilla", "Nightmare"), t("Infierno", "Hell")};
         for (Game g : list) {
-            String state = g.full ? t("llena", "full") : g.inGame ? t("en partida", "in game") : t("en el menú", "in the menu");
-            Button bt = button((g.name.isEmpty() ? "?" : g.name) + "  ·  " + g.ip + ":" + g.port + "  ·  " + g.platform + "  ·  " + state + (g.elysium ? "  ·  Elysium" : "")
-                    + (g.compatible() ? "" : "  ·  " + t("otra versión: ", "other version: ") + (g.version.isEmpty() ? t("antigua", "old") : g.version)), false);
+            String title = !g.gname.isEmpty() ? g.gname : g.name.isEmpty() ? "?" : Lang.tf("Partida de %s", "%s's game", g.name);
+            StringBuilder d = new StringBuilder(title);
+            if (g.lock) d.append("  🔒");
+            d.append("  ·  ").append(g.diff >= 0 && g.diff < 3 ? dn[g.diff] : t("eligiendo…", "choosing…"));
+            if (g.max > 0) d.append("  ·  ").append(g.players).append('/').append(g.max);
+            if (g.minlvl > 0) d.append("  ·  ").append(Lang.tf("nivel %d+", "level %d+", g.minlvl));
+            if (g.elysium) d.append("  ·  Elysium");
+            d.append("  ·  ").append(g.platform).append("  ·  ").append(g.full ? t("llena", "full") : g.inGame ? t("en partida", "in game") : t("en el menú", "in the menu"));
+            if (!g.compatible()) d.append("  ·  ").append(t("otra versión: ", "other version: ")).append(g.version.isEmpty() ? t("antigua", "old") : g.version);
+            Button bt = button(d.toString(), false);
             bt.setEnabled(!g.full && g.compatible());
-            bt.setOnClickListener(v -> play(null, g.ip + ":" + g.port));
+            if (!g.inGame || !bt.isEnabled()) bt.setAlpha(0.55f);
+            bt.setOnClickListener(v -> join(g.ip.contains(":") ? "[" + g.ip + "]:" + g.port : g.ip + ":" + g.port, g.lock, title));
             gamesList.addView(bt, gap(dp(6)));
         }
     }
 
-    private void play(String host, String join) {
+    private void play(String host, String join, List<String> netEnv) {
         int li = langSpinner.getSelectedItemPosition();
         SharedPreferences.Editor ed = prefs.edit().putInt("lang", li);
         ArrayList<String> env = new ArrayList<>();
@@ -500,6 +803,7 @@ public class LauncherActivity extends Activity {
             else if (!val.isEmpty() && o.env != null) env.add(o.env + "=" + val);
         }
         ed.apply();
+        if (netEnv != null) env.addAll(netEnv);
         stopListening();
         Intent i = new Intent(this, DmActivity.class);
         if (host != null) i.putExtra(EXTRA_NET_HOST, host);
@@ -521,5 +825,10 @@ public class LauncherActivity extends Activity {
         return (int) Math.round(h * a / 8) * 8 + "x" + h;
     }
 
-    @Override protected void onDestroy() { stopListening(); super.onDestroy(); }
+    @Override protected void onDestroy() {
+        stopListening();
+        // Si se abrió el puerto y al final no se juega abierto a Internet, se cierra (como en Linux) | close the router port if unused
+        if (opened != null && !playedPublic) { opened = null; new Thread(() -> NetTools.close(GAME_PORT), "vxi-online").start(); }
+        super.onDestroy();
+    }
 }

@@ -137,7 +137,9 @@ add_custom_command(TARGET dm POST_BUILD
 # ---------------------------------------------------------------- VorteX Inferno: constructor del paquete en el teléfono (de Rakanishu, N1v0k, MIT)
 # libpackbuild: lee tus .nsp (base + actualización) con tu prod.keys y extrae ExeFS y RomFS/data; libdeswizzle y libdmsh_shaders: las usan los pasos
 # Python del paquete (texturas y shaders) | the on-phone pack builder: reads your .nsp files with your keys; the Python steps use deswizzle and dmsh_shaders
-add_library(packbuild SHARED ${CMAKE_CURRENT_SOURCE_DIR}/packbuild_jni.c ${HOST}/dump_reader.c ${HOST}/rd_crypto.c ${HOST}/rd_crypto_arm.c)
+# vxnet_jni.c: el multijugador del launcher (comprobar la partida con el anfitrión, abrir el puerto para Internet; NetTools.java)
+# vxnet_jni.c: launcher multiplayer helpers (pre-join check, router port for Internet play; NetTools.java)
+add_library(packbuild SHARED ${CMAKE_CURRENT_SOURCE_DIR}/packbuild_jni.c ${CMAKE_CURRENT_SOURCE_DIR}/vxnet_jni.c ${HOST}/dump_reader.c ${HOST}/rd_crypto.c ${HOST}/rd_crypto_arm.c)
 set_source_files_properties(${HOST}/rd_crypto_arm.c PROPERTIES COMPILE_OPTIONS "-march=armv8-a+crypto")
 target_compile_options(packbuild PRIVATE -O2 -Wall -Wextra)
 target_link_libraries(packbuild PRIVATE log)
