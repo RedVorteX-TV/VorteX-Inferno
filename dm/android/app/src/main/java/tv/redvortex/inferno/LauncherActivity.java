@@ -213,7 +213,7 @@ public class LauncherActivity extends Activity {
     }
 
     // Lo mismo que dm_net_clean_name (dm_netproto.h): sin «|» ni caracteres de control (van dentro del anuncio) | no '|' nor controls
-    static final int NAME_MAX = 24, PASS_MAX = 32;
+    static final int NAME_MAX = 24, PASS_MAX = 32, MAX_PLAYERS = 8, DEFAULT_PLAYERS = 4;
     private static final InputFilter CLEAN = (src, start, end, dst, ds, de) -> {
         StringBuilder b = null;
         for (int k = start; k < end; k++) { char c = src.charAt(k); if (c == '|' || c < 0x20 || c == 0x7f) { if (b == null) b = new StringBuilder(src.subSequence(start, k)); } else if (b != null) b.append(c); }
@@ -368,8 +368,13 @@ public class LauncherActivity extends Activity {
         hostPanel.addView(label(t("Lo comprueba el anfitrión con el personaje que entra; si no llega, se le dice al invitado.",
                                   "The host checks it with the joining character; if it falls short, the guest is told."), 12, DIM, false));
         hostPanel.addView(label(t("Máximo de jugadores", "Maximum players"), 16, TEXT, false), gap(dp(10)));
-        maxSpin = spinner(new String[]{"2"}, 17); hostPanel.addView(maxSpin);
-        hostPanel.addView(label(t("De momento, 2: tú y un invitado.", "For now, 2: you and one guest."), 12, DIM, false));
+        // De 2 a 8 como el juego, 4 por defecto (DM_NET_MAX_PLAYERS / DM_NET_DEFAULT_PLAYERS en dm_netproto.h) | 2 to 8, 4 by default
+        String[] mx = new String[MAX_PLAYERS - 1]; for (int k = 0; k < mx.length; k++) mx[k] = String.valueOf(k + 2);
+        maxSpin = spinner(mx, 17);
+        maxSpin.setSelection(Math.max(2, Math.min(MAX_PLAYERS, prefs.getInt("net_max", DEFAULT_PLAYERS))) - 2);
+        hostPanel.addView(maxSpin);
+        hostPanel.addView(label(t("Contándote a ti: de 2 a 8 jugadores. Más de 4 puede ir lento si tu equipo no es potente.",
+                                  "Including you: 2 to 8 players. More than 4 may run slowly if your device is not powerful."), 12, DIM, false));
         hostPanel.addView(label(t("Contraseña (opcional)", "Password (optional)"), 16, TEXT, false), gap(dp(10)));
         passEdit = edit(prefs.getBoolean("net_keeppass", false) ? prefs.getString("net_pass", "") : "", t("Sin contraseña", "No password"), true);
         passEdit.setFilters(new InputFilter[]{ new InputFilter.LengthFilter(PASS_MAX), CLEAN });
@@ -650,13 +655,13 @@ public class LauncherActivity extends Activity {
     // ---- Crear partida | host ----
     private void playHost() {
         String name = cleanName(nameEdit.getText().toString()), pass = passEdit.getText().toString();
-        int lvl = LEVELS[Math.max(0, lvlSpin.getSelectedItemPosition())];
+        int lvl = LEVELS[Math.max(0, lvlSpin.getSelectedItemPosition())], max = maxSpin.getSelectedItemPosition() + 2;
         boolean keep = keepPass.isChecked(), pub = publicBox != null && publicBox.isChecked();
-        SharedPreferences.Editor ed = prefs.edit().putString("net_name", name).putInt("net_minlvl", lvl).putInt("net_max", 2).putBoolean("net_keeppass", keep).putBoolean("net_public", pub);
+        SharedPreferences.Editor ed = prefs.edit().putString("net_name", name).putInt("net_minlvl", lvl).putInt("net_max", max).putBoolean("net_keeppass", keep).putBoolean("net_public", pub);
         if (keep) ed.putString("net_pass", pass); else ed.remove("net_pass");
         ed.apply();
         ArrayList<String> env = new ArrayList<>();
-        env.add("DM_NET_NAME=" + name); env.add("DM_NET_MINLVL=" + lvl); env.add("DM_NET_MAX=2");
+        env.add("DM_NET_NAME=" + name); env.add("DM_NET_MINLVL=" + lvl); env.add("DM_NET_MAX=" + max);
         if (!pass.isEmpty()) env.add("DM_NET_PASS=" + pass);
         if (pub) { env.add("DM_NET_PUBLIC=1"); playedPublic = true; }
         play(String.valueOf(GAME_PORT), null, env);
@@ -739,7 +744,7 @@ public class LauncherActivity extends Activity {
             if (f.length > 9) g.gname = cleanName(f[9]);
             if (f.length > 10) g.diff = Integer.parseInt(f[10]);
             if (f.length > 11) g.minlvl = Integer.parseInt(f[11]);
-            if (f.length > 13) { g.players = Integer.parseInt(f[12]); g.max = Integer.parseInt(f[13]); }
+            if (f.length > 13) { g.players = Integer.parseInt(f[12]); g.max = Integer.parseInt(f[13]); } else if (f.length > 8) { g.max = 2; g.players = g.inGame ? 1 : 0; }   // anuncio sin esos campos (protocolo < 4): máximo 2
             if (f.length > 14) g.lock = f[14].equals("1");
         } catch (NumberFormatException ignored) { }
         games.put(ip + ":" + g.port, g);
