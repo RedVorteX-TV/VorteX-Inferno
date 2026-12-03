@@ -46,7 +46,7 @@ Lo elegido en una pestaña se conserva al pasar a la otra. Con el multijugador a
 | `DM_NETPROBE=<archivo>` | los dos | registro de tráfico (pruebas) |
 | `DM_NET_POSSYNC=0` | los dos | quitar la sincronía de posición del invitado (en el invitado no manda `Q`; en el anfitrión no corrige) |
 | `DM_NET_STOPFIX=0` | anfitrión | quitar el arreglo de la parada con el stick (`nb_guest_stop`) |
-| `DM_NET_DBG=1` | los dos | cada 200 ms, en el registro, la posición (con fracción) y el destino de cada jugador en el cliente propio y, en el anfitrión, en su servidor, con `t=` del reloj monótono |
+| `DM_NET_DBG=1` | los dos | cada 200 ms, en el registro, la posición (con fracción) y el destino de cada jugador en el cliente propio y, en el anfitrión, en su servidor, con `t=` del reloj monótono; en el anfitrión, además, el contador de jugadores de la partida al entrar y salir el invitado (`jugadores:`) |
 | `DM_NET_TEST_DELAY_MS=<ms>[:<var>]` | los dos | prueba: retrasa lo recibido (latencia simulada, en orden) |
 | `DM_NET_WATCHDOG=0` | los dos | quitar el vigilante del bucle del juego (ver «Cierre desde el modo Gaming») |
 | `DM_NET_TEST_FREEZE_AT=<s>` | los dos | prueba: a los `<s>` s de conectar, el bucle del juego se para 12 s |
@@ -231,12 +231,33 @@ líneas `pos:` de los dos registros llevan el mismo reloj): el invitado corre co
 | 350 ± 150 ms | 8–13 | a veces la copia **sigue ~10 casillas** y se queda allí (y el servidor llega a devolver al invitado hacia ella) | ≤ 0,9 |
 | 0, sin el arreglo de la parada (`DM_NET_STOPFIX=0`) | — | **9,9** siempre | **0,36**: corrige a 3 casillas y vuelve |
 
-Cómo funciona: el invitado manda `0xff 'Q'` cada 150 ms (~100 bytes/s). Cuando lleva dos avisos quieto y la copia de su unidad en el
-servidor está a más de 1 casilla **y todavía corre hacia otro sitio**, el anfitrión le cambia el destino al punto del invitado (lo mismo que
-`nb_guest_stop`, pero sin el límite de 6 casillas, que con latencia alta no se cumplía, y repetido con cada aviso). En el registro:
-`sincronía: la copia del servidor sigue hacia … la llevo allí`. Una copia **ya parada** no se puede mover así: el servidor no hace caso de un
-destino nuevo ni de un `0x03` inyectado en nombre del invitado (probado); entonces solo se apunta («no la muevo»). Con latencia normal no
-llega a pasar, porque la sincronía la alcanza mientras aún corre.
+Cómo funciona: el invitado manda `0xff 'Q'` cada 150 ms (~100 bytes/s). La parada (`0x03` con origen = destino) o dos avisos `Q`
+seguidos de «quieto» dejan **armado** el punto del invitado, y el anfitrión lo vigila **en cada vuelta del bucle** (`nb_ps_enforce`):
+- si la copia corre hacia otro sitio, se le pone como destino el punto del invitado (el servidor vuelve a alargar el destino del stick
+  ~0,1 s después de la parada; antes la copia se pasaba 3 casillas y volvía, o se quedaba lejos);
+- si la copia **ya está parada** a más de 1 casilla, el anfitrión inyecta en nombre del invitado un `0x42` (paso de stick) hacia el punto,
+  que la pone en marcha, y la vuelta siguiente le pone el destino. `0x42` = `s16 ángulo` (1/1024 de vuelta; la dirección de avance es
+  ángulo + 180°: `0xfd80` → (+1,−1), `0xfe7f` → (+1,+1), `0xff80` → (−1,+1)), `u16 x`, `u16 y` (su casilla actual). Como mucho 6 por parada;
+- se desarma cuando el invitado vuelve a andar (`0x42`, `0x03` hacia otro punto, `Q` en otra casilla). El primer `Q` después de parar
+  aún dice «moviéndose» y no desarma si es la misma casilla; un `Q` «quieto» en los 0,3 s siguientes a un `0x42` no arma.
+En el registro: `sincronía: la copia iba hacia … la llevo allí` y `sincronía: copia parada en …: la pongo en marcha hacia él`.
+
+Medido otra vez (3 dic, segunda versión; dos copias en la Odin, el invitado corre 1,5 s, para, corre y para):
+
+| Latencia simulada | Antes, tras parar | Ahora, tras parar |
+|---|---|---|
+| 0 | a veces se pasa 3 casillas y vuelve; una vez quedó parada a 3,3 para siempre | misma casilla (≤ 0,7, es la fracción de casilla) |
+| 120 ± 60 ms | ≤ 0,7 casi siempre | misma casilla |
+| 350 ± 150 ms | ≤ 0,9 tras corregir | misma casilla, sin pasarse |
+| 0, `DM_NET_STOPFIX=0` (fuerza la copia parada lejos) | parada a 3,3 casillas para siempre | «la pongo en marcha» → acaba en su casilla |
+
+Mientras corre, la copia va detrás lo que tarda la red (≤ 2 casillas sin latencia, ~4 con 120 ms): eso no se puede quitar sin adivinar.
+
+**Número de jugadores (dificultad).** El invitado cuenta como jugador de verdad en la partida del anfitrión: el contador de clientes de
+la partida del servidor (`G+0x140`, el mismo que baja la función del juego que saca a un jugador, `main+0x5dc570`, y que se compara con
+el máximo de 8 en `main+0x6443b0`) pasa de 1 a 2 al entrar el invitado y vuelve a 1 al salir (medido con `DM_NET_DBG=1`: línea
+`jugadores: en G sube al entrar y vuelve al salir: +0x140:1→2→1`). Es el número de jugadores del que salen la vida de los monstruos y la
+experiencia, como en una partida de 2 jugadores del juego original.
 
 **Al revés** (el anfitrión anda y el invitado lo mira), con 350 ± 150 ms: mientras anda va unas 3–9 casillas por detrás (la latencia) y al
 pararse queda a ≤ 1,4 casillas por eje. No hace falta corregir; si alguna vez hiciera falta, el invitado ya puede pedir la posición del

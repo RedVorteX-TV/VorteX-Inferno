@@ -8,6 +8,7 @@
 #include <stdint.h>
 #include <string.h>
 #include <time.h>
+#include <math.h>
 #include <pthread.h>
 #include "dm.h"
 
@@ -650,6 +651,7 @@ static uint64_t nb_game_client(uint8_t *b, int id) { if (!b || id < 0) return 0;
 // parado (medido en el servidor del anfitrión, posición a cada vuelta). Al llegar esa parada, el destino pasa a ser el punto donde se paró el invitado.
 // Guest stop: the server keeps running the guest's unit to the stick look-ahead target; on the guest's stop packet, set that target to
 // the point where the guest stopped.
+static void nb_ps_arm(uint32_t id, uint16_t x, uint16_t y, double secs);
 static void nb_guest_stop(uint8_t *b, const uint8_t *xy) {
     static int on = -1; if (on < 0) { const char *e = getenv("DM_NET_STOPFIX"); on = !e || *e != '0'; } if (!on) return;
     uint64_t gc = nb_game_client(b, g_nb_peer_id), G = gc ? *(uint64_t *)(uintptr_t)(gc + 0x2e0) : 0; if (!G) return;
@@ -661,6 +663,7 @@ static void nb_guest_stop(uint8_t *b, const uint8_t *xy) {
     if (!best || bd > 6) return;   // no es una parada tras andar con el stick
     uint64_t pp = *(uint64_t *)(uintptr_t)(best + 0x38); uint8_t *P = (uint8_t *)(uintptr_t)pp;
     uint16_t tx, ty; memcpy(&tx, P + 0x10, 2); memcpy(&ty, P + 0x12, 2);
+    nb_ps_arm(*(uint32_t *)(uintptr_t)(best + 8), sx, sy, 2.0);   // y se vigila en cada vuelta (nb_ps_enforce): el servidor vuelve a alargar el destino
     if (tx == sx && ty == sy) return;   // ya iba ahí (una orden de correr normal)
     memcpy(P + 0x10, xy, 4); memcpy(P + 0xc8, xy, 4);
 }
@@ -691,26 +694,56 @@ static void nb_guest_report(uint8_t *b) {
     uint8_t m[2 + 4 + 2 + 2 + 1] = {0xff, 'Q'}; memcpy(m + 2, &id, 4); memcpy(m + 6, &x, 2); memcpy(m + 8, &y, 2); m[10] = (x != px || y != py); px = x; py = y;
     nb_send(m, sizeof m);
 }
-static void nb_host_possync(uint8_t *b, const uint8_t *d, uint32_t n) {   // anfitrión, al recibir 'Q'
-    static int still; static double lastfix; static uint32_t nfix;
-    if (n < 11 || g_nb_hs != 2 || g_nb_peer_left || !nb_possync_on()) return;
-    uint32_t id; uint16_t x, y; memcpy(&id, d + 2, 4); memcpy(&x, d + 6, 2); memcpy(&y, d + 8, 2);
-    if (d[10]) { still = 0; return; } if (++still < 2) return;
-    uint64_t gc = nb_game_client(b, g_nb_peer_id), G = gc ? *(volatile uint64_t *)(uintptr_t)(gc + 0x2e0) : 0; if (!G || id < 8) return;
+// Corrección en cada fotograma (3 dic, segunda versión). Antes solo se corregía con dos avisos 'Q' seguidos de «quieto» (≥ 300 ms) y una
+// copia ya parada no se tocaba. Medido sin latencia: tras el 0x03 de la parada el servidor vuelve a alargar el destino (~10 casillas, la
+// orden del stick sigue viva) ~0,1 s después y la copia pasaba 3 casillas y volvía; y a veces la copia acababa parada a 2–3 casillas del
+// invitado para siempre. Ahora la parada (0x03 con origen = destino) o el «quieto» de 'Q' dejan ARMADO el punto del invitado: en cada
+// vuelta del bucle, mientras la copia corre hacia otro sitio se le pone ese destino, y si está parada lejos (> 1 casilla) se le inyecta,
+// en nombre del invitado, un 0x42 (paso de stick: s16 ángulo, u16 x, u16 y = su propia casilla) hacia el punto, que la pone en marcha, y
+// el destino se lo pone la vuelta siguiente. 0x42: ángulo en 1/1024 de vuelta, dirección de avance = ángulo + 180° (medido en los
+// registros: 0xfd80 → (+1,−1), 0xfe7f → (+1,+1), 0xff80 → (−1,+1)). Se desarma en cuanto el invitado vuelve a andar (0x42, 0x03 a otro
+// punto, 'Q' moviéndose) o cuando la copia está en su casilla y parada.
+// Per-frame correction: a stop (0x03 from == to) or a still 'Q' arms the guest's point; every loop turn a running copy is retargeted to
+// it and a stopped copy > 1 tile away gets an injected 0x42 stick step towards it. Disarmed when the guest moves again.
+static int g_ps_on; static uint32_t g_ps_id; static uint16_t g_ps_x, g_ps_y; static double g_ps_until, g_ps_kick; static unsigned g_ps_nkick, g_ps_nfix; static double g_ps_lastmove;
+static void nb_ps_arm(uint32_t id, uint16_t x, uint16_t y, double secs) {
+    double now = nb_now(); if (!g_ps_on || g_ps_x != x || g_ps_y != y) { g_ps_nkick = 0; g_ps_kick = 0; }
+    g_ps_on = 1; g_ps_id = id; g_ps_x = x; g_ps_y = y; if (now + secs > g_ps_until) g_ps_until = now + secs; }
+static void nb_ps_disarm(void) { g_ps_on = 0; }
+static uint64_t nb_srv_unit(uint8_t *b, uint32_t id) {
+    uint64_t gc = nb_game_client(b, g_nb_peer_id), G = gc ? *(volatile uint64_t *)(uintptr_t)(gc + 0x2e0) : 0; if (!G) return 0;
     uint64_t u = *(volatile uint64_t *)(uintptr_t)(G + 0x2230 + 8 * (id & 0x7f)); int k = 0;
     while (u && k++ < 64 && *(volatile uint32_t *)(uintptr_t)(u + 8) != id) u = *(volatile uint64_t *)(uintptr_t)(u + 0x158);
-    uint64_t pp = u ? *(volatile uint64_t *)(uintptr_t)(u + 0x38) : 0; if (!pp) return;
-    uint16_t c[4], t[2]; memcpy(c, (void *)(uintptr_t)pp, 8); memcpy(t, (void *)(uintptr_t)(pp + 0x10), 4);
-    int dx = abs((int)c[1] - x), dy = abs((int)c[3] - y); if ((dx > dy ? dx : dy) <= 1) return;
-    if (dx > 60 || dy > 60) return;   // lejos de verdad (otra zona, portal): no es cosa de la latencia
-    double now = nb_now(); char m[200];
-    if ((!t[0] && !t[1]) || (t[0] == c[1] && t[1] == c[3])) {   // la copia está parada (sin destino: 0,0): el servidor no la mueve cambiándole el destino (probado); solo se apunta
-        if (now - lastfix > 5) { lastfix = now; snprintf(m, sizeof m, "copia del servidor parada en (%u,%u), el invitado en (%u,%u): no la muevo", c[1], c[3], x, y); nb_log("sincronía:", m); }
+    return u; }
+static void nb_ps_enforce(uint8_t *b) {
+    if (!g_ps_on || g_nb_mode != 1 || g_nb_hs != 2 || g_nb_peer_left || !nb_possync_on()) { g_ps_on = 0; return; }
+    double now = nb_now(); if (now > g_ps_until) { g_ps_on = 0; return; }
+    uint64_t u = nb_srv_unit(b, g_ps_id), pp = u ? *(volatile uint64_t *)(uintptr_t)(u + 0x38) : 0; if (!pp) return;
+    uint8_t *P = (uint8_t *)(uintptr_t)pp; uint16_t c[4], t[2]; memcpy(c, P, 8); memcpy(t, P + 0x10, 4);
+    int dx = (int)g_ps_x - c[1], dy = (int)g_ps_y - c[3], ad = abs(dx) > abs(dy) ? abs(dx) : abs(dy);
+    if (ad > 60) { g_ps_on = 0; return; }   // lejos de verdad (otra zona, portal): no es cosa de la latencia
+    int moving = (t[0] || t[1]) && !(t[0] == c[1] && t[1] == c[3]); char m[200];
+    if (moving) {
+        if (t[0] != g_ps_x || t[1] != g_ps_y) { memcpy(P + 0x10, &g_ps_x, 2); memcpy(P + 0x12, &g_ps_y, 2); memcpy(P + 0xc8, &g_ps_x, 2); memcpy(P + 0xca, &g_ps_y, 2);
+            if (++g_ps_nfix <= 40 || g_ps_nfix % 50 == 0) { snprintf(m, sizeof m, "la copia iba hacia (%u,%u) desde (%u,%u); el invitado está en (%u,%u): la llevo allí (%u)", t[0], t[1], c[1], c[3], g_ps_x, g_ps_y, g_ps_nfix); nb_log("sincronía:", m); } }
         return; }
-    if (t[0] == x && t[1] == y) return;   // ya va hacia donde está el invitado
-    { uint8_t *P = (uint8_t *)(uintptr_t)pp; memcpy(P + 0x10, &x, 2); memcpy(P + 0x12, &y, 2); memcpy(P + 0xc8, &x, 2); memcpy(P + 0xca, &y, 2); }
-    nfix++; snprintf(m, sizeof m, "la copia del servidor sigue hacia (%u,%u) desde (%u,%u); el invitado está quieto en (%u,%u): la llevo allí (%u)", t[0], t[1], c[1], c[3], x, y, nfix);
-    nb_log("sincronía:", m);
+    if (ad <= 1) { if (!dx && !dy) g_ps_on = 0; return; }   // parada en su casilla (o al lado: dos jugadores no comparten casilla)
+    if (now - g_ps_kick < 0.4 || g_ps_nkick >= 6) return;   // la copia parada lejos: un paso de stick hacia el punto (como mucho 6 por parada)
+    g_ps_kick = now; g_ps_nkick++;
+    double ang = atan2((double)dy, (double)dx) * 180.0 / M_PI - 180.0; while (ang >= 0) ang -= 360; while (ang < -360) ang += 360;
+    int16_t v = (int16_t)lround(ang * 1024.0 / 360.0); if (v <= -1024) v += 1024;
+    uint8_t k[7] = {0x42, (uint8_t)(v & 0xff), (uint8_t)((uint16_t)v >> 8)}; memcpy(k + 3, &c[1], 2); memcpy(k + 5, &c[3], 2);
+    uint64_t span[2] = {(uint64_t)(uintptr_t)k, (uint64_t)(uintptr_t)(k + 7)}; ((void (*)(void *, uint32_t, uint64_t *))(b + 0x8418cc))(b + NP_SRV, g_nb_cid, span);
+    snprintf(m, sizeof m, "copia parada en (%u,%u), el invitado en (%u,%u): la pongo en marcha hacia él (0x42 %02x%02x, %u)", c[1], c[3], g_ps_x, g_ps_y, k[1], k[2], g_ps_nkick); nb_log("sincronía:", m);
+}
+static void nb_host_possync(uint8_t *b, const uint8_t *d, uint32_t n) {   // anfitrión, al recibir 'Q'
+    static int still; (void)b;
+    if (n < 11 || g_nb_hs != 2 || g_nb_peer_left || !nb_possync_on()) return;
+    uint32_t id; uint16_t x, y; memcpy(&id, d + 2, 4); memcpy(&x, d + 6, 2); memcpy(&y, d + 8, 2); if (id < 8) return;
+    if (d[10]) { still = 0; if (!(g_ps_on && x == g_ps_x && y == g_ps_y)) nb_ps_disarm(); return; }   // el primer aviso tras parar aún dice «moviéndose»
+    if (++still < 2) return;
+    if (nb_now() - g_ps_lastmove < 0.3) return;   // el 'Q' «quieto» puede salir justo después del primer 0x42 (la casilla aún no ha cambiado)
+    nb_ps_arm(id, x, y, 0.6);   // se renueva con cada aviso mientras siga quieto
 }
 // DM_NET_DBG=1: cada 200 ms, posición (con fracción de casilla) de las unidades de jugador en el cliente propio y, en el anfitrión, en su
 // servidor. Con «t=» del reloj monótono: con las dos copias en la misma máquina las líneas de los dos registros se comparan directamente.
@@ -732,9 +765,28 @@ static void nb_dbg_pos(uint8_t *b) {
     if (g_nb_mode == 1) { uint64_t gc = nb_game_client(b, g_nb_host_id), G = gc ? *(volatile uint64_t *)(uintptr_t)(gc + 0x2e0) : 0; if (G) nb_pos_list(sv, sizeof sv, G + 0x2230); }
     char m[900]; snprintf(m, sizeof m, "t=%.2f cli %s%s%s", now, cl, sv[0] ? " | srv " : "", sv); nb_log("pos:", m);
 }
+// DM_NET_DBG=1, anfitrión: busca en la partida del servidor (G) los contadores que suben en 1 al entrar el invitado y bajan al salir
+// (el número de jugadores, del que dependen la vida de los monstruos y la experiencia, «jugadores X»). Copia G antes de entrar, 8 s
+// después y 4 s después de salir, y escribe los candidatos. Solo para medir.
+// DM_NET_DBG=1, host: finds the counters in the server game G that go up by 1 when the guest joins and back when it leaves.
+#define NB_GSNAP 0x3000
+static void nb_dbg_players(uint8_t *b) {
+    static int on = -1, st; static double t1; static uint32_t A[NB_GSNAP / 4], B[NB_GSNAP / 4], C[NB_GSNAP / 4]; static double last;
+    if (on < 0) { const char *e = getenv("DM_NET_DBG"); on = e && *e == '1'; } if (!on || g_nb_mode != 1) return;
+    uint64_t gc = nb_game_client(b, g_nb_host_id), G = gc ? *(volatile uint64_t *)(uintptr_t)(gc + 0x2e0) : 0; if (!G) return;
+    double now = nb_now(); char m[900];
+    if (st == 0) { if (g_nb_hs != 2 || g_nb_peer_id < 0) { if (now - last > 1) { last = now; memcpy(A, (void *)(uintptr_t)G, NB_GSNAP); } } else { st = 1; t1 = now; } return; }
+    if (st == 1) { if (now - t1 < 8) return; memcpy(B, (void *)(uintptr_t)G, NB_GSNAP); st = 2;
+        size_t w = 0; int k = 0; m[0] = 0; for (int i = 0; i < NB_GSNAP / 4 && k < 40; i++) if (A[i] < 16 && B[i] == A[i] + 1) { w += (size_t)snprintf(m + w, sizeof m - w, " +%#x:%u→%u", i * 4, A[i], B[i]); k++; if (w >= sizeof m - 24) break; }
+        nb_log("jugadores: en G sube en 1 al entrar:", m); return; }
+    if (st == 2) { if (!(g_nb_peer_left || g_nb_hs != 2)) return; st = 3; t1 = now; return; }
+    if (st == 3) { if (now - t1 < 4) return; memcpy(C, (void *)(uintptr_t)G, NB_GSNAP); st = 4;
+        size_t w = 0; int k = 0; m[0] = 0; for (int i = 0; i < NB_GSNAP / 4 && k < 40; i++) if (A[i] < 16 && B[i] == A[i] + 1 && C[i] == A[i]) { w += (size_t)snprintf(m + w, sizeof m - w, " +%#x:%u→%u→%u", i * 4, A[i], B[i], C[i]); k++; if (w >= sizeof m - 24) break; }
+        nb_log("jugadores: en G sube al entrar y vuelve al salir:", m); }
+}
 static void nb_pump(uint8_t *b) {
     if (!g_nb_mode) return;
-    nb_dbg_pos(b); nb_guest_report(b);
+    nb_dbg_pos(b); nb_dbg_players(b); nb_guest_report(b); nb_ps_enforce(b);
     if (g_nb_sb_on && (g_nb_sb_ready || nb_now() - g_nb_sb_t0 > 3.0)) nb_seed_release(b);   // subida completa (o 3 s sin completarse: sigue sin cambiar)
     if (g_nb_local_x) { const char *why = g_nb_local_x; g_nb_local_x = NULL; uint32_t k = (uint32_t)strlen(why); uint8_t x[2 + 160] = {0xff, 'X'}; if (k > 160) k = 160;
         memcpy(x + 2, why, k); nb_join_ctl(b, x, 2 + k); }
@@ -782,6 +834,7 @@ static void nb_pump(uint8_t *b) {
             if (f->len >= 3 + 0x12b + 16 && f->data[0] == 0x6c && !memcmp(f->data + 3, "\x55\xaa\x55\xaa", 4) && !g_nb_peer[0]) {   // primer trozo del personaje del invitado: su nombre
                 memcpy(g_nb_peer, f->data + 3 + 0x12b, 16); g_nb_peer[16] = 0; nb_log("personaje del invitado:", g_nb_peer); }
             if (f->len >= 9 && f->data[0] == 0x03 && !memcmp(f->data + 1, f->data + 5, 4)) nb_guest_stop(b, f->data + 1);   // parada con el stick
+            else if (f->len >= 1 && (f->data[0] == 0x42 || f->data[0] == 0x03)) { nb_ps_disarm(); g_ps_lastmove = nb_now(); }   // vuelve a andar: nada que corregir
             ((void (*)(void *, uint32_t, uint64_t *))(b + 0x8418cc))(b + NP_SRV, g_nb_cid, span);   // al servidor como cliente remoto
             if (f->len == 1 && f->data[0] == 0x69) { g_nb_peer_left = 1; g_nb_hs = 1; nb_log("anfitrión: el invitado sale de la partida (0x69)", NULL); }   // para volver a entrar hará falta otro 'J' 
         } else if (f->len > 2 && f->data[0] == 0xff && f->data[1] == 'S') { nb_got_save(f->data + 2, f->len - 2); g_nb_in++; free(f); f = n; continue; }
