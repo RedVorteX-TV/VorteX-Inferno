@@ -68,6 +68,7 @@ public class BlackoutActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         if (waking || !SetupService.running) { finish(); return; }
+        Lang.init(this);
         View v = new View(this);
         v.setBackgroundColor(Color.BLACK);
         v.setKeepScreenOn(true);

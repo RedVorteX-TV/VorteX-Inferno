@@ -81,12 +81,14 @@ public class SetupService extends Service {
         if (p != null) { try { p.getOutputStream().close(); } catch (IOException ignored) { } p.destroyForcibly(); }
     }
 
-    static boolean es() { return Locale.getDefault().getLanguage().equals("es"); }
-    static String t(String spanish, String english) { return es() ? spanish : english; }
+    static boolean es() { return Lang.es(); }
+    static String t(String spanish, String english) { return Lang.t(spanish, english); }
+    static String tf(String spanish, String english, Object... a) { return Lang.tf(spanish, english, a); }
 
     @Override public IBinder onBind(Intent i) { return null; }
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {
+        Lang.init(this);
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(CHANNEL, t("Preparar el juego", "Game setup"), NotificationManager.IMPORTANCE_LOW));
         startForeground(NOTE, note(t("Preparando el juego…", "Preparing the game…"), 0), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
@@ -180,11 +182,11 @@ public class SetupService extends Service {
             case "PB-NOUPDATE": return t("La actualización no es de Diablo II: Resurrected.", "The update is not Diablo II: Resurrected.");
             case "PB-NOTGAME": return what.startsWith("program") || what.startsWith("data") || what.startsWith("update")
                 ? t("La actualización no es la 1.0.35.0 (v2293760). VorteX Inferno solo funciona con esa versión.", "The update is not 1.0.35.0 (v2293760). VorteX Inferno only works with that version.")
-                : t("Uno de los archivos no es de Diablo II: Resurrected (" + what + ").", "One of the files is not Diablo II: Resurrected (" + what + ").");
-            case "PB-DAMAGED": return t("Uno de tus .nsp está dañado o incompleto (" + what + "). Vuelve a copiarlo o a sacarlo de la consola.", "One of your .nsp files is damaged or incomplete (" + what + "). Copy or dump it again.");
-            case "PB-SOURCE": return t("No puedo leer uno de tus archivos (" + what + ").", "Cannot read one of your files (" + what + ").");
+                : tf("Uno de los archivos no es de Diablo II: Resurrected (%s).", "One of the files is not Diablo II: Resurrected (%s).", what);
+            case "PB-DAMAGED": return tf("Uno de tus .nsp está dañado o incompleto (%s). Vuelve a copiarlo o a sacarlo de la consola.", "One of your .nsp files is damaged or incomplete (%s). Copy or dump it again.", what);
+            case "PB-SOURCE": return tf("No puedo leer uno de tus archivos (%s).", "Cannot read one of your files (%s).", what);
             case "PB-CANCEL": return t("Cancelado.", "Cancelled.");
-            case "PB-IO": return what.equals("output folder") ? t("No se puede escribir: ¿queda espacio libre?", "Cannot write: is there free space?") : t("Error de lectura/escritura (" + what + ").", "Read/write error (" + what + ").");
+            case "PB-IO": return what.equals("output folder") ? t("No se puede escribir: ¿queda espacio libre?", "Cannot write: is there free space?") : tf("Error de lectura/escritura (%s).", "Read/write error (%s).", what);
             default: return (err == null ? "?" : err.replace('\t', ' '));
         }
     }
@@ -200,8 +202,8 @@ public class SetupService extends Service {
     private void checkInternal() throws Fail {
         long free = getFilesDir().getUsableSpace();
         if (free < (1500L << 20))
-            throw new Fail(t("La memoria interna necesita unos 1,6 GB libres para preparar el juego (hay " + GameSetup.gb(free) + "), aunque los datos vayan a otro sitio.",
-                             "Internal storage needs about 1.6 GB free to prepare the game (there is " + GameSetup.gb(free) + "), even if the data goes elsewhere."));
+            throw new Fail(tf("La memoria interna necesita unos 1,6 GB libres para preparar el juego (hay %s), aunque los datos vayan a otro sitio.",
+                             "Internal storage needs about 1.6 GB free to prepare the game (there is %s), even if the data goes elsewhere.", GameSetup.gb(free)));
     }
 
     private void run() throws Exception {
@@ -251,8 +253,8 @@ public class SetupService extends Service {
         long need = 0; for (Map.Entry<String, Long> e : size.entrySet()) if (!done.contains(e.getKey())) need += e.getValue();
         long free = data.getUsableSpace();
         if (free < need + (200L << 20))
-            throw new Fail(t("No hay espacio suficiente donde has elegido instalarlo: hacen falta unos " + GameSetup.gb(need + (200L << 20)) + " libres y hay " + GameSetup.gb(free) + ".",
-                             "Not enough space where you chose to install it: about " + GameSetup.gb(need + (200L << 20)) + " free is needed and there is " + GameSetup.gb(free) + "."));
+            throw new Fail(tf("No hay espacio suficiente donde has elegido instalarlo: hacen falta unos %s libres y hay %s.",
+                             "Not enough space where you chose to install it: about %s free is needed and there is %s.", GameSetup.gb(need + (200L << 20)), GameSetup.gb(free)));
         checkInternal();
         try (ParcelFileDescriptor base = open(BASE); ParcelFileDescriptor upd = open(UPDATE)) {
             String[] err = new String[1];

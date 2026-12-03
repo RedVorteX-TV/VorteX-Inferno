@@ -52,6 +52,7 @@ public class SetupActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Lang.init(this);
         sp = getSharedPreferences(SetupService.PREFS, MODE_PRIVATE);
         setContentView(build());
         WindowInsetsController c = getWindow().getInsetsController();

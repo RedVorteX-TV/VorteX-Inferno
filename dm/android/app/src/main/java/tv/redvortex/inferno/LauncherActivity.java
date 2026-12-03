@@ -32,6 +32,7 @@ import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
 
+import java.io.File;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.Inet4Address;
@@ -62,7 +63,6 @@ public class LauncherActivity extends Activity {
 
     private static final int RED = 0xffc0392b, BG = 0xff120d0b, PANEL = 0xff1e1714, TEXT = 0xffeadfd6, DIM = 0xff9c8f86;
 
-    private boolean es;
     private SharedPreferences prefs;
     private Spinner langSpinner;
     // Opciones del juego, las mismas que el launcher de Linux (launcher_linux.c k_opt) y con las mismas variables de entorno.
@@ -120,13 +120,14 @@ public class LauncherActivity extends Activity {
         // El juego ya está corriendo en este proceso (se volvió a pulsar el icono): directo a él, no se puede arrancar dos veces
         // The game is already running in this process (the icon was tapped again): go straight to it, it cannot start twice
         if (DmActivity.running) { startActivity(new Intent(this, DmActivity.class)); finish(); return; }
-        es = Locale.getDefault().getLanguage().equals("es");
+        Lang.init(this);
         prefs = getSharedPreferences("launcher", MODE_PRIVATE);
         setContentView(build());
         immersive();
     }
 
-    private String t(String spanish, String english) { return es ? spanish : english; }
+    private String t(String spanish, String english) { return Lang.t(spanish, english); }
+    private String[] t(String[] spanish, String[] english) { String[] r = new String[english.length]; for (int i = 0; i < r.length; i++) r[i] = Lang.t(spanish[i], english[i]); return r; }
 
     private void immersive() {
         WindowInsetsController c = getWindow().getInsetsController();
@@ -204,7 +205,7 @@ public class LauncherActivity extends Activity {
         LinearLayout lp = panel(); root.addView(lp, gap(dp(16)));
         lp.addView(label(t("Idioma del juego", "Game language"), 18, TEXT, true));
         langSpinner = new Spinner(this);
-        ArrayAdapter<String> a = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, es ? LANG_ES : LANG_EN) {
+        ArrayAdapter<String> a = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, t(LANG_ES, LANG_EN)) {
             @Override public View getView(int pos, View cv, android.view.ViewGroup parent) { TextView v = (TextView) super.getView(pos, cv, parent); v.setTextColor(TEXT); v.setTextSize(18); return v; }
         };
         a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
@@ -219,16 +220,16 @@ public class LauncherActivity extends Activity {
         op.addView(label(t("Opciones", "Options"), 18, TEXT, true));
         for (int k = 0; k < OPTS.length; k++) {
             Opt o = OPTS[k];
-            op.addView(label(es ? o.es : o.en, 16, TEXT, false), gap(dp(10)));
+            op.addView(label(t(o.es, o.en), 16, TEXT, false), gap(dp(10)));
             Spinner sp = new Spinner(this);
-            ArrayAdapter<String> oa = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, es ? o.itEs : o.itEn) {
+            ArrayAdapter<String> oa = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, t(o.itEs, o.itEn)) {
                 @Override public View getView(int pos, View cv, android.view.ViewGroup parent) { TextView v = (TextView) super.getView(pos, cv, parent); v.setTextColor(TEXT); v.setTextSize(17); return v; }
             };
             oa.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
             sp.setAdapter(oa);
             sp.setSelection(Math.max(0, Math.min(o.val.length - 1, prefs.getInt("opt_" + o.key, o.def))));
             op.addView(sp);
-            op.addView(label(es ? o.helpEs : o.helpEn, 12, DIM, false));
+            op.addView(label(t(o.helpEs, o.helpEn), 12, DIM, false));
             optSpin[k] = sp;
         }
 
@@ -283,6 +284,27 @@ public class LauncherActivity extends Activity {
         Button yt = button(t("▶  Canal de YouTube: RedVorteX-TV", "▶  YouTube channel: RedVorteX-TV"), false);
         yt.setOnClickListener(v -> { try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(YOUTUBE))); } catch (android.content.ActivityNotFoundException ignored) { } });
         root.addView(yt, gap(dp(10)));
+        TextView ytAbout = label(t("Vídeos de consolas Android, portátiles (handhelds) y ports de juegos como este.",
+                                   "Videos about Android consoles, handhelds and game ports like this one."), 13, DIM, false);
+        ytAbout.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        root.addView(ytAbout, gap(dp(4)));
+        // Compartir el registro del juego (esta vez y la anterior, también si se cerró de golpe) sin tener que abrir el juego
+        // Share the game log (this run and the previous one, also after a crash) without opening the game
+        File ext = getExternalFilesDir(null), internal = new File(getFilesDir(), "dm");
+        File runtime = new File(internal, "out/main.patched.bin").canRead() || ext == null ? internal : new File(ext, "dm");
+        File bootLog = new File(runtime, "boot.log");
+        if (bootLog.length() > 0) {
+            Button share = button(t("Compartir diagnóstico (registro del juego)", "Share diagnostics (game log)"), false);
+            share.setOnClickListener(v -> DmActivity.shareLogFile(this, bootLog.getAbsolutePath()));
+            root.addView(share, gap(dp(10)));
+            Button issue = button(t("Informar de un fallo en GitHub", "Report a bug on GitHub"), false);
+            issue.setOnClickListener(v -> BugReport.start(this, bootLog));
+            root.addView(issue, gap(dp(8)));
+            root.addView(label(t("Si el juego se ha cerrado de golpe, hazlo antes de volver a abrirlo: el registro lleva esta partida y la anterior. "
+                                 + "GitHub: se guarda el diagnóstico en Descargas/VorteX Inferno/diagnostico y se abre una incidencia ya rellena; adjunta el archivo y envíala con tu cuenta.",
+                                 "If the game crashed, do it before opening the game again: the log holds this run and the previous one. "
+                                 + "GitHub: the diagnostics are saved to Download/VorteX Inferno/diagnostico and a prefilled issue opens; attach the file and submit it with your account."), 12, DIM, false));
+        }
         // Desinstalar el juego (lo preparado en el teléfono; las partidas se conservan salvo que se pida) | uninstall the prepared game
         if (!SetupService.running && (GameSetup.packReady(this) || GameSetup.dataReady(this) || new java.io.File(getFilesDir(), "dm").exists()
                 || new java.io.File(getFilesDir(), "exefs").exists() || new java.io.File(getFilesDir(), "setup").exists())) {
@@ -313,10 +335,10 @@ public class LauncherActivity extends Activity {
         box.addView(saves);
         new android.app.AlertDialog.Builder(this)
             .setTitle(t("¿Desinstalar el juego?", "Uninstall the game?"))
-            .setMessage(t("Se borran el juego preparado y los datos extraídos (" + (root == null ? "" : root.getAbsolutePath()) + "), unos 10 GB. "
+            .setMessage(Lang.tf("Se borran el juego preparado y los datos extraídos (%s), unos 10 GB. "
                           + "Tus .nsp y tu prod.keys no se tocan. La app sigue instalada; para volver a jugar, «Preparar el juego».",
-                          "The prepared game and the extracted data (" + (root == null ? "" : root.getAbsolutePath()) + "), about 10 GB, are deleted. "
-                          + "Your .nsp files and prod.keys are not touched. The app stays installed; to play again, \"Prepare the game\"."))
+                          "The prepared game and the extracted data (%s), about 10 GB, are deleted. "
+                          + "Your .nsp files and prod.keys are not touched. The app stays installed; to play again, \"Prepare the game\".", root == null ? "" : root.getAbsolutePath()))
             .setView(box)
             .setNegativeButton(t("Cancelar", "Cancel"), null)
             .setPositiveButton(t("Desinstalar", "Uninstall"), (d, w) -> {
@@ -360,7 +382,7 @@ public class LauncherActivity extends Activity {
         joinPanel.setVisibility(mode == 2 ? View.VISIBLE : View.GONE);
         if (mode == 1) {
             String ip = localIp();
-            hostInfo.setText(t("Tu partida se anuncia en la red local y otros pueden unirse (puerto " + GAME_PORT + "). Tu IP: ", "Your game is announced on the local network and others can join (port " + GAME_PORT + "). Your IP: ")
+            hostInfo.setText(Lang.tf("Tu partida se anuncia en la red local y otros pueden unirse (puerto %d). Tu IP: ", "Your game is announced on the local network and others can join (port %d). Your IP: ", GAME_PORT)
                 + (ip == null ? t("sin red", "no network") : ip + ":" + GAME_PORT)
                 + t("\nMientras hospedas, no salgas de la app ni apagues la pantalla: Android la suspende y los demás se desconectan.",
                     "\nWhile hosting, do not leave the app or turn the screen off: Android suspends it and the others get disconnected."));
@@ -397,8 +419,8 @@ public class LauncherActivity extends Activity {
                     parse(p.getAddress().getHostAddress(), new String(p.getData(), 0, p.getLength(), StandardCharsets.UTF_8));
                 }
             } catch (Exception e) {
-                ui.post(() -> gamesEmpty.setText(t("No se puede escuchar la red local (puerto " + ANNOUNCE_PORT + "): usa la dirección manual.",
-                                                    "Cannot listen on the local network (port " + ANNOUNCE_PORT + "): use the manual address.")));
+                ui.post(() -> gamesEmpty.setText(Lang.tf("No se puede escuchar la red local (puerto %d): usa la dirección manual.",
+                                                    "Cannot listen on the local network (port %d): use the manual address.", ANNOUNCE_PORT)));
             }
         }, "vxi-discovery").start();
         ui.post(refresh);

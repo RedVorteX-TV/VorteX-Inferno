@@ -93,7 +93,7 @@ public class DmActivity extends Activity implements SurfaceHolder.Callback, Disp
     private boolean importing, savesTransferred;
     private boolean libraryLoaded;
     private boolean resumed;
-    private boolean sharingLog;
+    private static volatile boolean sharingLog;
     private DisplayManager displays;
     private CamSensor camSensor;
     private CamButtons camButtons;
@@ -488,52 +488,55 @@ public class DmActivity extends Activity implements SurfaceHolder.Callback, Disp
     // The file is built on a background thread (ShareLog) and the system share sheet is shown on the UI thread; a tap while building does not
     // start a second one. The header is as in iOS dm_sharelog.m: version, device, system, thermal / battery, memory / storage, time running; no
     // device name, account, location or the like
-    private void startShareLog(String logPath) {
-        if (sharingLog || isFinishing() || isDestroyed()) return;
+    private void startShareLog(String logPath) { shareLogFile(this, logPath); }
+
+    // También lo usa el launcher (botón «Compartir diagnóstico») | also used by the launcher's Share Diagnostics button
+    static void shareLogFile(android.app.Activity a, String logPath) {
+        if (sharingLog || a.isFinishing() || a.isDestroyed()) return;
         sharingLog = true;
         String version = "?"; long code = 0;
-        try { android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0); version = pi.versionName; code = pi.getLongVersionCode(); }
+        try { android.content.pm.PackageInfo pi = a.getPackageManager().getPackageInfo(a.getPackageName(), 0); version = pi.versionName; code = pi.getLongVersionCode(); }
         catch (android.content.pm.PackageManager.NameNotFoundException ignored) { }
-        String header = shareLogHeader(version, code);
-        String name = getString(R.string.dmShareLogFile).replaceFirst("%@", java.util.regex.Matcher.quoteReplacement(version))
+        String header = shareLogHeader(a, version, code);
+        String name = a.getString(R.string.dmShareLogFile).replaceFirst("%@", java.util.regex.Matcher.quoteReplacement(version))
             .replaceFirst("%@", new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()));
-        File dir = ShareLogProvider.directory(this);
+        File dir = ShareLogProvider.directory(a);
         new Thread(() -> {
             File out = null; String error = null;
             try { out = ShareLog.write(new File(logPath), dir, name, header); }
             catch (IOException | RuntimeException e) { error = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName(); }
             File done = out; String failure = error;
-            runOnUiThread(() -> {
+            a.runOnUiThread(() -> {
                 sharingLog = false;
                 if (done == null) { android.util.Log.e("dm", "share diagnostics: " + failure); return; }
-                if (isFinishing() || isDestroyed()) return;
+                if (a.isFinishing() || a.isDestroyed()) return;
                 android.util.Log.i("dm", "share diagnostics: " + done.getName() + " " + done.length() + " bytes");
-                Uri uri = ShareLogProvider.uri(this, done);
+                Uri uri = ShareLogProvider.uri(a, done);
                 Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 send.setClipData(android.content.ClipData.newRawUri(done.getName(), uri));
-                try { startActivity(Intent.createChooser(send, getString(R.string.dmPauseShareLog))); }
+                try { a.startActivity(Intent.createChooser(send, a.getString(R.string.dmPauseShareLog))); }
                 catch (android.content.ActivityNotFoundException e) { android.util.Log.e("dm", "share diagnostics: no share target"); }
             });
         }, "dm-sharelog").start();
     }
 
-    private String shareLogHeader(String version, long code) {
+    static String shareLogHeader(android.content.Context c, String version, long code) {
         StringBuilder h = new StringBuilder("VorteX Inferno Diagnostics\n");
         h.append("导出时间 ").append(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(new Date())).append('\n');
         h.append("版本 ").append(version).append(" 构建 ").append(code).append('\n');
         h.append("机型 ").append(android.os.Build.MANUFACTURER).append(' ').append(android.os.Build.MODEL)
          .append(" SoC ").append(android.os.Build.SOC_MANUFACTURER).append(' ').append(android.os.Build.SOC_MODEL)
          .append(" 系统 Android ").append(android.os.Build.VERSION.RELEASE).append(" (SDK ").append(android.os.Build.VERSION.SDK_INT).append(")\n");
-        android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
-        android.os.BatteryManager bm = getSystemService(android.os.BatteryManager.class);
+        android.os.PowerManager pm = c.getSystemService(android.os.PowerManager.class);
+        android.os.BatteryManager bm = c.getSystemService(android.os.BatteryManager.class);
         h.append("温控档位 ").append(pm != null ? pm.getCurrentThermalStatus() : -1)
          .append(" 省电模式 ").append(pm != null && pm.isPowerSaveMode() ? "开" : "关")
          .append(" 电量 ").append(bm != null ? bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) : -1).append('%')
          .append(bm != null && bm.isCharging() ? " 充电中" : "").append('\n');
-        android.app.ActivityManager am = getSystemService(android.app.ActivityManager.class);
+        android.app.ActivityManager am = c.getSystemService(android.app.ActivityManager.class);
         android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
         if (am != null) am.getMemoryInfo(mi);
-        android.os.StatFs fs = new android.os.StatFs(getFilesDir().getPath());
+        android.os.StatFs fs = new android.os.StatFs(c.getFilesDir().getPath());
         long minutes = (android.os.SystemClock.uptimeMillis() - android.os.Process.getStartUptimeMillis()) / 60000;
         h.append(String.format(Locale.US, "物理内存 %.1f GB 可用内存 %.1f GB 可用存储 %.1f GB 本次已运行 %d 分钟\n",
             mi.totalMem / 1073741824.0, mi.availMem / 1073741824.0, fs.getAvailableBytes() / 1073741824.0, minutes));

@@ -28,6 +28,7 @@
         android:appCategory="game"
         android:isGame="true"
         android:allowBackup="false"
+        android:localeConfig="@xml/locales_config"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
         <!-- VorteX Inferno: el launcher (idioma, multijugador, Jugar) abre DmActivity con lo elegido | the launcher opens DmActivity with the choices -->
         <activity
