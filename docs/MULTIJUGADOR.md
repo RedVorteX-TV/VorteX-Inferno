@@ -38,6 +38,7 @@ TCP, tramas `u32 LE longitud + bytes` (máx. 0x10000). Primer byte de control:
 | `J` | invitado → anfitrión | u8 elysium, nombre[16] (cuando ya conoce su personaje) |
 | `A` / `X`+motivo | anfitrión → invitado | aceptado / rechazado |
 | `0xff 'S'`+d2s | anfitrión → invitado | copia del personaje del invitado (el anfitrión es la autoridad) |
+| `0xff 'R'` | invitado → anfitrión | pide la posición del jugador del anfitrión; respuesta: un `0x15` normal |
 | `0xff 'P'` | los dos sentidos | ping: u8 respuesta (0 pregunta, 1 respuesta), u64 LE marca de tiempo en ns del que pregunta. Se contesta al momento desde el hilo de recepción (sin pasar por la cola del juego) devolviendo la misma marca con respuesta = 1. Cada lado manda uno por segundo y registra cada 5 s `[netbridge] red: ping mín/media/máx` y el estado de la cola. Un lado que no lo conozca lo ignora (no hace falta subir `DM_NET_PROTO`). |
 
 El resto son paquetes del juego tal cual (C2S hacia el anfitrión, S2C hacia el invitado). Cada trama sale con **una sola**
@@ -82,31 +83,47 @@ Arreglo: **pregunta y respuesta** (`VXIN?` → respuesta unicast, ver arriba) y 
 contesta; **para que la Thor deje de perder la partida, el launcher de Android tiene que mandar `VXIN?` cada segundo** y subir la
 caducidad a 10 s.
 
-### B — el invitado se queda pegado al anfitrión y le cuesta moverse
+### B — el invitado ve al anfitrión encima de él y le cuesta moverse
 
-Probado con las dos copias en la misma Odin (`DM_NET_JOIN=127.0.0.1:4000`), con y sin latencia simulada (`DM_NET_TEST_DELAY_MS`):
+**Causa: la partida local del invitado.** El invitado sigue teniendo su propia partida local, de la que sale su cliente, y en ella su
+personaje es la unidad de jugador **1**, el mismo id que el anfitrión en la suya. En partida local el cliente no usa paquetes para las
+unidades que existen en su servidor local: las copia de él. Así, en el cliente del invitado, la unidad 1, que en la partida de verdad
+es el anfitrión, era una copia del propio invitado:
+- el anfitrión aparecía en el punto de llegada (donde había aparecido el invitado) y no donde estaba;
+- seguía al invitado paso a paso, porque las órdenes del invitado también entraban en su servidor local;
+- no hacía caso de nada de lo que mandaba el anfitrión (`0x24` con el stick, `0x0f` al correr, ni siquiera la recolocación `0x15`).
 
-- **No es la red.** Ping 0,1–0,5 ms en local; la cola se vacía entera en cada vuelta (como mucho 1–4 marcos por vuelta jugando,
-  ~20 al entrar); los mensajes van ya en un solo paquete.
-- **No es una confusión de identidades.** Cada jugador tiene sus ids (`0x59` del anfitrión 1–7, del invitado 8–0x0e: el juego manda
-  siete por jugador, también en partida normal) y el servidor aplica el movimiento del invitado a su propia unidad (`0x0f` con id 8).
-- **Es la colisión entre jugadores.** El servidor coloca al invitado en el punto de llegada del pueblo; si el anfitrión sigue ahí
-  (lo normal al empezar), lo pone en diagonal pegado a él (anfitrión (141d,13b9), invitado (141c,13b8)). Desde esa posición el
-  servidor **no mueve la unidad del invitado durante ~3,5 s** aunque su cliente sí la mueva en pantalla y mande su posición (`0x42`,
-  ~10/s) y órdenes de correr (`0x03`); pasado ese tiempo la recoloca de golpe donde dice el cliente (`0x15` con el último byte a 0) y ya
-  la sigue. Si el anfitrión se ha apartado antes, el servidor mueve al invitado a los 0,2–0,3 s. Además los jugadores chocan entre
-  sí: andando hacia el anfitrión, el invitado se queda corriendo contra él (también en su propia pantalla). Con latencia, cliente y
-  servidor no ven al anfitrión en el mismo sitio y el servidor recoloca al invitado junto a él: de ahí el «pegado».
-- Probado y descartado: convertir cada `0x42` del invitado en un `0x03` en el anfitrión. El servidor ya recibe los `0x03` del cliente
-  y no los aplica mientras está bloqueado; con la conversión había más recolocaciones (5 frente a 2), así que se quitó.
+Además, la colisión con esa copia era lo que bloqueaba al invitado unos segundos al entrar. Medido con `DM_NET_DBG=1`, que cada segundo
+escribe en `boot.log` las unidades de jugador del servidor y del cliente: la posición de la unidad 1 del cliente del invitado coincidía,
+coordenada a coordenada, con la de la unidad 1 de su servidor local.
 
-Medidas del registro (`DM_NETPROBE`): servidor→invitado `0x15` = recolocar {tipo, id u32, x u16, y u16, forzar u8}; servidor→anfitrión
-`0x0f` = un jugador se mueve {tipo, id u32, modo, destino x/y, ?, actual x/y}; invitado→servidor `0x42` = posición con stick {u8 0x42,
-u16 ?, x, y}, `0x03` = correr hasta {x, y, x, y, ceros hasta 210 bytes}, `0x6f` = milisegundos de juego del cliente.
-Mientras no esté el arreglo: **que el anfitrión se aparte unos pasos del punto de llegada antes de que entre el invitado**, y no
-caminar el uno contra el otro.
-Siguiente paso: localizar en el servidor del juego la colisión entre unidades de jugador (o la elección del punto de llegada) para
-quitarla con los clientes remotos; tocará `dm/host` y, por tanto, también el APK.
+**Arreglo (`dm/host/dm_netprobe.c`):**
+1. Cuando el anfitrión acepta al invitado, las órdenes de su cliente se mandan al anfitrión y ya **no** entran en su servidor local
+   (`nb_on_c2s`).
+2. Dos segundos después, el jugador del invitado **sale de su partida local** con la misma orden que usa el juego para irse (`0x69`,
+   inyectada por el puente) (`nb_ghost_leave`).
+3. Acto seguido, el invitado pide al anfitrión su posición con el marco nuevo **`0xff 'R'`**. El anfitrión contesta con un `0x15` con
+   la posición actual de su jugador, porque lo que llegó antes no se aplicó (`nb_send_my_pos`).
+
+`DM_NET_GHOST=0` vuelve al comportamiento anterior, solo para comparar.
+
+**Parada con el stick (`nb_guest_stop`).** Con el stick, el servidor lleva la unidad hacia un destino adelantado unas 10 casillas
+(ruta `+0x10`, con copia en `+0xc8`), que el cliente renueva a cada paso con `0x42`. Al jugador local del anfitrión lo para porque lee
+su stick directamente. El invitado, al soltar el stick, solo manda un `0x03` «ve a donde estoy», que el servidor no aplica porque su
+unidad ya está ahí. Por eso seguía corriendo 1,3 s y el anfitrión lo veía 10 casillas más allá de donde el invitado se había parado.
+Ahora, cuando llega esa parada, el puente pone como destino el punto donde se paró el invitado. `DM_NET_STOPFIX=0` lo quita.
+
+**Comprobado en la misma Odin** (dos copias, `DM_NET_JOIN=127.0.0.1:4000`), sin latencia y con 120 ± 60 ms simulados
+(`DM_NET_TEST_DELAY_MS`):
+- el anfitrión se aparta, entra el invitado y anda: el invitado ve al anfitrión donde está, y el anfitrión ve al invitado moverse
+  desde el primer momento, sin el bloqueo de 3,5 s;
+- al pararse, los dos ven al invitado en el mismo punto;
+- el anfitrión anda y el invitado lo ve hacer el mismo recorrido;
+- el invitado sale con «Guardar y salir», y el anfitrión lo guarda y le manda su `.d2s`.
+
+Antes de entrar no cambia nada: si el anfitrión rechaza al invitado, este sigue jugando solo en su partida local, como hasta ahora.
+
+Sigue pasando, como en el juego original, que dos jugadores no pueden ocupar la misma casilla: al aparecer juntos se separan un paso.
 
 ## Pendiente
 

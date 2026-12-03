@@ -815,6 +815,21 @@ static void hud_tick(uint64_t G) {        // 每拍：受控玩家等级 / 本�
             if (!tk_rd(u + 0x158, &u, 8)) break;
         }
     }
+    { static int dbg = -1; static uint64_t tlast; if (dbg < 0) dbg = getenv("DM_NET_DBG") != NULL;   // prueba del multijugador: qué unidad cree el cliente que es la suya y dónde ve a cada jugador
+      if (dbg) { uint64_t t = guest_ns(); if (t - tlast > 1000000000ull) { tlast = t; char line[1200]; int o = 0; uint32_t slot = 9; module_t *mm = main_mod(); if (mm) tk_rd((uint64_t)mm->base + 0x2d27e4c, &slot, 4);
+        o += snprintf(line + o, sizeof line - o, "G=%llx lid=%u slot=%u ply=%llx |", (unsigned long long)G, lid, slot, (unsigned long long)player);
+        for (int bb = 0; bb < 128; bb++) { uint64_t v = 0; if (!tk_rd(G + 0x2230 + 8 * bb, &v, 8)) continue;
+          for (int k = 0; v && k < 64 && o < (int)sizeof line - 60; k++) { uint32_t md = 0, id = 0; uint64_t pp = 0, pd = 0; uint16_t c[4] = {0}; char nm[17] = "";
+            tk_rd(v + 8, &id, 4); tk_rd(v + 0xC, &md, 4); if (tk_rd(v + 0x38, &pp, 8) && pp) tk_rd(pp, c, 8); if (tk_rd(v + 0x10, &pd, 8) && pd) tk_rd(pd, nm, 16); nm[16] = 0;
+            if (md || c[1]) o += snprintf(line + o, sizeof line - o, " id%u m%u %s (%x,%x)", id, md, nm, c[1], c[3]);
+            if (!tk_rd(v + 0x158, &v, 8)) break; } }
+        o += snprintf(line + o, sizeof line - o, " || cli:");   // tabla de unidades del CLIENTE (main+0x2d673a0, tipo 0 = jugadores): lo que se dibuja
+        for (int bb = 0; mm && bb < 128; bb++) { uint64_t v = 0; if (!tk_rd((uint64_t)mm->base + 0x2d673a0 + 8 * bb, &v, 8)) continue;
+          for (int k = 0; v && k < 64 && o < (int)sizeof line - 60; k++) { uint32_t md = 0, id = 0; uint64_t pp = 0, pd = 0; uint16_t c[4] = {0}; char nm[17] = "";
+            tk_rd(v + 8, &id, 4); tk_rd(v + 0xC, &md, 4); if (tk_rd(v + 0x38, &pp, 8) && pp) tk_rd(pp, c, 8); if (tk_rd(v + 0x10, &pd, 8) && pd) tk_rd(pd, nm, 16); nm[16] = 0;
+            if (md || c[1]) o += snprintf(line + o, sizeof line - o, " id%u m%u %s (%x,%x)%s", id, md, nm, c[1], c[3], v == (mm ? ((uint64_t (*)(uint32_t))(mm->base + 0x4609a0))(slot) : 0) ? "*" : "");
+            if (!tk_rd(v + 0x158, &v, 8)) break; } }
+        LOG("DM_NET_DBG %s", line); } } }
     uint32_t sig = 0;
     { void dm_looks_tick(uint64_t, uint64_t); dm_looks_tick(G, player); }   // transfiguración (dm_looks.c, Rakanishu)
     if (player && tk_rd(player + 0x90, &inv, 8) && tk_rd(inv, &sig, 4) && sig == 0x01020304) {

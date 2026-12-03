@@ -147,7 +147,7 @@ void dm_game_notice(uint8_t *main_base, const char *text); const char *dm_save_w
 static char *g_nb_notice;   // aviso pendiente para el jugador (se muestra en partida)
 static int g_nb_link;                // invitado: enlazado con un anfitrión (lo pone la conexión, lo quita solo el hilo principal al procesar el rechazo / la pérdida)
 static int g_nb_exit_req;            // invitado: pedir «Guardar y salir» (perdió el mundo del anfitrión)
-static int g_nb_js;                  // invitado: 0 esperando bienvenida, 1 bienvenida recibida, 3 aceptado, 4 rechazado (juega solo)
+static int g_nb_js; static volatile int g_nb_ghost_pass;                  // invitado: 0 esperando bienvenida, 1 bienvenida recibida, 3 aceptado, 4 rechazado (juega solo)
 static int g_nb_host_ely = -1;       // invitado: modo de la partida del anfitrión
 static int g_nb_hs;                  // anfitrión: 0 sin saludo, 1 saludo válido, 2 invitado aceptado
 static np_frame *g_nb_hold_h, *g_nb_hold_t, *g_nb_loc_h, *g_nb_loc_t;   // invitado: C2S retenido / S2C local retenido (hilo principal)
@@ -378,7 +378,9 @@ static void nb_try_join(void) {   // invitado: en cuanto hay bienvenida y su .d2
     char nm[17]; memcpy(nm, g_nb_jd2s + 0x12b, 16); nm[16] = 0; int ely = nb_char_ely(nm);
     uint8_t j[2 + 1 + 16] = {0xff, 'J', (uint8_t)ely}; memcpy(j + 3, nm, 16); nb_send(j, sizeof j); g_nb_jsent = 1;
     char m[64]; snprintf(m, sizeof m, "%s (%s)", nm, ely ? "Elysium" : "normal"); nb_log("invitado: pido unirme con", m); }
+static void nb_send_my_pos(uint8_t *b);
 static void nb_host_ctl(uint8_t *b, const uint8_t *d, uint32_t n) {   // anfitrión: marcos de control del invitado
+    if (n >= 2 && d[1] == 'R') { if (g_nb_hs == 2) nb_send_my_pos(b); return; }   // el invitado pide mi posición (al dejar su partida local)
     char me[17]; int ingame = *(volatile uint32_t *)(b + NP_SRV + 0x20038) == 1 && nb_my_char(b, me); if (!ingame) me[0] = 0;
     if (d[1] == 'H' && n >= 2 + 1 + 40 + 32 + 16) {
         char build[41], port[33], plat[17], m[160]; memcpy(build, d + 3, 40); build[40] = 0; memcpy(port, d + 43, 32); port[32] = 0; memcpy(plat, d + 75, 16); plat[16] = 0;
@@ -414,8 +416,59 @@ static void nb_join_ctl(uint8_t *b, const uint8_t *d, uint32_t n) {   // invitad
         int fd = g_nb_fd; if (fd >= 0) shutdown(fd, SHUT_RDWR); return; }
 }
 // Hilo principal del juego, cada fotograma: entrega lo que llegó por la red
+// Partida local del invitado. El invitado tiene su propia partida local (de ahí sale su cliente) y en ella su personaje es la unidad de
+// jugador 1, el mismo id que el anfitrión en la suya. En partida local el cliente no usa paquetes para las unidades que existen en su
+// servidor local: las copia de él. Así que la unidad 1 del cliente del invitado (el ANFITRIÓN, en la partida de verdad) se quedaba
+// clavada donde apareció o seguía al invitado paso a paso, y no hacía caso de nada de lo que mandaba el anfitrión: el invitado lo veía
+// siempre encima (medido con DM_NET_DBG: la unidad 1 del cliente = la unidad 1 del servidor local). Arreglo: una vez aceptado, las
+// órdenes del invitado ya no entran en su servidor local (nb_on_c2s) y, 2 s después, su jugador sale de esa partida con la misma orden
+// que usa el juego (0x69). Luego pide al anfitrión su posición ('R'), porque lo que llegó antes no se aplicó. DM_NET_GHOST=0 lo quita.
+// Guest's local game: its player is unit 1 there, same id as the host's player; a local-game client copies units that exist in its local
+// server instead of applying packets, so the guest saw the host stuck on top of itself. Once accepted, the guest's player leaves the
+// local game (0x69) and asks the host for its position.
+static void nb_ghost_leave(uint8_t *b) {
+    static int done; static double t0; if (g_nb_js != 3) { done = 0; t0 = 0; } if (done || g_nb_mode != 2 || g_nb_js != 3) return;
+    { const char *e = getenv("DM_NET_GHOST"); if (e && *e == '0') { done = 1; return; } }
+    double now = nb_now(); if (!t0) { t0 = now; return; } if (now - t0 < 2.0) return; done = 1;
+    uint8_t lv = 0x69; uint64_t span[2] = {(uint64_t)(uintptr_t)&lv, (uint64_t)(uintptr_t)(&lv + 1)};
+    g_nb_ghost_pass = 1; ((void (*)(void *, uint32_t, uint64_t *))(b + 0x8418cc))(b + NP_SRV, 0, span); g_nb_ghost_pass = 0;
+    nb_log("invitado: mi jugador sale de la partida local (0x69); desde ahora solo cuenta la del anfitrión", NULL);
+    uint8_t rq[2] = {0xff, 'R'}; nb_send(rq, 2);   // y pide al anfitrión dónde están los demás (lo que llegó antes lo tapaba la partida local)
+}
+// Anfitrión, al recibir 'R': manda al invitado la posición actual de su jugador como 0x15 (recolocar), igual que el servidor.
+static void nb_send_my_pos(uint8_t *b) {
+    uint32_t slot = *(uint32_t *)(uintptr_t)(b + 0x2d27e4c); if (slot >= 8) return; uint32_t id = *(uint32_t *)(uintptr_t)(b + 0x2d67380 + 4 * slot);
+    uint64_t u = *(uint64_t *)(uintptr_t)(b + 0x2d673a0 + 8 * (id & 0x7f)); while (u && *(uint32_t *)(uintptr_t)(u + 8) != id) u = *(uint64_t *)(uintptr_t)(u + 0x158);
+    uint64_t pp = u ? *(uint64_t *)(uintptr_t)(u + 0x38) : 0; if (!pp) return; uint16_t c[4]; memcpy(c, (void *)(uintptr_t)pp, 8);
+    uint8_t m[11] = {0x15, 0}; memcpy(m + 2, &id, 4); memcpy(m + 6, &c[1], 2); memcpy(m + 8, &c[3], 2); m[10] = 1; nb_send(m, sizeof m);
+    char t[48]; snprintf(t, sizeof t, "id %u en (%x,%x)", id, c[1], c[3]); nb_log("anfitrión: le paso al invitado mi posición", t);
+}
+static uint64_t nb_game_client(uint8_t *b, int id) { if (!b || id < 0) return 0; uint64_t c = *(volatile uint64_t *)(b + 0x2d6f610 + 8 * (id & 0xff)); int k = 0;
+    while (c && k++ < 64 && *(volatile uint32_t *)(uintptr_t)c != (uint32_t)id) c = *(volatile uint64_t *)(uintptr_t)(c + 0x660); return c && *(volatile uint32_t *)(uintptr_t)c == (uint32_t)id ? c : 0; }
+// Parada del invitado. Con el stick, el servidor lleva la unidad hacia un destino adelantado (ruta +0x10, copia en +0xc8, ~10 casillas
+// por delante) que el cliente renueva a cada paso con 0x42. El jugador local del anfitrión para porque el servidor lee su stick directamente
+// (partida local), pero el invitado solo manda al soltar un 0x03 «ve a donde estoy», que el servidor no aplica porque su unidad ya está
+// ahí: seguía corriendo ~1,3 s hasta el destino adelantado y el anfitrión lo veía 10 casillas más allá de donde el invitado se había
+// parado (medido en el servidor del anfitrión, posición a cada vuelta). Al llegar esa parada, el destino pasa a ser el punto donde se paró el invitado.
+// Guest stop: the server keeps running the guest's unit to the stick look-ahead target; on the guest's stop packet, set that target to
+// the point where the guest stopped.
+static void nb_guest_stop(uint8_t *b, const uint8_t *xy) {
+    static int on = -1; if (on < 0) { const char *e = getenv("DM_NET_STOPFIX"); on = !e || *e != '0'; } if (!on) return;
+    uint64_t gc = nb_game_client(b, g_nb_peer_id), G = gc ? *(uint64_t *)(uintptr_t)(gc + 0x2e0) : 0; if (!G) return;
+    // la unidad del invitado = la de jugador (id ≥ 8: el anfitrión tiene 1–7) más cerca del punto que manda
+    uint16_t sx, sy; memcpy(&sx, xy, 2); memcpy(&sy, xy + 2, 2); uint64_t best = 0; int bd = 1 << 30;
+    for (int bk = 0; bk < 128; bk++) for (uint64_t u = *(uint64_t *)(uintptr_t)(G + 0x2230 + 8 * bk); u; u = *(uint64_t *)(uintptr_t)(u + 0x158)) {
+        uint32_t id = *(uint32_t *)(uintptr_t)(u + 8), md = *(uint32_t *)(uintptr_t)(u + 0xc); uint64_t pp = *(uint64_t *)(uintptr_t)(u + 0x38); if (id < 8 || !md || !pp) continue;
+        uint16_t c[4]; memcpy(c, (void *)(uintptr_t)pp, 8); int d = abs((int)c[1] - sx) + abs((int)c[3] - sy); if (d < bd) { bd = d; best = u; } }
+    if (!best || bd > 6) return;   // no es una parada tras andar con el stick
+    uint64_t pp = *(uint64_t *)(uintptr_t)(best + 0x38); uint8_t *P = (uint8_t *)(uintptr_t)pp;
+    uint16_t tx, ty; memcpy(&tx, P + 0x10, 2); memcpy(&ty, P + 0x12, 2);
+    if (tx == sx && ty == sy) return;   // ya iba ahí (una orden de correr normal)
+    memcpy(P + 0x10, xy, 4); memcpy(P + 0xc8, xy, 4);
+}
 static void nb_pump(uint8_t *b) {
     if (!g_nb_mode) return;
+    nb_ghost_leave(b);
     // prueba: DM_NET_TEST_DELAY_MS=<ms>[:<variación ms>] retrasa la entrega de lo recibido (simula la latencia de una wifi; el ping no la incluye)
     // test: DM_NET_TEST_DELAY_MS=<ms>[:<jitter ms>] delays delivery of what was received (simulates Wi-Fi latency; the ping does not include it)
     static double dly = -1, jit; if (dly < 0) { const char *e = getenv("DM_NET_TEST_DELAY_MS"); dly = e ? atof(e) / 1000 : 0; const char *c = e ? strchr(e, ':') : NULL; jit = c ? atof(c + 1) / 1000 : 0;
@@ -450,6 +503,7 @@ static void nb_pump(uint8_t *b) {
         if (g_nb_mode == 1) {
             if (f->len >= 3 + 0x12b + 16 && f->data[0] == 0x6c && !memcmp(f->data + 3, "\x55\xaa\x55\xaa", 4) && !g_nb_peer[0]) {   // primer trozo del personaje del invitado: su nombre
                 memcpy(g_nb_peer, f->data + 3 + 0x12b, 16); g_nb_peer[16] = 0; nb_log("personaje del invitado:", g_nb_peer); }
+            if (f->len >= 9 && f->data[0] == 0x03 && !memcmp(f->data + 1, f->data + 5, 4)) nb_guest_stop(b, f->data + 1);   // parada con el stick
             ((void (*)(void *, uint32_t, uint64_t *))(b + 0x8418cc))(b + NP_SRV, g_nb_cid, span);   // al servidor como cliente remoto
             if (f->len == 1 && f->data[0] == 0x69) { g_nb_peer_left = 1; g_nb_hs = 1; nb_log("anfitrión: el invitado sale de la partida (0x69)", NULL); }   // para volver a entrar hará falta otro 'J' 
         } else if (f->len > 2 && f->data[0] == 0xff && f->data[1] == 'S') { nb_got_save(f->data + 2, f->len - 2); g_nb_in++; free(f); f = n; continue; }
@@ -507,7 +561,11 @@ static void nb_on_c2s(uint64_t *r) {   // punto 25: entrada al buzón del servid
     if (g_nb_mode != 2 || (uint32_t)r[1] != 0 || g_nb_fd < 0 || g_nb_js == 4) return;
     const uint64_t *sp = (const uint64_t *)(uintptr_t)r[2]; if (!(sp[1] > sp[0] && sp[1] - sp[0] < 0x10000)) return;
     const uint8_t *p = (const uint8_t *)(uintptr_t)sp[0]; uint32_t n = (uint32_t)(sp[1] - sp[0]);
-    if (g_nb_js == 3) { nb_send(p, n); return; }
+    if (g_nb_ghost_pass) return;   // la orden la inyecta el propio puente para la partida local (nb_ghost_leave)
+    if (g_nb_js == 3) { nb_send(p, n);
+        // y NO al servidor local (ver nb_ghost_leave): cliente inexistente = el servidor local descarta la orden, como en S.vt5.
+        // ...and NOT to the local server (see nb_ghost_leave): an unknown client id makes it drop the order.
+        static int keep = -1; if (keep < 0) { const char *e = getenv("DM_NET_GHOST"); keep = e && *e == '0'; } if (!keep) { r[1] = 0x7ffe; g_nb_drop++; } return; }
     nb_push(&g_nb_hold_h, &g_nb_hold_t, nb_frame(p, n));   // retenido hasta que el anfitrión acepte
     if (p[0] == 0x6c && n > 3) { uint32_t k = n - 3; if (k > sizeof g_nb_jd2s - g_nb_jd2s_n) k = sizeof g_nb_jd2s - g_nb_jd2s_n; memcpy(g_nb_jd2s + g_nb_jd2s_n, p + 3, k); g_nb_jd2s_n += k; }
     nb_try_join();
