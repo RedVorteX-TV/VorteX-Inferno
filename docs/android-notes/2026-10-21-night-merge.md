@@ -38,7 +38,7 @@ it lasts 1 s.
 - From cold caches (warm list and driver cache moved aside) the Den fight creates 214-231 pipelines, 3.2-3.7 s of driver
   time; one 60-frame window built 15 of them in 536 ms, and the slowest single build took 118 ms. The fight's p1 is then
   29-31 fps. Warm launches create none (R1, R4).
-- Background builds for translucent draws (`fc46144`) never engaged: D2R resets its samples counter 21 times a frame and
+- Background builds for translucent draws (`fc46144`) never engaged: Diablo II resets its samples counter 21 times a frame and
   counts samples for every draw from its first reset on, but records no samples-passed report (`ops=21.0/4.0/0.0`), so the
   rule "a counted draw is never skipped" excluded every draw. `7234175` excludes counted draws only once the game has
   recorded a samples report. With it (E1) 517 draws waited for 67 background builds, and the graphics thread compiled 147
@@ -67,7 +67,7 @@ charger.
 
 On the saturated bench (camp, fixed scale 1.0, in-process A/B every 10 s, target `occ`), turning the ~47 occlusion queries
 a frame off made the GPU slower: 18.78 against 17.09 ms a frame (on − off −1.75 ± 0.24 ms, 20 pairs), 52.6 against
-57.1 fps. D2R never reads them. A guess is that an active query changes how the Adreno driver renders a pass; it was not
+57.1 fps. Diablo II never reads them. A guess is that an active query changes how the Adreno driver renders a pass; it was not
 followed up. Recording queries only after a samples report would have cost those 1.75 ms. Beginning them without
 `VK_QUERY_CONTROL_PRECISE_BIT` (Q1, the same bench) changed nothing: GPU +0.01 ± 0.06 ms, CPU −0.05 ± 0.12 ms.
 
@@ -90,7 +90,7 @@ causes the one-frame black lighting tiles on the OnePlus 13 (2026-10-20); that i
 ## The full merge of main (`4f859cb`, PR #27 as `6213e2c`, then `c2f9fa4`, `2594e7a`, `50af02c`)
 
 Main (`d187015`) carries the maintainer's adapted ports of PRs #3, #9-#10, #12-#16, #19-#21 and #23, the debug environment,
-the pool-flags registry, the `Download/S2X/D2R Mobile/data` path and iOS changes. Where both sides changed the same engine
+the pool-flags registry, the `Download/VorteX Inferno/data` path and iOS changes. Where both sides changed the same engine
 code, this branch's later Android versions stay and main's fixes come in where they apply to them:
 
 - Kept: the previous-draw pipeline memo (its shaders, layouts and passes are freed only at shutdown, after the `clear_*`
@@ -106,7 +106,7 @@ code, this branch's later Android versions stay and main's fixes come in where t
 - The resident texel path falls back on any overlap with a pending writeback, not only a fully covering one: without the
   preflight a partly covering one can be pending when a set is built.
 - The presenter keeps the 120 Hz vote by default (main resets it to 0 at each initialization).
-- The App keeps `Download/data` when `Download/S2X/D2R Mobile/data` does not exist. The first merged build looked for
+- The App keeps `Download/data` when `Download/VorteX Inferno/data` does not exist. The first merged build looked for
   `.build.config` in `Download/data` and stopped at start-up on the Redmi, whose resource directory has none (the overlay
   provides it).
 - The touch overlay fingerprint moves from `2457068d` to `364c0b0b` (main changed `dm/i18n/ui_text.tsv`); only the

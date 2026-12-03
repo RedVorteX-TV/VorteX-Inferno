@@ -1,4 +1,4 @@
-# Icono de VorteX Inferno: el de D2R Vortex (proyecto original MIT, con «VORTEX») + «INFERNO» debajo, con el mismo acabado de metal y brillo.
+# Icono de VorteX Inferno: el de VorteX Inferno (proyecto original MIT, con «VORTEX») + «INFERNO» debajo, con el mismo acabado de metal y brillo.
 import sys, cv2, numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 SRC, OUT, FONT = sys.argv[1], sys.argv[2], sys.argv[3]

@@ -2,7 +2,7 @@
 
 English: [2026-10-27-adreno-750-inline.md](2026-10-27-adreno-750-inline.md)
 
-[#123](https://github.com/jhaizhou-ops/d2r-mobile/issues/123)、[#153](https://github.com/jhaizhou-ops/d2r-mobile/issues/153)、[#166](https://github.com/jhaizhou-ops/d2r-mobile/issues/166) 与一份私下反馈（三星，驱动 `0x802fa029`）是同一件事：骁龙 8 Gen 3（Adreno 750）上，v2.0.1 仍在主菜单前后闪退。
+[#123](upstream #123)、[#153](upstream #153)、[#166](upstream #166) 与一份私下反馈（三星，驱动 `0x802fa029`）是同一件事：骁龙 8 Gen 3（Adreno 750）上，v2.0.1 仍在主菜单前后闪退。
 
 ## 手机日志说明的事
 

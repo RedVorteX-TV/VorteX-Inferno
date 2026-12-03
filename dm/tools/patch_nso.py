@@ -23,7 +23,7 @@
 import struct, re, sys, os
 from itertools import combinations
 import lz4.block
-from game_addrs import GA   # nombres de direcciones 3.4.95035 (D2R-Rakanishu, N1v0k) | 3.4.95035 address names
+from game_addrs import GA   # nombres de direcciones 3.4.95035 (Rakanishu, N1v0k) | 3.4.95035 address names
 from capstone import *
 
 src, outdir, NAME = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -223,8 +223,8 @@ if RULE_RUN:
     # 改写规则按这一版程序的构建号登记、逐处核原字节：别的版本一条规则都对不上，做出来的包会停在联网验证。直说哪一版、要哪一版，不出这个包
     # The rewrite rules are registered by this build's build ID and check the original bytes at every site: no rule fits any other version, and a package made from it would stop at the online check. Say which version this is and which one is needed, and do not make the package
     if BUILD_ID != RULE_BUILD:
-        sys.exit(f'这一版游戏程序（构建号 {BUILD_ID}）D2R Mobile 还没适配：现在只支持 1.0.35.0（构建号 {RULE_BUILD}）。'
-                 f' | This game program (build ID {BUILD_ID}) is not supported by D2R Mobile yet: only 1.0.35.0 (build ID {RULE_BUILD}) is.')
+        sys.exit(f'这一版游戏程序（构建号 {BUILD_ID}）VorteX Inferno 还没适配：现在只支持 1.0.35.0（构建号 {RULE_BUILD}）。'
+                 f' | This game program (build ID {BUILD_ID}) is not supported by VorteX Inferno yet: only 1.0.35.0 (build ID {RULE_BUILD}) is.')
     RULE_ORIG_SHA = hashlib.sha256(IMG).hexdigest()
 cuts = list(CUTS.get(BUILD_ID, []))
 # 触屏版规则域默认同时带宿主私有门；规则闸门可显式关闭，保留同一出包入口和规则域。
@@ -282,7 +282,7 @@ if RULE_RUN:
     # call as is and, with the camera on, adds the shift to the position and the offset (dm_cam.c svc_cam_ahead, hle.h SVC_HOST_CAM_AHEAD). At a call site
     # the caller does not expect scratch registers to survive anyway, and the host's C code keeps x19-x28 / d8-d15
     cuts.append((0x8a2098, struct.pack('<I', 0x94363428).hex(), struct.pack('<I', 0xD40011E1).hex(), '镜头更新取第二个镜头调用点 bl 0x162f138 → svc #0x8f：宿主原样代调，镜头开着时把原版画面往 3D 镜头前方挪（hle.h SVC_HOST_CAM_AHEAD）', '仅宿主'))
-# ---- Funciones traídas de D2R-Rakanishu (N1v0k), svc 0xf4..0xf9 | features taken from D2R-Rakanishu (N1v0k) ----
+# ---- Funciones traídas de Rakanishu (N1v0k), svc 0xf4..0xf9 | features taken from Rakanishu (N1v0k) ----
 if RULE_RUN and BUILD_ID == RULE_BUILD:
     def _bl(at, to): return struct.pack('<I', 0x94000000 | (((to - at) >> 2) & 0x3ffffff)).hex()
     cuts.append((GA.UNIT_MODEL_PATH, 'ffc304d1fc6b00f9', '811e00d4c0035fd6',
@@ -866,15 +866,15 @@ if RULE_RUN and PRIVATE_GATES:
     obs.append((0x9df980, 20, "d104c3ff", "model yaw component per-frame update entry (x1 = argument block: +8 component, +0x20 -> +8 unit): the body turn speed is instance data on the component (+0x10..+0x2c min / max degrees per second for controller / mouse, +0x34 spring parameter); the host only reads them for the local player when a test switch is set"))
     obs.append((0x2f8664, 7, "6dbb23e9", "touch target rank: candidate compare entry (closure, unit, kind, s0=score); host raises Boss/elite score, native eligibility unchanged"))
     obs.append((0xb129e0, 21, "fc1a0fe8", "TooltipsPanel add-tooltip entry (panel, text, target position x2 / x3, style, text2): tooltips are immediate-mode (re-submitted by the hovered widget every frame and cleared after drawing, so the host cannot reach the record at its own time); on touch, in panel state, for an item the player just tapped, the host swaps the target position so the game lays the tooltip out beside the panel instead of over the item grid; everything else passes through unchanged"))
-    obs.append((GA.AT_TEXT_COLOUR_RGB, 23, "12001d4a", "text colour decoder RGB assembly: host overrides only tagged comparison segments (D2R-Rakanishu, dm_tipx.c)"))
-    obs.append((GA.SAVE_SERIALIZE, 111, "d101c3ff", "save serializer entry (game): every save of the run's players starts here; unsocketing waits for a transmute run to end (dm_unsocket.c, D2R-Rakanishu)"))
+    obs.append((GA.AT_TEXT_COLOUR_RGB, 23, "12001d4a", "text colour decoder RGB assembly: host overrides only tagged comparison segments (Rakanishu, dm_tipx.c)"))
+    obs.append((GA.SAVE_SERIALIZE, 111, "d101c3ff", "save serializer entry (game): every save of the run's players starts here; unsocketing waits for a transmute run to end (dm_unsocket.c, Rakanishu)"))
     obs.append((0x7cfe70, 22, "d100c3ff", "server place-one-preset-unit entry (game, room, record), only called by the room-activation preset loop 0x7cffa0 (8 sites): in a rift game at tier 90+ on a rift map, for a monster record that is not a superunique and not scenery / NPC, the host swaps x2 to a copy whose class is -1 so 0x692710 takes its own early return (tbnz w2, #31) and nothing is spawned; the real record is untouched; rift guardian / invader / superunique spawns call 0x7cfca0 / 0x69c9c0 directly and never pass here"))
 for off, oid, ow, why in obs:
     w = struct.unpack_from('<I', IMG, off)[0]
     assert f'{w:08x}' == ow, f'观测门原指令不符 {off:#x}：{w:08x}'
     # 只许函数入口：dm_gate 只回写 x0–x8 / x30，宿主 C 代码可能改 x9–x17；入口处这些按 AAPCS64 不承载值（参数只在 x0–x7 / x8）
     # Function entries only: dm_gate writes back only x0–x8 / x30, and host C code may modify x9–x17; at entry these carry no values under AAPCS64 (arguments are only in x0–x7 / x8)
-    # (23, GA.AT_TEXT_COLOUR_RGB): punto a mitad de función aprobado por D2R-Rakanishu (el host solo cambia x0–x8) | mid-function point approved by D2R-Rakanishu
+    # (23, GA.AT_TEXT_COLOUR_RGB): punto a mitad de función aprobado por Rakanishu (el host solo cambia x0–x8) | mid-function point approved by Rakanishu
     assert off in set(starts) or (oid == 6 and off == 0x43fb48) or (oid == 23 and off == GA.AT_TEXT_COLOUR_RGB), f'private obs point not approved {off:#x}'
     assert off < TEXT_END and off not in kinds and not any(lo <= off < hi for wseg in windows for lo, hi in [(wseg[0].address, wseg[-1].address + 4)]), f'观测门与改写点冲突 {off:#x}'
     put_branch(off, site_obs(off, oid, w)); stat('obs')

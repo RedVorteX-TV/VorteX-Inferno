@@ -98,4 +98,4 @@ const char *dm_str(uint8_t *b, const char *key) {
     return r && *r && strcmp(r, key) ? r : dm_ui(key);   // 覆盖层里没有这个键（不该发生）就退回编译期表 | if the overlay lacks this key (should not happen), fall back to the compile-time table
 }
 #include "dm_plural.h"
-const char *dm_strn(uint8_t *b, const char *key, long long n, char *buf, size_t size) { return dm_plural(dm_str(b, key), n, 0, buf, size); }   // D2R-Rakanishu
+const char *dm_strn(uint8_t *b, const char *key, long long n, char *buf, size_t size) { return dm_plural(dm_str(b, key), n, 0, buf, size); }   // Rakanishu

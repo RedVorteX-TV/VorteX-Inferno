@@ -8,11 +8,11 @@ English: [ANDROID_COLLABORATION.md](ANDROID_COLLABORATION.md)
 | --- | --- |
 | [biglawine/xbl-android](https://github.com/biglawine/xbl-android) | 我们维护的私有安卓开发仓库；本仓是安卓日常协作入口 |
 | [biglawine/xbl-harmony](https://github.com/biglawine/xbl-harmony) | 我们维护的私有鸿蒙开发仓库；权限及源码归属独立 |
-| [jhaizhou-ops/d2r-mobile](https://github.com/jhaizhou-ops/d2r-mobile) | 上游项目主仓库；我们以安卓、鸿蒙端贡献者身份提交 PR，由上游维护者审查合入 |
+| [jhaizhou-ops](https://github.com/jhaizhou-ops) | 上游项目主仓库；我们以安卓、鸿蒙端贡献者身份提交 PR，由上游维护者审查合入 |
 
-本仓保留 d2r-mobile 的 Git 历史及 MIT 许可。集成的上游基线为 `17845634d71341cca1debf43ad79ac25c6a3a97a`。鸿蒙旧仓源自 xbl-ios，其生产源码与本仓分开维护，不自动互相覆盖。
+本仓保留上游的 Git 历史及 MIT 许可。集成的上游基线为 `17845634d71341cca1debf43ad79ac25c6a3a97a`。鸿蒙旧仓源自 xbl-ios，其生产源码与本仓分开维护，不自动互相覆盖。
 
-GitHub 上现有公开 fork `biglawine/d2r-mobile` 只作为向上游提 PR 的通道，不是另一条产品开发线。私有本仓不是 GitHub fork；需要贡献时，将已审核的提交放到该 fork 的主题分支再提上游 PR，不整仓镜像或直接推上游 main。鸿蒙已有草稿 PR [#62](https://github.com/jhaizhou-ops/d2r-mobile/pull/62)，未合并；安卓当前没有上游 PR。
+GitHub 上现有公开 fork `biglawine` 只作为向上游提 PR 的通道，不是另一条产品开发线。私有本仓不是 GitHub fork；需要贡献时，将已审核的提交放到该 fork 的主题分支再提上游 PR，不整仓镜像或直接推上游 main。鸿蒙已有草稿 PR [#62](upstream #62)，未合并；安卓当前没有上游 PR。
 
 ## 新协作者从这里开始
 
@@ -22,7 +22,7 @@ GitHub 上现有公开 fork `biglawine/d2r-mobile` 只作为向上游提 PR 的�
 4. 完成后向本仓提 PR，写明源码提交、构建版本、设备、实际测试时间、结果和未验证项。日常开发提交可以包含明确标注的未完成功能；不能据此宣称可玩验收通过。
 5. 经测试的独立修复再整理成上游 PR，遵循中英注释、文字表、资源边界及回归要求。上游同步先比较再合并，不 reset/clean 或强推覆盖本仓开发成果。
 
-推荐远程命名：`origin` 指向本仓；`upstream` 指向 jhaizhou-ops/d2r-mobile，只拉取；`fork` 指向个人公开贡献 fork。本地可设置 `remote.pushDefault=origin`，并给 upstream 配置不可用的 push URL，防止误推。
+推荐远程命名：`origin` 指向本仓；`upstream` 指向 jhaizhou-ops，只拉取；`fork` 指向个人公开贡献 fork。本地可设置 `remote.pushDefault=origin`，并给 upstream 配置不可用的 push URL，防止误推。
 
 ## 代码结构
 
@@ -48,6 +48,6 @@ GitHub 上现有公开 fork `biglawine/d2r-mobile` 只作为向上游提 PR 的�
 
 关键剩余：GPU 主绘制耗时、野外帧率与长时间画面回归；完整 NPC/战斗/技能/物品交互；多轮后台与冷启存档；iOS 触摸细节及通用导入界面。两项 shader SSA 候选经原版→候选→恢复版对照未确认稳定收益，当前设备保留原 shader。
 
-10-22 更新：通用导入已做——发布用的 APK 不含游戏内容，玩家在电脑上用 `dm/tools/d2rm_android.py` 和自己的游戏文件做导入包，App 打开时带进度导入；着色器导出（`dm/gfx/tools/dmsh_vk.py`）做出的 6,927 个游戏着色器包与本仓测试用的那套逐字节相同；触屏外观与面板态和 iOS 对齐（技能图标、按钮底座、摇杆，面板上不出虚拟手柄圆钮）。iOS 触摸细节剩空技能格菜单、加点浮层、商店拖动跟手图。
+10-22 更新：通用导入已做——发布用的 APK 不含游戏内容，玩家在电脑上用 `dm/tools/vortex_android.py` 和自己的游戏文件做导入包，App 打开时带进度导入；着色器导出（`dm/gfx/tools/dmsh_vk.py`）做出的 6,927 个游戏着色器包与本仓测试用的那套逐字节相同；触屏外观与面板态和 iOS 对齐（技能图标、按钮底座、摇杆，面板上不出虚拟手柄圆钮）。iOS 触摸细节剩空技能格菜单、加点浮层、商店拖动跟手图。
 
 本轮原始日志、截图、私有资源、存档备份和 APK 保存在维护者本机 `artifacts/android-20261016`，不随源码上传。协作证据摘要可入仓，原始材料需单独按权限查看。自动跟进保持暂停；不自动恢复旧代理。设备不清数据、不删存档，升级保持应用签名一致。

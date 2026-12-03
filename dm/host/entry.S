@@ -143,7 +143,7 @@ _dm_thread_enter:
 1:  bl _dm_thread_returned
     brk #0
 
-// D2R-Rakanishu (N1v0k): dm_look_model_body / dm_look_icon_body / dm_look_colour_body / dm_unsocket_body replay the two
+// Rakanishu (N1v0k): dm_look_model_body / dm_look_icon_body / dm_look_colour_body / dm_unsocket_body replay the two
 // instructions displaced from main+GA_UNIT_MODEL_PATH / GA_ITEM_ICON / GA_ITEM_COLOUR / GA_CUBE_TRANSMUTE (dm_looks.c,
 // dm_unsocket.c) and branch to x16, the rest of the original body; it returns through x30 to the gate that called it.
     .globl _dm_look_model_body

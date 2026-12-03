@@ -38,7 +38,7 @@ Switch 原版着色器包
   → xcrun metal / metallib  编成 Metal 着色器库
 ```
 
-没有苹果的 Metal 编译器时（Windows、Linux、没装 Xcode 的 Mac），最后一步做不了。`tools/nometal_run.py` 让同一条链照常跑完前两步，把翻译出的 MSL 源码原样放进库文件；这样做出的包在手机上把着色器编译一次，系统会缓存编好的结果。这条路由 `dm/tools/d2rm_pack.py` 使用，见仓库根目录的 `docs/NO_XCODE.zh-CN.md`。
+没有苹果的 Metal 编译器时（Windows、Linux、没装 Xcode 的 Mac），最后一步做不了。`tools/nometal_run.py` 让同一条链照常跑完前两步，把翻译出的 MSL 源码原样放进库文件；这样做出的包在手机上把着色器编译一次，系统会缓存编好的结果。这条路由 `dm/tools/vortex_pack.py` 使用，见仓库根目录的 `docs/NO_XCODE.zh-CN.md`。
 
 整条链由 `tools/dmsh_build.py` 驱动，`setup.sh` 会替你跑。要点：
 

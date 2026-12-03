@@ -2,7 +2,7 @@
 
 中文：[2026-10-27-adreno-750-inline.zh-CN.md](2026-10-27-adreno-750-inline.zh-CN.md)
 
-[#123](https://github.com/jhaizhou-ops/d2r-mobile/issues/123), [#153](https://github.com/jhaizhou-ops/d2r-mobile/issues/153), [#166](https://github.com/jhaizhou-ops/d2r-mobile/issues/166) and one private report (Samsung, driver `0x802fa029`) are the same thing: on the Snapdragon 8 Gen 3 (Adreno 750), v2.0.1 still exits around the main menu.
+[#123](upstream #123), [#153](upstream #153), [#166](upstream #166) and one private report (Samsung, driver `0x802fa029`) are the same thing: on the Snapdragon 8 Gen 3 (Adreno 750), v2.0.1 still exits around the main menu.
 
 ## What the phone logs show
 

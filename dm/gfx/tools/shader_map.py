@@ -9,9 +9,9 @@
 # 绑定映射（maxwell_refs.py 头注释）：NVN 槽号 = D3D 寄存器号，按 Switch 机器码实际引用逐条核「Switch 用到的 ⊆ PC 声明的」。
 # 键冲突（Switch 二进制相同、PC DXBC 不同）时选一份：与 Switch 实际用到的输出数 / cb / t / s 差异最小者；
 #   并列取最简（输出少、资源少），再并列取 DXBC 哈希最小（确定性）。选择与理由写进 <输出>.conflicts.tsv。
-# 程序本体内嵌的着色器（不在包里）：Switch main 原映像里有 10 个控制段，前 6 个是图形着色器，与 PC D2R.exe 内嵌的 6 个 DXBC 同序一一对应
+# 程序本体内嵌的着色器（不在包里）：Switch main 原映像里有 10 个控制段，前 6 个是图形着色器，与 PC game .exe 内嵌的 6 个 DXBC 同序一一对应
 #   （两边同位置各有一对完全相同的重复项）；后 4 个是计算着色器，PC 无对应，另行处理。
-# 用法：shader_map.py <PC 包目录> <Switch 包目录> <PC metallib 缓存目录> <输出 tsv> [<main 原映像> <PC D2R.exe>]
+# 用法：shader_map.py <PC 包目录> <Switch 包目录> <PC metallib 缓存目录> <输出 tsv> [<main 原映像> <PC game .exe>]
 # Mapping table: Switch shader → PC shader (DXBC) → PC-chain MSL (metallib).
 # Basis: data/hd/shaders on both sides holds 162 SHAD packages with the same names, one BTCD record per variant, and record counts are equal package by package (10847 in total);
 #   apart from sizes, record headers differ only in the platform number (PC 3 / Switch 5), and there is no permutation key ⇒ map one-to-one by index within the package.
@@ -22,9 +22,9 @@
 # Binding mapping (header comment of maxwell_refs.py): NVN slot number = D3D register number; verified record by record against what the Switch machine code actually references that "used by Switch ⊆ declared by PC".
 # On a key conflict (same Switch binary, different PC DXBC) pick one: the one with the smallest difference from the output count / cb / t / s actually used by Switch;
 #   on a tie take the simplest (fewer outputs, fewer resources), on a further tie take the smallest DXBC hash (deterministic). The choice and the reason are written to <output>.conflicts.tsv.
-# Shaders embedded in the executable itself (not in packages): the Switch main raw image has 10 control segments; the first 6 are graphics shaders and map one-to-one, in the same order, to the 6 DXBC embedded in PC D2R.exe
+# Shaders embedded in the executable itself (not in packages): the Switch main raw image has 10 control segments; the first 6 are graphics shaders and map one-to-one, in the same order, to the 6 DXBC embedded in PC game .exe
 #   (each side has a pair of identical duplicates at the same position); the last 4 are compute shaders with no PC counterpart, handled separately.
-# Usage: shader_map.py <PC package dir> <Switch package dir> <PC metallib cache dir> <output tsv> [<main raw image> <PC D2R.exe>]
+# Usage: shader_map.py <PC package dir> <Switch package dir> <PC metallib cache dir> <output tsv> [<main raw image> <PC game .exe>]
 import hashlib, json, os, re, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from maxwell_refs import bindings, vs_inputs, sph_stage

@@ -28,7 +28,7 @@ Como la versión de Switch se juega con mando, en Linux se usa el **diseño de m
 Mismos requisitos que el paquete Android (Python 3.9+ con `pillow numpy lz4 capstone unicorn`, .NET SDK, `spirv-opt`/`spirv-val`/`glslc` del Vulkan SDK); la herramienta te dice qué falta.
 
 ```sh
-python3 dm/tools/d2rm_android.py --target linux <carpeta Update de Switch 3.4.95035> <salida>
+python3 dm/tools/vortex_android.py --target linux <carpeta Update de Switch 3.4.95035> <salida>
 ```
 
 Genera:
@@ -148,7 +148,7 @@ Mira `<carpeta de datos>/boot.log` (también sale por la terminal).
 | `tools/build_appimage.sh`, `tools/make_sysroot.sh`, `docker/` | Construcción de la AppImage |
 | `appimage/` | `AppRun` y `.desktop` |
 
-Cambios fuera de esta carpeta: `tools/patch_nso.py` (objetivo `linux`), `tools/d2rm_android.py` (`--target linux`), `host/loader.c` (ranuras glibc), `host/hle_audio.c` (SDL), `host/dm.h`, `host/dm_derived_rt.h`, `android/compat/` (glibc), `verify/structck.py` y `verify/equiv.py` (verifican el objetivo `linux`), y tres `#if` en `gfx/`.
+Cambios fuera de esta carpeta: `tools/patch_nso.py` (objetivo `linux`), `tools/vortex_android.py` (`--target linux`), `host/loader.c` (ranuras glibc), `host/hle_audio.c` (SDL), `host/dm.h`, `host/dm_derived_rt.h`, `android/compat/` (glibc), `verify/structck.py` y `verify/equiv.py` (verifican el objetivo `linux`), y tres `#if` en `gfx/`.
 
 ## Preparar el juego desde la AppImage
 
@@ -171,9 +171,9 @@ commit dentro, y `build_appimage.sh … --runsh <ese run.sh>` lo mete en la AppI
 
 En el launcher, **Y** (o P en el teclado) abre *Partidas*. **Exportar** copia la carpeta de partidas entera a `D2R Partidas/save-export/<fecha-hora>/` en la memoria interna o en la SD. **Importar** busca copias en tu carpeta personal y en la SD (exportadas aquí o en la versión de Android, o una carpeta suelta con personajes) y **añade** lo que falte: los personajes con el mismo nombre no se tocan, un alijo compartido que ya existe se fusiona al abrirlo en el juego y la lista de Elíseo se ajusta solo para los importados. Son las mismas reglas que `SaveTransfer.java` de Android (`dm/linux/save_transfer.c`), así que las copias valen entre Android y Linux.
 
-## Mejoras traídas de D2R-Rakanishu
+## Mejoras traídas de Rakanishu
 
-Desde la versión 8 del port (juego 1.0.35) vienen tres funciones de D2R-Rakanishu de N1v0k (licencia MIT, como este proyecto). Sus textos salen en el idioma elegido en el launcher (español, español de México, inglés, portugués de Brasil, ruso, coreano y chino; el resto, en inglés):
+Desde la versión 8 del port (juego 1.0.35) vienen tres funciones de Rakanishu de N1v0k (licencia MIT, como este proyecto). Sus textos salen en el idioma elegido en el launcher (español, español de México, inglés, portugués de Brasil, ruso, coreano y chino; el resto, en inglés):
 
 - **Transfiguración con tintes**: pestaña *Apariencia* en Charsi. Cambia el aspecto de un objeto equipado por el de otro de la misma clase que ya hayas tenido, y lo tiñe con una gema del inventario. Se paga en oro y se guarda con la partida. Se desbloquea en cada dificultad al devolverle a Charsi su martillo (misión «Herramientas del oficio», el Martillo Horádrico del acto 1).
 - **Desengarzar**: Ral + pergamino de portal en el cubo, junto al objeto, vacía sus engarces sin destruir lo que tenían (si no cabe en el cubo, va al inventario).

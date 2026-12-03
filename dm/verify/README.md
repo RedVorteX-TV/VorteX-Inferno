@@ -2,7 +2,7 @@
 
 中文：[README.zh-CN.md](README.zh-CN.md)
 
-D2R Mobile rewrites the Switch version of the game program and executes it directly on iOS. This directory answers two questions: does the rewritten program behave the same as the original, and has any given change broken something that already worked.
+VorteX Inferno rewrites the Switch version of the game program and executes it directly on iOS. This directory answers two questions: does the rewritten program behave the same as the original, and has any given change broken something that already worked.
 
 A few terms used throughout this directory:
 

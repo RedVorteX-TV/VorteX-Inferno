@@ -9,7 +9,7 @@ Necesita:
   - `pyrt/`: salida de `dm/android/python/build_runtime.sh`.
   - `xlate/`: salida de `dm/android/shaders/build_xlate.sh android`.
   - `build-gen/`: cabeceras sustitutas de `shell_stubs.py`. Solo tienen recuentos; el contenido va en `derived.tsv`.
-  - `debug.keystore`: **la misma de siempre**. Si cambia, el APK no se instala encima y el jugador tendría que desinstalar.
+  - `debug.keystore`: **la misma de siempre** (desde la compilación 20408, `CN=VorteX Inferno, O=RedVorteX-TV`, la que va en el kit). Si cambia, el APK no se instala encima y el jugador tendría que desinstalar.
 
 ```
 KIT=/ruta/al/kit ANDROID_HOME=/ruta/sdk bash native.sh

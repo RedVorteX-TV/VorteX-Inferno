@@ -23,7 +23,7 @@ The same PR fills the descriptor-key tags (they feed only the `keydiff` census) 
 
 ## 32-lane warps inside 64-lane subgroups (PR #21)
 
-The shader library translates for Maxwell's 32-lane warp, and Adreno runs 64-lane subgroups. In the warp-aggregated append of D2R's fluid, clutter, grass and PPR compute shaders, lanes 32–63 were missing from the count and all wrote one entry past the reserved range. In the fluid shader (8×8 workgroups, one shared list per workgroup) every list lost its upper 32 lanes' entries.
+The shader library translates for Maxwell's 32-lane warp, and Adreno runs 64-lane subgroups. In the warp-aggregated append of Diablo II's fluid, clutter, grass and PPR compute shaders, lanes 32–63 were missing from the count and all wrote one entry past the reserved range. In the fluid shader (8×8 workgroups, one shared list per workgroup) every list lost its upper 32 lanes' entries.
 
 The engine now rewrites these compute modules as the vendored Ryujinx translator does for hosts wider than 32 lanes, so every 32 lanes act as their own warp (`xbg_spirv_warp.cpp`). Over the 6,931 modules of the library it changes 5 compute modules, and all 5 pass `spirv-val`.
 

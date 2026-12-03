@@ -1,8 +1,8 @@
-package com.xiaoboluo.d2r;
+package tv.redvortex.inferno;
 
 // Dónde deja el juego preparado el constructor del teléfono y cómo se sabe si ya está listo.
 //   files/dm/             el paquete (out/ shaders/ overlay/ overlay_variants/ derived.tsv pack_info.txt), lo mismo que el paquete importado
-//   <externo privado>/data/  los archivos .data del juego extraídos de tus .nsp (+ .build.config); .d2rv-setup marca que están completos
+//   <externo privado>/data/  los archivos .data del juego extraídos de tus .nsp (+ .build.config); .vxi-setup marca que están completos
 //   files/setup/          trabajo del constructor (exefs, árbol de herramientas, etapas); se borra al terminar
 // Where the phone builder leaves the prepared game and how to tell whether it is ready: files/dm/ holds the pack (same as an imported one),
 // the external private data/ folder holds the game archives extracted from your .nsp files, files/setup/ is the builder's work folder.
@@ -14,7 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
 final class GameSetup {
-    static final String MARK = ".d2rv-setup";
+    static final String MARK = ".vxi-setup";
 
     private GameSetup() {}
 

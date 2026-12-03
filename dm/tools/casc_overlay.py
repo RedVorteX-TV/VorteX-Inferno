@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""构建期改写 Switch 静态 CASC：让指定逻辑路径指向新内容（原生方式，不用 D2R mod、运行时零改动）。
+"""构建期改写 Switch 静态 CASC：让指定逻辑路径指向新内容（原生方式，不用 Diablo II mod、运行时零改动）。
 
 用法：casc_overlay.py <RomFS> <输出目录> <替换表.tsv>
 替换表每行「逻辑路径<TAB>新文件」。输出目录 = 覆盖层：改动文件实写，其余逐文件软链接原件；空表 ⇒ 全部链接、逐字节等于原件。
@@ -23,7 +23,7 @@
   覆盖层自己的新档里，其余替换按原顺序写、索引放最后，所以有没有 --prebuilt，同一批替换在新档里的偏移不变（预取清单照常命中）。
 Controller/HUDPanelHD.json 的 HealthBall x 141→441，标准存档、不加 -mod 进局，血球右移、HUD 其余不变、无【红】；
 EKey 或块校验算错时游戏读到新 vfs-root 即退出（有校验）。
-Build-time rewrite of the Switch static CASC: makes the given logical paths point to new content (the native way, no D2R mod, zero runtime changes).
+Build-time rewrite of the Switch static CASC: makes the given logical paths point to new content (the native way, no Diablo II mod, zero runtime changes).
 Usage: casc_overlay.py <RomFS> <output dir> <replacement-table.tsv>
 Each line of the replacement table is "logical path<TAB>new file". Output dir = overlay: changed files are actually written, the rest are symlinked file by file to the originals; empty table ⇒ everything linked, byte-for-byte equal to the originals.
 Format (computed and verified against the original game; what the game actually reads is determined by DM_FSLOG):

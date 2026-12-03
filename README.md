@@ -1,10 +1,8 @@
 # VorteX Inferno
 
-*(formerly "D2R Vortex")*
-
 **Diablo II: Resurrected (the Nintendo Switch release with the Reign of the Warlock expansion) running natively on Linux ARM64 handhelds — such as the AYN Odin 3 with ArmadaOS — and on Android ARM64, using your own game files.**
 
-VorteX Inferno is a fork of [d2r-mobile](https://github.com/jhaizhou-ops/d2r-mobile) (jhaizhou-ops, MIT license). It keeps d2r-mobile's compatibility layer and adds Linux ARM64 support, game update 1.0.35, experimental multiplayer over a local network or VPN, and several gameplay features.
+VorteX Inferno is a fork of the mobile port by [jhaizhou-ops](https://github.com/jhaizhou-ops) (MIT license), the "original project" below. It keeps its compatibility layer and adds Linux ARM64 support, game update 1.0.35, experimental multiplayer over a local network or VPN, and several gameplay features.
 
 Español: [README.es.md](README.es.md) · Project YouTube channel: [RedVorteX-TV](https://youtube.com/@redvortex-tv)
 
@@ -18,7 +16,7 @@ Español: [README.es.md](README.es.md) · Project YouTube channel: [RedVorteX-TV
 - **The services the game expects** (file system, graphics, audio, controllers) come from a small *host*. The Switch graphics API (NVN) is reimplemented on top of **Vulkan**.
 - **Nothing from the game is in this repository, the AppImage or the APK.** On your device, from your files, you generate an *import pack* (the rewritten game program, translated shaders, the interface overlay). That pack is game content: it is for you only.
 
-## What VorteX Inferno adds on top of d2r-mobile
+## What VorteX Inferno adds on top of the original project
 
 | Feature | Details |
 |---|---|
@@ -29,11 +27,11 @@ Español: [README.es.md](README.es.md) · Project YouTube channel: [RedVorteX-TV
 | **Transmog with dyes** | An *Appearance* tab at Charsi: change how an equipped item looks and dye it with a gem. Unlocked in each difficulty with the Horadric Malus quest. |
 | **Unsocketing** | Ral + Town Portal scroll in the cube with the item empties its sockets without destroying what was in them. |
 | **Item comparison** | The tooltip shows how your stats change (FCR, FHR, IAS, resistances, life, mana, skills, requirements…) if you equip that item. On a controller, **X** in the inventory locks the comparison. |
-| **Android with its own launcher** | Prepares the game on the phone itself from your files (no PC), the same options as Linux (resolution, 3D quality, FPS limit, deadzone, button icons and voices), game language, multiplayer (host / join / game list), new-version notice and a link to the channel. Installs next to D2R Mobile without replacing it. |
+| **Android with its own launcher** | Prepares the game on the phone itself from your files (no PC), the same options as Linux (resolution, 3D quality, FPS limit, deadzone, button icons and voices), game language, multiplayer (host / join / game list), new-version notice and a link to the channel. Installs next to VorteX Inferno without replacing it. |
 
-Transmog, unsocketing and item comparison come from [D2R-Rakanishu](#credits) (N1v0k, MIT). They are adapted to 1.0.35, without the combat simulator or the gear advice, and their texts follow the language picked in the launcher.
+Transmog, unsocketing and item comparison come from [Rakanishu](#credits) (N1v0k, MIT). They are adapted to 1.0.35, without the combat simulator or the gear advice, and their texts follow the language picked in the launcher.
 
-### What it keeps from d2r-mobile
+### What it keeps from the original project
 
 Full touch controls and controller support, the 100-level Greater Rift, Boss Rush, Elysium mode and the Kill Board, the Chronicle stash, Trove and Pouch, auto-pickup, the loot filter, the runeword helper, auto-potions, save export / import and six languages (English, Spanish, Chinese, Russian, Korean and Portuguese).
 
@@ -47,7 +45,7 @@ Full touch controls and controller support, the 100-level Greater Rift, Boss Rus
 
 - **1.0.34** only works with the previous Linux port release, which stays as it is and **is no longer maintained**. Everything new targets 1.0.35.
 - For **multiplayer**, every player must run **the same VorteX Inferno version** (Linux and Android from the same release). The host refuses the connection when the game version or the multiplayer protocol version differ; other differences between releases are not detected and can cause problems.
-- d2r-mobile's other systems (iOS, macOS, HarmonyOS) are **not supported** in this fork.
+- The original project's other systems (iOS, macOS, HarmonyOS) are **not supported** in this fork.
 
 ## Installing on Linux (Odin 3 with ArmadaOS)
 
@@ -58,7 +56,7 @@ Full touch controls and controller support, the 100-level Greater Rift, Boss Rus
    bash run_1035.sh --appimage=vortex-inferno-3.4.95035-r46-aarch64.AppImage
    ```
    Or just open the AppImage: if the game is not prepared yet, the launcher shows **"Prepare the game"** and does everything while you pick the files with the controller.
-4. It ends up installed at `~/Games/D2R/vortex-inferno.AppImage`, with an entry in the application menu (also usable to add it to Steam).
+4. It ends up installed at `~/Games/VorteX-Inferno/vortex-inferno.AppImage`, with an entry in the application menu (also usable to add it to Steam).
 
 **Coming from 1.0.34:** the installer finds your previous extraction and only asks for the 1.0.35 update.
 
@@ -79,7 +77,7 @@ The APK prepares the game by itself on the phone, like "Prepare the game" on Lin
 - **Uninstall the game:** button in the launcher. It deletes the prepared game and the extracted data; your saves are kept unless you tick the option.
 - When you **update the app** you do not pick the `.nsp` files again: if needed, it only rebuilds the pack in a few minutes.
 - If it stops (out of space, cancelled…), retrying continues where it stopped.
-- **Advanced alternative:** you can still make the pack on Linux with `bash ~/d2r-build/src/dm/linux/tools/android_pack.sh` (or on a PC with `dm/tools/d2rm_android.py`), copy the `S2X` folder into `Download/` and use "play anyway" in the launcher.
+- **Advanced alternative:** you can still make the pack on Linux with `bash ~/vortex-build/src/dm/linux/tools/android_pack.sh` (or on a PC with `dm/tools/vortex_android.py`), copy the `VorteX Inferno` folder into `Download/` and use "play anyway" in the launcher.
 
 ## Multiplayer
 
@@ -95,14 +93,14 @@ Protocol and technical details: [docs/MULTIJUGADOR.md](docs/MULTIJUGADOR.md).
 - **Linux (AppImage):** `dm/linux/tools/build_appimage.sh` (see [dm/linux/README.md](dm/linux/README.md)). The all-in-one installer is made with `dm/linux/tools/make_installer.sh`.
 - **Android (APK):** `gradle -p dm/android :app:assembleDebug` with SDK 36 and NDK 29 (see [dm/android/README.md](dm/android/README.md)). For the APK to prepare the game on the phone, add `-PdmPythonRuntime=<folder>` (Python 3.14 for Android and its packages, from `dm/android/python/build_runtime.sh`) and `-PdmShaderXlate=<folder>` (shader translator, from `dm/android/shaders/build_xlate.sh android`).
 
-Some tools shared by Linux and Android (the overlay generator, the touch controls) still live in `dm/ios/`, a name inherited from d2r-mobile. The folder no longer contains any iOS app code.
+Some tools shared by Linux and Android (the overlay generator, the touch controls) still live in `dm/ios/`, a name inherited from the original project. The folder no longer contains any iOS app code.
 
 ## Credits
 
-- **[d2r-mobile](https://github.com/jhaizhou-ops/d2r-mobile)** by jhaizhou-ops and its contributors (MIT): the compatibility layer, the host, the controls, the game modes and almost everything that makes this project work. Among them, **@yyan160** (the Android port), **@biglawine** (the NVN→Vulkan engine) and **@vickwv**.
-- **D2R-Rakanishu** by **N1v0k** (MIT): transmog with dyes, unsocketing, item comparison and the on-phone game builder for Android (reader of `.nsp` files, Python runtime and step runner).
+- **The original mobile port by [jhaizhou-ops](https://github.com/jhaizhou-ops)** and its contributors (MIT): the compatibility layer, the host, the controls, the game modes and almost everything that makes this project work. Among them, **@yyan160** (the Android port), **@biglawine** (the NVN→Vulkan engine) and **@vickwv**.
+- **Rakanishu** by **N1v0k** (MIT): transmog with dyes, unsocketing, item comparison and the on-phone game builder for Android (reader of `.nsp` files, Python runtime and step runner).
 - Third-party software bundled or used: Ryujinx (shader translator, MIT), deko3d (zlib), nvn.h (MIT), libdeflate (MIT), bcdec (MIT/Unlicense), FLIP (BSD-3), Capstone, Unicorn, hactool and the rest listed in [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
-- The icon is based on d2r-mobile's, with its text set in the Cinzel typeface (SIL Open Font License).
+- The icon is based on the original project's, with its text set in the Cinzel typeface (SIL Open Font License).
 - Linux port, 1.0.35 migration, multiplayer and Android launcher: **RedVorteX-TV** ([YouTube channel](https://youtube.com/@redvortex-tv)).
 
 ## Legal
@@ -113,4 +111,4 @@ This repository, the AppImage and the APK contain no game files or keys and link
 
 ## License
 
-MIT, like d2r-mobile. See [LICENSE](LICENSE).
+MIT, like the original project. See [LICENSE](LICENSE).

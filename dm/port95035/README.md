@@ -1,6 +1,6 @@
 # dm/port95035 — game 3.4.95035 (Switch 1.0.35.0)
 
-Upstream d2r-mobile is written for game 3.3.94012 (Switch 1.0.34.0): it reaches into the game's `main` module with
+Upstream is written for game 3.3.94012 (Switch 1.0.34.0): it reaches into the game's `main` module with
 literal offsets, and its rewriter (`dm/tools/patch_nso.py`) carries cuts, observation points and parameters for that
 build. This directory ports a pristine upstream tree to 3.4.95035 mechanically.
 
@@ -25,7 +25,7 @@ How it was checked:
 
 - Every cut, observation point and parameter of the rewriter asserts the original bytes at its 3.4 address; the
   ported `patch_nso.py` runs clean on the 3.4.95035 `main` (62 cuts, 21 observation points, 7 parameters, 43 gates).
-- Independent cross-check with D2R-Rakanishu (N1v0k), which ported an earlier upstream to 3.4.95035 by hand: all 43
+- Independent cross-check with Rakanishu (N1v0k), which ported an earlier upstream to 3.4.95035 by hand: all 43
   cuts the two have in common are byte-identical, all 21 observation points are identical, and 1067 of the host-code
   addresses that both use agree (the remaining few were mispairings of the source alignment, checked by hand).
 

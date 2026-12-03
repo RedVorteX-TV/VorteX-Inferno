@@ -2,7 +2,7 @@
 
 中文：[2026-10-20-main-fixes.zh-CN.md](2026-10-20-main-fixes.zh-CN.md)
 
-`linux-build` had not merged `main` since its base `9125cec` (2026-10-16), and `main` had 70 more commits. Most of them are the maintainer's own versions of PRs that `linux-build` already carries in their original form. A trial merge conflicted in 13 files, 74 hunks of them in `xbg_game.cpp`. `main` also reads the game data from `Download/S2X/D2R Mobile/data` and checks the touch assets at start, both of which would change the phone setup. As decided with the user, the full merge waits until `linux-build` is in a state we are happy with. Meanwhile, `main`'s real bug fixes are ported as ordinary commits (`9a8647a`..`526f03f`).
+`linux-build` had not merged `main` since its base `9125cec` (2026-10-16), and `main` had 70 more commits. Most of them are the maintainer's own versions of PRs that `linux-build` already carries in their original form. A trial merge conflicted in 13 files, 74 hunks of them in `xbg_game.cpp`. `main` also reads the game data from `Download/VorteX Inferno/data` and checks the touch assets at start, both of which would change the phone setup. As decided with the user, the full merge waits until `linux-build` is in a state we are happy with. Meanwhile, `main`'s real bug fixes are ported as ordinary commits (`9a8647a`..`526f03f`).
 
 ## Ported
 
@@ -35,4 +35,4 @@ The seeded Den of Evil fight rendered the Fallen, the shaman, the zombies and th
 
 ## Upstream since the team's last sync
 
-Upstream `d2r-mobile` has two commits with shared code that `main` does not have yet: `1ceaa6b` (community fixes, mostly Mac and iOS; shared auto-buff, cursor and main-button aim dead zone changes) and `6996690` (the Spanish language switch). The upstream fix `dc53e7a` (#67) was withdrawn by `21cf97b` (#73) because it aborted loading.
+Upstream has two commits with shared code that `main` does not have yet: `1ceaa6b` (community fixes, mostly Mac and iOS; shared auto-buff, cursor and main-button aim dead zone changes) and `6996690` (the Spanish language switch). The upstream fix `dc53e7a` (#67) was withdrawn by `21cf97b` (#73) because it aborted loading.

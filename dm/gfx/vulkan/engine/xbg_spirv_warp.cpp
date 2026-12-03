@@ -1,6 +1,6 @@
 // 按 32 道线程束翻译的计算着色器跑在 64 / 128 道的子组上：着色器库按 Maxwell 的线程束（32 道）翻译，选票只取
 // subgroupBallot(...).x，子组掩码只取第 0 个字，车道号直接用 gl_SubgroupInvocationID，洗牌的源车道按 0–31 算。Adreno 的子组是
-// 64 道，于是 32–63 号车道不在计数里；D2R 的杂物、草地、流体与 PPR 着色器用线程束聚合追加建列表（最高的活跃车道用一次原子加
+// 64 道，于是 32–63 号车道不在计数里；Diablo II 的杂物、草地、流体与 PPR 着色器用线程束聚合追加建列表（最高的活跃车道用一次原子加
 // 预留 bitCount(选票) 个位置，各车道写到 基址 + bitCount(选票 & 低于自己的车道)），上半边的车道全算出同一个越过预留范围的位置，
 // 条目互相覆盖。这里照 Ryujinx 翻译器在宿主子组宽于 32 时的做法（InstEmitWarp / InstEmitMove / HelperFunctionManager），让每
 // 32 道各自当一个线程束：车道号取 id & 31，选票与掩码取第 id >> 5 个字，投票由本线程束的选票字回答，洗牌在本线程束里取
@@ -8,7 +8,7 @@
 // Compute shaders translated for 32-lane warps, run on 64- or 128-lane subgroups. The shader library translates for Maxwell's
 // warp (32 lanes): a ballot keeps only subgroupBallot(...).x, a subgroup mask only its word 0, the lane id is
 // gl_SubgroupInvocationID as is, and shuffle source lanes are computed in 0-31. Adreno's subgroups have 64 lanes, so lanes
-// 32-63 are missing from the counts. D2R's clutter, grass, fluid and PPR shaders build lists with the warp-aggregated append
+// 32-63 are missing from the counts. Diablo II's clutter, grass, fluid and PPR shaders build lists with the warp-aggregated append
 // (the highest active lane reserves bitCount(ballot) entries with one atomic add, and every lane writes at base +
 // bitCount(ballot & lanes below it)): all the upper lanes compute the same offset past the reserved range and overwrite each
 // other's entries. As the Ryujinx translator does when the host subgroup is wider than 32 (InstEmitWarp / InstEmitMove /

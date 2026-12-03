@@ -1,4 +1,4 @@
-package com.xiaoboluo.d2r.widget;
+package tv.redvortex.inferno.widget;
 
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
@@ -8,15 +8,15 @@ import android.content.Context;
 import android.content.Intent;
 import android.view.View;
 import android.widget.RemoteViews;
-import com.xiaoboluo.d2r.DmActivity;
-import com.xiaoboluo.d2r.R;
+import tv.redvortex.inferno.DmActivity;
+import tv.redvortex.inferno.R;
 import java.text.NumberFormat;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** 原生AppWidget与vivo元数据共用的数据层；不代表已通过平台审核。 | Shared native AppWidget data layer; metadata does not mean platform approval. */
 public abstract class HeroWidgetProvider extends AppWidgetProvider {
-    private static final String ACTION_REFRESH="com.xiaoboluo.d2r.widget.REFRESH";
+    private static final String ACTION_REFRESH="tv.redvortex.inferno.widget.REFRESH";
     private static final ExecutorService IO=Executors.newSingleThreadExecutor();
     private static final int[] NAMES={R.id.widget_name_0,R.id.widget_name_1,R.id.widget_name_2};
     private static final int[] STATS={R.id.widget_stats_0,R.id.widget_stats_1,R.id.widget_stats_2};

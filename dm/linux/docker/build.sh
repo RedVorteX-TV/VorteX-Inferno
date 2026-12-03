@@ -1,9 +1,9 @@
 #!/bin/bash
 # 在容器里出 AppImage：build.sh <build-gen 目录> [<输出目录>]
-#   <build-gen 目录> = d2rm_android.py --target linux 写的 <输出>/linux/build-gen；输出缺省 ./dist
+#   <build-gen 目录> = vortex_android.py --target linux 写的 <输出>/linux/build-gen；输出缺省 ./dist
 #   第一次会建镜像（下载约 400 MB），之后直接用。产物：<输出目录>/D2RMobile-<代号>-aarch64.AppImage
 # Build the AppImage in the container: build.sh <build-gen dir> [<output dir>]
-#   <build-gen dir> = <output>/linux/build-gen written by d2rm_android.py --target linux; output defaults to ./dist
+#   <build-gen dir> = <output>/linux/build-gen written by vortex_android.py --target linux; output defaults to ./dist
 #   The first run builds the image (~400 MB download), later runs reuse it. Output: <output dir>/D2RMobile-<code>-aarch64.AppImage
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); REPO=$(cd "$HERE/../../.." && pwd)

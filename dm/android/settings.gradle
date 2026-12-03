@@ -6,5 +6,5 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories { google(); mavenCentral() }
 }
-rootProject.name = 'd2r-mobile-android'
+rootProject.name = 'vortex-inferno-android'
 include ':app'

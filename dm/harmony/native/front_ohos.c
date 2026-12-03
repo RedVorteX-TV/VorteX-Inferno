@@ -295,9 +295,9 @@ uint64_t front_game_res(int docked) {
         // Docked = native screen pixels (as iOS: UI text sharp at native resolution, 3D scaled separately by the game's render scale); handheld = 720 × screen aspect. Width ≤ 4096, aligned to 8
         if (g_full || aspect > 16.0 / 9 + 0.01) {
             unsigned nh = (unsigned)(dm < sh ? dm : sh);
-            // 原生像素出图（缺省开，DM_NATIVE_RES=0 退回 900 高）：3D 比例 = 700 / 屏高（夹在 0.5–0.75，同 d2r-harmonyos），3D 像素量与 900 高 × 0.75 相当，
+            // 原生像素出图（缺省开，DM_NATIVE_RES=0 退回 900 高）：3D 比例 = 700 / 屏高（夹在 0.5–0.75，同 HarmonyOS port），3D 像素量与 900 高 × 0.75 相当，
             // 界面文字清晰；Pura X 实测约少 2–3 FPS（GPU 24 → 27 ms）。用户在 dm/env 里给了 DM_3D_SCALE 就不动
-            // Native-pixel output (on by default, DM_NATIVE_RES=0 falls back to 900 tall): 3D scale = 700 / screen height (clamped to 0.5-0.75, as d2r-harmonyos), so the 3D pixel count matches
+            // Native-pixel output (on by default, DM_NATIVE_RES=0 falls back to 900 tall): 3D scale = 700 / screen height (clamped to 0.5-0.75, as HarmonyOS port), so the 3D pixel count matches
             // 900 tall x 0.75 while UI text is sharp; measured about 2-3 FPS less on the Pura X (GPU 24 -> 27 ms). A DM_3D_SCALE given in dm/env is left alone
             const char *nr = getenv("DM_NATIVE_RES");
             if ((!nr || *nr != '0') && docked && nh >= 720) { unsigned nw = (unsigned)(llround(nh * aspect / 8) * 8); if (nw > 4096) { nw = 4096; nh = (unsigned)llround(4096 / aspect); }

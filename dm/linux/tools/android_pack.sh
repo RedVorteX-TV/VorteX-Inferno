@@ -10,9 +10,9 @@
 #  shaders, el overlay y las tablas del paquete de Linux que ya tienes instalado. No se compila nada más.
 #
 #  Deja en [destino] (por defecto la tarjeta SD si hay una montada, si no ~/VorteX-Inferno-Android):
-#      S2X/D2R Mobile/android/   el paquete de importación (lo importa la app al abrirla)
-#      S2X/D2R Mobile/data/      tus archivos del juego (RomFS/data, ~9 GB)
-#  En Android, copia la carpeta S2X entera a Download/ (Download/S2X/D2R Mobile/...), instala el APK y ábrelo.
+#      VorteX Inferno/android/   el paquete de importación (lo importa la app al abrirla)
+#      VorteX Inferno/data/      tus archivos del juego (RomFS/data, ~9 GB)
+#  En Android, copia la carpeta «VorteX Inferno» entera a Download/ (Download/VorteX Inferno/...), instala el APK y ábrelo.
 #
 #  Requisitos: haber instalado antes VorteX Inferno para Linux con ESTA misma versión del código (el paquete de Linux
 #  y el APK tienen que ser de la misma versión), y python3 con lz4 y capstone (el contenedor «d2r» del instalador los trae).
@@ -60,7 +60,7 @@ if [ -z "$DST" ]; then
   for m in /run/media/"$USER"/*; do [ -d "$m" ] && [ -w "$m" ] && { DST=$m/VorteX-Inferno-Android; break; }; done
   [ -n "$DST" ] || DST=$HOME/VorteX-Inferno-Android
 fi
-OUTD="$DST/S2X/D2R Mobile"; mkdir -p "$OUTD" || die "no puedo escribir en $DST"
+OUTD="$DST/VorteX Inferno"; mkdir -p "$OUTD" || die "no puedo escribir en $DST"
 need=$(( $(du -sk "$GAME/RomFS/data" | cut -f1) + $(du -sk "$LP" | cut -f1) ))
 free=$(df -Pk "$DST" | awk 'NR==2{print $4}')
 [ "$free" -gt "$need" ] || die "no hay sitio en $DST: hacen falta $((need / 1048576 + 1)) GB"
@@ -90,7 +90,7 @@ say "Copiando tus archivos del juego (~$(du -sh "$GAME/RomFS/data" | cut -f1); t
 mkdir -p "$OUTD/data"
 cp -rL --preserve=timestamps "$GAME/RomFS/data/." "$OUTD/data/" || die "no se pudieron copiar los archivos del juego"
 echo
-echo "  ✔ Listo: $DST/S2X"
-echo "    En Android: copia la carpeta S2X entera dentro de Download (queda Download/S2X/D2R Mobile/…),"
+echo "  ✔ Listo: $OUTD"
+echo "    En Android: copia la carpeta «VorteX Inferno» entera dentro de Download (queda Download/VorteX Inferno/…),"
 echo "    instala VorteX-Inferno-android.apk, ábrelo y dale permiso de acceso a archivos. La primera vez importa el paquete (un par de minutos)."
-echo "    Después de importarlo puedes borrar Download/S2X/D2R Mobile/android para recuperar espacio."
+echo "    Después de importarlo puedes borrar Download/VorteX Inferno/android para recuperar espacio."

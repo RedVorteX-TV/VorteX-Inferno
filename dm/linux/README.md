@@ -28,7 +28,7 @@ The Switch release is a controller game and handhelds have built-in controllers,
 Same requirements as the Android pack (Python 3.9+ with `pillow numpy lz4 capstone unicorn`, the .NET SDK, `spirv-opt`/`spirv-val`/`glslc` from the Vulkan SDK); the tool lists anything missing.
 
 ```sh
-python3 dm/tools/d2rm_android.py --target linux <Switch 3.4.95035 Update folder> <output>
+python3 dm/tools/vortex_android.py --target linux <Switch 3.4.95035 Update folder> <output>
 ```
 
 It writes `<output>/linux/dm/` (**the pack**: game content, keep it to yourself) and `<output>/linux/build-gen/` (stand-in tables for building the AppImage: table sizes only, no game content).
@@ -80,7 +80,7 @@ Environment variables: `DM_HOME`, `DM_GAME_DATA`, `DM_WINDOWED=1`, `DM_PAD_GLYPH
 
 Read `<data folder>/boot.log` (also printed to the terminal). "pack_info TARGET=android" means you copied the Android pack; "PRODUCT=… this AppImage = …" means pack and AppImage come from different source versions; Vulkan errors: check `vulkaninfo --summary` (Adreno should show Mesa's Turnip driver).
 
-Changes outside this folder: `tools/patch_nso.py` (`linux` target), `tools/d2rm_android.py` (`--target linux`), `host/loader.c` (glibc slots), `host/hle_audio.c` (SDL), `host/dm.h`, `host/dm_derived_rt.h`, `android/compat/` (glibc), `verify/structck.py` and `verify/equiv.py` (check the `linux` target), and three `#if`s in `gfx/`.
+Changes outside this folder: `tools/patch_nso.py` (`linux` target), `tools/vortex_android.py` (`--target linux`), `host/loader.c` (glibc slots), `host/hle_audio.c` (SDL), `host/dm.h`, `host/dm_derived_rt.h`, `android/compat/` (glibc), `verify/structck.py` and `verify/equiv.py` (check the `linux` target), and three `#if`s in `gfx/`.
 
 ## Preparing the game from the AppImage
 
@@ -94,9 +94,9 @@ When the AppImage carries its `run.sh` (`build_appimage.sh --runsh`) and finds n
 
 In the launcher, **Y** (or P on a keyboard) opens *Partidas*. **Export** copies the whole saves folder to `D2R Partidas/save-export/<date-time>/` on internal storage or the SD. **Import** looks for backups in your home folder and on the SD (exported here or by the Android version, or a plain folder with characters) and **adds** what is missing: characters with a name already taken are left alone, an existing shared stash is merged when opened in game, and the Elysium list is set only for the imported characters. The rules are those of Android's `SaveTransfer.java` (`dm/linux/save_transfer.c`), so backups move between Android and Linux.
 
-## Features from D2R-Rakanishu
+## Features from Rakanishu
 
-Since port version 8 (game 1.0.35) three features come from D2R-Rakanishu by N1v0k (MIT license, like this project). Their texts follow the language chosen in the launcher:
+Since port version 8 (game 1.0.35) three features come from Rakanishu by N1v0k (MIT license, like this project). Their texts follow the language chosen in the launcher:
 
 - **Transmog with dyes**: an *Appearance* tab at Charsi, unlocked in each difficulty by bringing her the Horadric Malus (Tools of the Trade).
 - **Unsocketing**: Ral + Town Portal scroll in the cube with the item empties its sockets without destroying the contents.

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 # 底部 UI v4 生成器（按 v4 效果图实装）：产出 NativeHUD/v4/base.png（底图）与 hud.json（手柄 HUD 布局）。
 # 用法：python3 dm/ios/tools/gen_hud_v4.py <原版 RomFS（Update）> [输出目录] [试调 json] [--overlay-only]   构建时跑（tools/gen_assets.py），产物 Gen/assets/NativeHUD/v4，不进仓库。
-# 几何与素材在 hud_v4_design.py（效果图脚本搬进仓库的那部分）：有 PC 版 D2R 文件（DM_PC_DATA）出原版 2 倍图，没有就用 Switch 素材放大。
+# 几何与素材在 hud_v4_design.py（效果图脚本搬进仓库的那部分）：有 PC 版 Diablo II 文件（DM_PC_DATA）出原版 2 倍图，没有就用 Switch 素材放大。
 # 几何量全部取自效果图脚本（同一套数）；底图（石条 + 七格 + 天使 / 恶魔，球心挖空透出原生球液）由 gen_romfs_overlay.py 构建时写进借用路径
 # （dm/data/casc_overlay/borrowed_paths.tsv）。血 / 蓝球、腰带、红方十字（LevelUpButton）、回城（SkillButton6，ZR 位）、经验条用原生部件，只改位置与缩放。
 # 布局以 touchrectv1 为底（= 原版手柄 HUD 布局 Controller/HUDPanelHD.json 套我们的补丁 touchrectv1_patch.json：根铺满全屏、部件锚底边中点；SkillButton1–5 已摆在右侧技能区，iOS 技能圈叠在其上）。
 # 实测（Mac 宿主）：布局 1 单位 = 屏高/2160；v31 原始贴图 1 纹素 = 2 单位；rect.scale 按 0.1 取整生效（0.8182 按 0.8），位置须按取整后的值算。
 # Bottom UI v4 generator (implemented per the v4 mockup): outputs NativeHUD/v4/base.png (base image) and hud.json (controller HUD layout).
 # Usage: python3 dm/ios/tools/gen_hud_v4.py <original game RomFS (Update)> [output dir] [tuning json] [--overlay-only]   Run at build time (tools/gen_assets.py); build output Gen/assets/NativeHUD/v4, not committed to the repo.
-# Geometry and assets are in hud_v4_design.py (the part of the mockup script moved into the repo): with PC D2R files (DM_PC_DATA) it produces the original 2× images, otherwise it upscales the Switch assets.
+# Geometry and assets are in hud_v4_design.py (the part of the mockup script moved into the repo): with PC Diablo II files (DM_PC_DATA) it produces the original 2× images, otherwise it upscales the Switch assets.
 # All geometry values come from the mockup script (same set of numbers); the base image (stone strip + seven slots + angel / demon, orb centers cut out to show the native orb liquid) is written into the borrowed path by gen_romfs_overlay.py at build time
 # (dm/data/casc_overlay/borrowed_paths.tsv). The life / mana orbs, belt, red square cross (LevelUpButton), town portal (SkillButton6, ZR position) and experience bar use native widgets, with only position and scale changed.
 # The layout is based on touchrectv1 (= the original game's controller HUD layout Controller/HUDPanelHD.json with our patch touchrectv1_patch.json applied: root fills the full screen, widgets anchored at the bottom-edge midpoint; SkillButton1–5 are already placed in the right-side skill area with the iOS skill circles stacked on top).

@@ -57,9 +57,9 @@ command -v brew > /dev/null 2>&1 || note "$(m "没有 Homebrew：下面几个工
 tool xcodegen    "生成 Xcode 工程" "generates the Xcode project" "brew install xcodegen"
 tool spirv-cross "着色器转 Metal 着色语言" "converts shaders to Metal Shading Language" "brew install spirv-cross"
 # spirv-cross 换个版本，翻译出的着色器源码就可能不同（实测最新源码版与 1.4.357.0 差 231 个着色器）。自己整条构建时前后自洽，不受影响；
-# 用发布的壳做包（docs/NO_XCODE）时要与壳一致，对不上 d2rm_pack.py 会停下来。这里把版本报出来，不拦。
+# 用发布的壳做包（docs/NO_XCODE）时要与壳一致，对不上 vortex_pack.py 会停下来。这里把版本报出来，不拦。
 # A different spirv-cross version may translate shaders differently (231 shaders differ between the latest source and 1.4.357.0). A full build
-# of your own stays self-consistent; packing into a released shell (docs/NO_XCODE) must match the shell, and d2rm_pack.py stops if it does not.
+# of your own stays self-consistent; packing into a released shell (docs/NO_XCODE) must match the shell, and vortex_pack.py stops if it does not.
 SC_WANT=1.4.357.0
 if command -v spirv-cross > /dev/null 2>&1; then
   SC_HAVE=$(brew list --versions spirv-cross 2> /dev/null | awk '{print $2}')

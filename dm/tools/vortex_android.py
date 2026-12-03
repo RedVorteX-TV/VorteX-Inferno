@@ -3,50 +3,50 @@
 #   做出来的是 <输出目录>/android/：out/（改写后的游戏程序与配套表）、shaders/（Vulkan 着色器包）、overlay/（触屏覆盖层与界面素材）、
 #   overlay_variants/（「物品注释与旧译名」等走覆盖层的开关打开时用的覆盖层）、
 #   derived.tsv（几张从游戏文件生成的数据表）、pack_info.txt（做给哪一版 App）。游戏文件只在本机读，不上传；这个文件夹里有游戏内容，请只自己用，不要分发。
-# 用法：d2rm_android.py [--warm-seed <预热种子>] [--shell <壳 zip>] <游戏文件目录> <输出目录>
+# 用法：vortex_android.py [--warm-seed <预热种子>] [--shell <壳 zip>] <游戏文件目录> <输出目录>
 #   游戏文件目录 = Switch 版 3.4.95035 的 Update 目录，里面有 ExeFS/{main,sdk} 与 RomFS/data/…（怎么从自己的游戏导出）
 #   工作目录（缓存与中间产物）：环境变量 DM_ROOT，缺省 ~/dm-work；每一步做过就跳过
 #   --warm-seed <文件>：把预热种子放进包里的 shaders/（不给就不带；种子放在仓库外，免得被提交）。首次启动、还没有自己的管线列表时，引擎按种子先建好
 #     别的设备见过的管线，第一次进战斗不卡；见 dm/android/README.zh-CN.md「着色器包」一节。种子在读参数时就先核一遍（在不在、格式对不对）
-#   --shell <壳 zip>：发布页同一版本的 D2RMobile-shell-build-input.zip。用里面这个平台预编的着色器翻译工具与贴图解排布库（Windows、Apple 芯片 Mac 有），就不用装 .NET SDK 和 clang；
+#   --shell <壳 zip>：发布页同一版本的 VorteX-Inferno-shell-build-input.zip。用里面这个平台预编的着色器翻译工具与贴图解排布库（Windows、Apple 芯片 Mac 有），就不用装 .NET SDK 和 clang；
 #     只取 zip 顶层 Tools/ 里的工具，壳的产物代号必须与这份源码一致
-# 之后：把 android 文件夹整个拷到手机的 Download/S2X/D2R Mobile/ 下（和放游戏资源的 data 文件夹并排），打开 App 就会导入；导入完可以删掉这份。
+# 之后：把 android 文件夹整个拷到手机的 Download/VorteX Inferno/ 下（和放游戏资源的 data 文件夹并排），打开 App 就会导入；导入完可以删掉这份。
 # 需要：Python 3.9+ 与 pillow numpy lz4 capstone；.NET SDK（编着色器翻译工具；给了 --shell 或 DM_XLATE_PREBUILT 就不用）；clang（编贴图解排布库；给了 --shell 或 DM_DESWIZZLE_LIB 就不用）；
 #   Vulkan SDK 里的 spirv-opt、spirv-val、glslc
 #   （Mac：brew install spirv-tools shaderc；Windows / Linux：LunarG Vulkan SDK；glslc 也可以用安卓 NDK 里的）。缺什么本工具开头会逐项报。
-# 它做的事与 d2rm_pack.py（iOS 壳）同一套：改写游戏程序换成安卓目标，着色器翻成 Vulkan 用的包（dm/gfx/tools/dmsh_vk.py）而不是 Metal 库。
-# 鸿蒙：d2rm_android.py --target ohos <游戏文件目录> <输出目录>，写出 <输出目录>/harmony/dm/：改写目标换成鸿蒙（out/ 与安卓不能共用），着色器包与安卓同一份，
-#   另加 ui-art/（技能键标签 lbl_* 与技能剪影 sil_*，各 9 张，取自底栏素材生成器的输出）；把 dm 文件夹拷进手机上和游戏资源 data 并排的「D2R Mobile」文件夹，应用导入时选它。
+# 它做的事与 vortex_pack.py（iOS 壳）同一套：改写游戏程序换成安卓目标，着色器翻成 Vulkan 用的包（dm/gfx/tools/dmsh_vk.py）而不是 Metal 库。
+# 鸿蒙：vortex_android.py --target ohos <游戏文件目录> <输出目录>，写出 <输出目录>/harmony/dm/：改写目标换成鸿蒙（out/ 与安卓不能共用），着色器包与安卓同一份，
+#   另加 ui-art/（技能键标签 lbl_* 与技能剪影 sil_*，各 9 张，取自底栏素材生成器的输出）；把 dm 文件夹拷进手机上和游戏资源 data 并排的「VorteX Inferno」文件夹，应用导入时选它。
 # The Android import pack: from your own game files, make on a computer everything the Android App on the release page (which contains no game content) lacks, put it in one folder, copy it to the phone, and the App imports it when opened.
 #   The result is <output directory>/android/: out/ (the rewritten game program and its tables), shaders/ (Vulkan shader bundles), overlay/ (touch overlay and UI art),
 #   overlay_variants/ (the overlays used when switches that go through the overlay, such as "item notes and old names", are on),
 #   derived.tsv (a few data tables generated from the game files), pack_info.txt (which App release it is for). Game files are only read on this machine, never uploaded; this folder contains game content, keep it to yourself and do not distribute it.
-# Usage: d2rm_android.py [--warm-seed <seed file>] [--shell <shell zip>] <game files directory> <output directory>
+# Usage: vortex_android.py [--warm-seed <seed file>] [--shell <shell zip>] <game files directory> <output directory>
 #   game files directory = the Update directory of the Switch version 3.4.95035, with ExeFS/{main,sdk} and RomFS/data/... (how to export them from your own game: docs/GAME_FILES)
 #   working directory (caches and intermediate products): environment variable DM_ROOT, default ~/dm-work; each step that is done is skipped
 #   --warm-seed <file>: put the warm-up seed into the pack's shaders/ (none without the option; keep seeds outside the repository so they are not committed). On a first launch,
 #     before the engine has a pipeline list of its own, it builds the pipelines other devices saw from the seed, so the first fight does not stutter; see "Shader bundles" in
 #     dm/android/README.md. The seed is checked as soon as the arguments are read (that it exists and parses)
-#   --shell <shell zip>: D2RMobile-shell-build-input.zip from the release page of the same version. Its prebuilt shader translator and texture deswizzle library for this platform
+#   --shell <shell zip>: VorteX-Inferno-shell-build-input.zip from the release page of the same version. Its prebuilt shader translator and texture deswizzle library for this platform
 #     (Windows and Apple-silicon Macs have them) are used, so neither the .NET SDK nor clang is needed; only the tools in the zip's top-level Tools/ are used, and the shell's product code must match this source
-# Then: copy the whole android folder to Download/S2X/D2R Mobile/ on the phone (next to the data folder with the game resources); opening the App imports it, and afterwards this copy can be deleted.
+# Then: copy the whole android folder to Download/VorteX Inferno/ on the phone (next to the data folder with the game resources); opening the App imports it, and afterwards this copy can be deleted.
 # Needs: Python 3.9+ with pillow numpy lz4 capstone; the .NET SDK (to build the shader translation tool; not needed with --shell or DM_XLATE_PREBUILT); clang (to build the texture
 #   deswizzle library; not needed with --shell or DM_DESWIZZLE_LIB); spirv-opt, spirv-val and glslc from the Vulkan SDK
 #   (Mac: brew install spirv-tools shaderc; Windows / Linux: the LunarG Vulkan SDK; glslc can also come from the Android NDK). The tool lists anything missing at the start.
-# It does the same as d2rm_pack.py (the iOS shell): the game program is rewritten for the Android target, and the shaders become the bundles Vulkan uses (dm/gfx/tools/dmsh_vk.py) instead of a Metal library.
-# HarmonyOS: d2rm_android.py --target ohos <game files directory> <output directory> writes <output directory>/harmony/dm/: the game program is rewritten for HarmonyOS (out/ cannot be shared with Android), the shader bundles are the same as Android's,
-#   plus ui-art/ (9 skill-button labels lbl_* and 9 skill silhouettes sil_*, taken from the bottom-bar art generator's output); copy the dm folder into a "D2R Mobile" folder on the phone next to the data folder with the game resources, and pick that folder when the app asks to import.
-# Linux（ARM64 掌机，如 ArmadaOS）：d2rm_android.py --target linux <游戏文件目录> <输出目录>，写出 <输出目录>/linux/dm/（改写目标换成 glibc，out/ 不能与安卓共用；
+# It does the same as vortex_pack.py (the iOS shell): the game program is rewritten for the Android target, and the shaders become the bundles Vulkan uses (dm/gfx/tools/dmsh_vk.py) instead of a Metal library.
+# HarmonyOS: vortex_android.py --target ohos <game files directory> <output directory> writes <output directory>/harmony/dm/: the game program is rewritten for HarmonyOS (out/ cannot be shared with Android), the shader bundles are the same as Android's,
+#   plus ui-art/ (9 skill-button labels lbl_* and 9 skill silhouettes sil_*, taken from the bottom-bar art generator's output); copy the dm folder into a "VorteX Inferno" folder on the phone next to the data folder with the game resources, and pick that folder when the app asks to import.
+# Linux（ARM64 掌机，如 ArmadaOS）：vortex_android.py --target linux <游戏文件目录> <输出目录>，写出 <输出目录>/linux/dm/（改写目标换成 glibc，out/ 不能与安卓共用；
 #   着色器包与安卓同一份）和 <输出目录>/linux/build-gen/（构建 AppImage 用的替身表与亮度表，不含游戏内容，dm/linux/tools/build_appimage.sh --gen 用它）。
-#   把 dm 文件夹拷到 Linux 机器的 D2R Mobile 目录（见 dm/linux/README.md），游戏资源（RomFS/data）放在同一处的 data。
-# Linux (ARM64 handhelds such as ArmadaOS): d2rm_android.py --target linux <game files directory> <output directory> writes <output directory>/linux/dm/ (the game
+#   把 dm 文件夹拷到 Linux 机器的 VorteX Inferno 目录（见 dm/linux/README.md），游戏资源（RomFS/data）放在同一处的 data。
+# Linux (ARM64 handhelds such as ArmadaOS): vortex_android.py --target linux <game files directory> <output directory> writes <output directory>/linux/dm/ (the game
 #   program rewritten for glibc; out/ cannot be shared with Android; the shader bundles are the same as Android's) and <output directory>/linux/build-gen/ (the
 #   stand-in tables and the brightness table for building the AppImage, no game content; dm/linux/tools/build_appimage.sh --gen takes it).
-#   Copy the dm folder into the D2R Mobile directory on the Linux machine (see dm/linux/README.md), with the game resources (RomFS/data) as data next to it.
+#   Copy the dm folder into the VorteX Inferno directory on the Linux machine (see dm/linux/README.md), with the game resources (RomFS/data) as data next to it.
 import hashlib, os, shutil, struct, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__)); DM = os.path.dirname(HERE); IOS = os.path.join(DM, 'ios'); GT = os.path.join(DM, 'gfx', 'tools')
-sys.path.insert(0, HERE); from d2rm_pack import ROOT, PY, MODS, say, die, run, step, game_layout, place_xlate, xlate_ready, xlate_prebuilt, read_shell, plat, place_deswizzle   # 共用 iOS 壳工具的执行与跳步框架（含 Windows 换行处理） | the run-and-skip framework shared with the iOS shell tool (including the Windows line-ending handling)
+sys.path.insert(0, HERE); from vortex_pack import ROOT, PY, MODS, say, die, run, step, game_layout, place_xlate, xlate_ready, xlate_prebuilt, read_shell, plat, place_deswizzle   # 共用 iOS 壳工具的执行与跳步框架（含 Windows 换行处理） | the run-and-skip framework shared with the iOS shell tool (including the Windows line-ending handling)
 
 
 # 有预编的着色器翻译工具（--shell 给的壳 zip 里这个平台的那份，或环境变量 DM_XLATE_PREBUILT）就不用 .NET SDK：
@@ -61,7 +61,7 @@ def check_env(game, z=None):
     dotnet = None
     if not xlate_prebuilt(z):
         dotnet = shutil.which('dotnet') or (os.path.expanduser('~/.dotnet/dotnet') if os.path.exists(os.path.expanduser('~/.dotnet/dotnet')) else None)
-        if not dotnet: bad.append('.NET SDK（dotnet）：https://dotnet.microsoft.com/download' + ('' if z else '；或者用 --shell 给出同一发布版的壳 zip（发布页的 D2RMobile-shell-build-input.zip），改用里面预编的翻译工具'))
+        if not dotnet: bad.append('.NET SDK（dotnet）：https://dotnet.microsoft.com/download' + ('' if z else '；或者用 --shell 给出同一发布版的壳 zip（发布页的 VorteX-Inferno-shell-build-input.zip），改用里面预编的翻译工具'))
     # 贴图解排布库：界面素材脚本（romfs_art.py 等）读游戏贴图要用。壳里有这个平台的预编版（Tools/deswizzle/<平台>/）就用它；
     # 没有就由脚本当场用 clang 编（Windows 上 clang 还要 VS 的 C++ 工具，#243），所以在这里先查 clang，免得做到一半才失败
     # Texture deswizzle library: the interface-art scripts (romfs_art.py and others) need it to read the game's textures. The shell's prebuilt copy for this platform
@@ -79,7 +79,7 @@ def check_env(game, z=None):
     for f in ('ExeFS/main', 'ExeFS/sdk', 'RomFS/data/build_manifest.psv'):
         if not os.path.isfile(os.path.join(game, f)): bad.append('游戏文件 %s（在 %s 下没找到）' % (f, game))
     if bad: die('还缺 %d 项：\n  - %s' % (len(bad), '\n  - '.join(bad)))
-    if dotnet and not os.environ.get('DOTNET_ROOT'):   # 翻译工具启动时自己找 .NET 运行时，理由见 d2rm_pack.check_env | the translation tool finds the .NET runtime itself at startup; see d2rm_pack.check_env for why
+    if dotnet and not os.environ.get('DOTNET_ROOT'):   # 翻译工具启动时自己找 .NET 运行时，理由见 vortex_pack.check_env | the translation tool finds the .NET runtime itself at startup; see vortex_pack.check_env for why
         import re
         r = subprocess.run([dotnet, '--list-runtimes'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         m = re.search(r'^Microsoft\.NETCore\.App \S+ \[(.*)[/\\]shared[/\\]Microsoft\.NETCore\.App\]', r.stdout.decode('utf-8', 'replace'), re.M)
@@ -88,9 +88,9 @@ def check_env(game, z=None):
 
 
 # --shell：打开壳 zip，只取顶层 Tools/ 里的预编工具（目前用的是着色器翻译工具），装进手机的东西不从壳里拿。
-# 壳与源码必须是同一个发布版：产物代号对不上就停（与 d2rm_pack.py 同一条规矩），免得用别的版本的翻译工具翻出对不上的着色器。
+# 壳与源码必须是同一个发布版：产物代号对不上就停（与 vortex_pack.py 同一条规矩），免得用别的版本的翻译工具翻出对不上的着色器。
 # --shell: open the shell zip and use only the prebuilt tools in its top-level Tools/ (for now the shader translator); nothing that goes onto the phone comes from the shell.
-# Shell and source must be from the same release: a different product code stops here (the same rule as d2rm_pack.py), so a translator from another release cannot make mismatched shaders.
+# Shell and source must be from the same release: a different product code stops here (the same rule as vortex_pack.py), so a translator from another release cannot make mismatched shaders.
 def open_shell_tools(shell, P):
     if not os.path.isfile(shell): die('没有这个壳文件：%s' % shell)
     z, _, _, info, _ = read_shell(shell)
@@ -157,7 +157,7 @@ def main():
         elif args[0] == '--shell': shell = os.path.abspath(args[1])
         else: break
         args = args[2:]
-    if len(args) != 2 or T not in ('android', 'ohos', 'linux'): sys.exit('用法：d2rm_android.py [--target ohos|linux] [--warm-seed <预热种子>] [--shell <壳 zip>] <游戏文件目录> <输出目录>')
+    if len(args) != 2 or T not in ('android', 'ohos', 'linux'): sys.exit('用法：vortex_android.py [--target ohos|linux] [--warm-seed <预热种子>] [--shell <壳 zip>] <游戏文件目录> <输出目录>')
     seed = warm_seed_load(seed)
     game, dst = (os.path.abspath(x) for x in args)
     for st in (sys.stdout, sys.stderr):
@@ -263,12 +263,12 @@ def main():
             f.write(run([PY, os.path.join(HERE, 'gen_bright_levels.py'), romfs], what='生成 dm_bright_levels.inc'))
         with open(os.path.join(bg, 'PRODUCT'), 'w', encoding='utf-8', newline='\n') as f: f.write(P + '\n')
     size = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(final) for f in fs)
-    if T == 'linux': say('好了：%s（%.0f MB）。把这个 dm 文件夹拷到 Linux 机器的「D2R Mobile」目录里（AppImage 旁边，或 ~/.local/share/d2r-mobile），'
+    if T == 'linux': say('好了：%s（%.0f MB）。把这个 dm 文件夹拷到 Linux 机器的「VorteX Inferno」目录里（AppImage 旁边，或 ~/.local/share/vortex-inferno），'
                          '游戏资源（%s 整个拷过去）叫 data 放在它旁边；AppImage 用 dm/linux/tools/build_appimage.sh --gen %s 构建。这里面有游戏内容，请只自己用'
                          % (final, size / 1048576, os.path.join(romfs, 'data'), os.path.join(dst, 'linux', 'build-gen')))
-    elif T == 'ohos': say('好了：%s（%.0f MB）。在手机上建一个「D2R Mobile」文件夹，把这个 dm 文件夹和游戏资源（%s 整个拷过去，叫 data）并排放进去，'
-                        '打开应用按提示选「D2R Mobile」导入。这里面有游戏内容，请只自己用' % (final, size / 1048576, os.path.join(romfs, 'data')))
-    else: say('好了：%s（%.0f MB）。把这个 android 文件夹整个拷到手机的 Download/S2X/D2R Mobile/ 下（游戏资源放在同一处的 data 文件夹：%s 整个拷过去），'
+    elif T == 'ohos': say('好了：%s（%.0f MB）。在手机上建一个「VorteX Inferno」文件夹，把这个 dm 文件夹和游戏资源（%s 整个拷过去，叫 data）并排放进去，'
+                        '打开应用按提示选「VorteX Inferno」导入。这里面有游戏内容，请只自己用' % (final, size / 1048576, os.path.join(romfs, 'data')))
+    else: say('好了：%s（%.0f MB）。把这个 android 文件夹整个拷到手机的 Download/VorteX Inferno/ 下（游戏资源放在同一处的 data 文件夹：%s 整个拷过去），'
               '打开 App 会自己导入。这里面有游戏内容，请只自己用' % (final, size / 1048576, os.path.join(romfs, 'data')))
 
 

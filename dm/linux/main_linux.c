@@ -1,14 +1,14 @@
 // Linux 入口（DM_LINUX，ARM64 掌机 / 桌面；AppImage 见 dm/linux/README.md）：对应安卓的 jni_android.c + DmActivity.java。
 //   主线程：SDL 窗口与事件（手柄、键盘、触屏、窗口尺寸），宿主线程：Vulkan 初始化后跑 dm_main（客体在它上面跑，同安卓）。
 //   目录（DM_HOME，缺省按下面的顺序找）：
-//     <DM_HOME>/dm/      导入包（d2rm_android.py --target linux 做的 linux/dm：out/ shaders/ overlay/ overlay_variants/ derived.tsv pack_info.txt），可选 env
+//     <DM_HOME>/dm/      导入包（vortex_android.py --target linux 做的 linux/dm：out/ shaders/ overlay/ overlay_variants/ derived.tsv pack_info.txt），可选 env
 //     <DM_HOME>/data/    游戏资源（Switch 版 RomFS/data 整个拷过来：.data 档案与 .build.config）；DM_GAME_DATA 可指到别处
 //     <DM_HOME>/romfs/   宿主建的链接（romfs/data/* → data/*），save/、temp/ 存档与临时文件，boot.log 日志
 //   DM_HOME 缺省：AppImage 旁边的「D2R Mobile」文件夹（便携：和 AppImage 一起放在 SD 卡上）存在就用它，否则 $XDG_DATA_HOME/d2r-mobile（~/.local/share/d2r-mobile）。
 // Linux entry point (DM_LINUX, ARM64 handhelds / desktops; AppImage: see dm/linux/README.md): counterpart of Android's jni_android.c + DmActivity.java.
 //   Main thread: SDL window and events (controllers, keyboard, touch, window size); host thread: Vulkan initialization, then dm_main (the guest runs on it, as on Android).
 //   Directories (DM_HOME, by default found in the order below):
-//     <DM_HOME>/dm/      the import pack (linux/dm made by d2rm_android.py --target linux: out/ shaders/ overlay/ overlay_variants/ derived.tsv pack_info.txt), optional env
+//     <DM_HOME>/dm/      the import pack (linux/dm made by vortex_android.py --target linux: out/ shaders/ overlay/ overlay_variants/ derived.tsv pack_info.txt), optional env
 //     <DM_HOME>/data/    game resources (the Switch release's RomFS/data copied whole: the .data archives and .build.config); DM_GAME_DATA may point elsewhere
 //     <DM_HOME>/romfs/   links made by the host (romfs/data/* -> data/*), save/ and temp/ for saves and temporary files, boot.log for the log
 //   DM_HOME default: a "D2R Mobile" folder next to the AppImage (portable: keep it on the SD card with the AppImage) when it exists, else $XDG_DATA_HOME/d2r-mobile (~/.local/share/d2r-mobile).
@@ -171,7 +171,7 @@ static int check_pack_info(char *why, size_t n) {
         if (!strncmp(line, "PRODUCT=", 8)) strlcpy(prod, line + 8, sizeof prod);
         if (!strncmp(line, "TARGET=", 7)) strlcpy(tgt, line + 7, sizeof tgt); }
     fclose(f);
-    if (strcmp(tgt, "linux")) { snprintf(why, n, "pack_info TARGET=%s (se necesita / needs linux: d2rm_android.py --target linux)", tgt); return -1; }
+    if (strcmp(tgt, "linux")) { snprintf(why, n, "pack_info TARGET=%s (se necesita / needs linux: vortex_android.py --target linux)", tgt); return -1; }
     if (strcmp(prod, DM_PRODUCT_CODE)) { snprintf(why, n, "pack_info PRODUCT=%s, esta AppImage / this AppImage = %s", prod, DM_PRODUCT_CODE); return -1; }
     return 0;
 }
@@ -214,7 +214,7 @@ static int prepare(char *why, size_t wn) {
       if (gl && *gl) { int g = atoi(gl); const char *tag = g == 0 ? "en" : g == 2 ? "es-ES" : g == 10 ? "es-MX" : g == 12 ? "pt" : g == 7 ? "ru" : g == 5 ? "ko" : g == 8 ? "zh" : NULL;
                        if (tag) setenv("DM_LANG", tag, 1); LOG("boot: idioma del juego %d (%s)", g, tag ? tag : "?"); } }
     if (chdir(g_home)) LOG("【红】chdir %s 失败 errno %d", g_home, errno);
-    if (!is_dir(g_runtime)) { snprintf(why, wn, "No está el paquete de importación / Import pack missing:\n%s\n\nCópialo ahí (linux/dm de d2rm_android.py --target linux).\nCopy it there (linux/dm from d2rm_android.py --target linux).", g_runtime); return -3; }
+    if (!is_dir(g_runtime)) { snprintf(why, wn, "No está el paquete de importación / Import pack missing:\n%s\n\nCópialo ahí (linux/dm de vortex_android.py --target linux).\nCopy it there (linux/dm from vortex_android.py --target linux).", g_runtime); return -3; }
     if (check_pack_info(why, wn)) return -11;
     int n = link_romfs(romfs);
     LOG("boot: 资源链接 %d 个文件", n);

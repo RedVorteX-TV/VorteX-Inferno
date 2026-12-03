@@ -2,7 +2,7 @@
 
 English: [2026-11-16-fragment-subgroup-fallback.md](2026-11-16-fragment-subgroup-fallback.md)
 
-[#243](https://github.com/jhaizhou-ops/d2r-mobile/issues/243) 和 [#155](https://github.com/jhaizhou-ops/d2r-mobile/issues/155)：`VkPhysicalDeviceSubgroupProperties::supportedStages` 只有计算阶段的驱动（`NVN caps subgroup ... stages=0x20`）上，游戏在主菜单就中止，报 `Actual subgroup operation unsupported in shader stage`。见于 Adreno 650 的旧驱动（骁龙 865 / 870：Retroid Pocket 5、真我 GT Neo 2；Vulkan 1.1.128）和 Maleoon 910（Pura 70 Ultra、Mate X5）。原因是 @kieusonlam 在 #155 里分析出来的。
+[#243](upstream #243) 和 [#155](upstream #155)：`VkPhysicalDeviceSubgroupProperties::supportedStages` 只有计算阶段的驱动（`NVN caps subgroup ... stages=0x20`）上，游戏在主菜单就中止，报 `Actual subgroup operation unsupported in shader stage`。见于 Adreno 650 的旧驱动（骁龙 865 / 870：Retroid Pocket 5、真我 GT Neo 2；Vulkan 1.1.128）和 Maleoon 910（Pura 70 Ultra、Mate X5）。原因是 @kieusonlam 在 #155 里分析出来的。
 
 ## 着色器里有什么
 
@@ -16,7 +16,7 @@ English: [2026-11-16-fragment-subgroup-fallback.md](2026-11-16-fragment-subgroup
 
 - `xbg_spirv_quad_derivatives(..., relaxed)`：只在片元阶段不支持子组的驱动上用。
   - 结果另有按位用途的调用，以及值的直接来源是浮点运算或浮点读取的调用，也照样按浮点改写。
-  - 值来自 `OpConvertFToS` / `OpConvertFToU` 的调用：转回浮点、取邻居、再转回整数，|v| < 2^24 时精确。D2R 里没有这种，单测覆盖了。
+  - 值来自 `OpConvertFToS` / `OpConvertFToU` 的调用：转回浮点、取邻居、再转回整数，|v| < 2^24 时精确。Diablo II 里没有这种，单测覆盖了。
   - 分叉控制流里的调用和别的来源仍然跳过；主函数里直接的 shuffle 不留 shuffle 回退。
 - `xbg_spirv_strip_subgroup`：去掉入口点调不到的函数、没人读的子组内置输入变量（连同注解和入口点接口里的条目），以及在没有任何子组指令时的 `GroupNonUniform*` 能力声明。不依赖别的库，鸿蒙构建里也有。
 - `quad_rewrite` 在这类驱动上不管 `gfx-quad-derivatives` 怎么设都做这两步；运行时载入在改写之后才查能力，并接受 `DerivativeControl`。

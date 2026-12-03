@@ -536,5 +536,5 @@ void dm_pouch_srv_tick(uint8_t *b, uint64_t G, uint64_t player) {   // 服务端
         static int per = -1; static uint64_t last; if (per < 0) { const char *e = getenv("DM_TEST_NOTICE"); per = e ? atoi(e) : 0; }
         uint64_t dm_guest_frame(void); uint64_t f = dm_guest_frame(); if (per > 0 && f - last >= (uint64_t)per) { last = f; dm_game_notice(b, "TEST NOTICE 0123456789"); LOG("测试 DM_TEST_NOTICE：帧 %llu 发一条系统提示", (unsigned long long)f); } }
 }
-// D2R-Rakanishu (transfiguración / desengarzar) | transmog / unsocket
+// Rakanishu (transfiguración / desengarzar) | transmog / unsocket
 int dm_pouch_holds(uint32_t unit_id) { pthread_mutex_lock(&g_umu); int r = 0; for (int i = 0; i < g_nup; i++) if (!g_up[i].put && g_up[i].nid == unit_id) r = 1; pthread_mutex_unlock(&g_umu); return r; }

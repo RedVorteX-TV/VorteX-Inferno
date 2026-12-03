@@ -241,7 +241,7 @@ uint64_t timing_first=0,timing_last=0,timing_start_ns=0;
 xbg_game_stats timing_before{};
 bool timing_active=false;
 // thread_local reads in a dlopen'ed libdm.so go through the dynamic TLS resolver: every CPU_SCOPE, perf_clock() and detail
-// root paid one on every call, about 0.6% of the D2R camp's game thread in the resolver alone. timing_any counts the
+// root paid one on every call, about 0.6% of the Diablo II camp's game thread in the resolver alone. timing_any counts the
 // TimingRoots that set a timer on any thread; while it is 0 every timing_current is null, so the hot paths skip the
 // thread_local. A/B target tlsgate reads it every time (tls_gate false). img_fast: get_image's inline front path (A/B
 // target imgfast). Both are refreshed once a frame.
@@ -258,11 +258,11 @@ bool native_bc=false;uint64_t native_bc_images=0,decoded_bc_images=0;int64_t ima
 bool no_mutable_images=true;uint64_t mutable_upgrades=0;unsigned mutable_test=0; // mutable_test (marker gfx-mutable-test = N): force the upgrade on every Nth color image when first sampled (test)
 struct Image;void upgrade_mutable(Image &im);
 bool perf_timing=true; // always-on wall-time breakdown for NVN PERF (exclusive deltas)
-// Every scope reads the clock twice (~85k reads per D2R camp frame; ~105 ns each through the vDSO on Adreno 730
+// Every scope reads the clock twice (~85k reads per Diablo II camp frame; ~105 ns each through the vDSO on Adreno 730
 // phones, ~19% of the render thread when every frame was timed, still ~4% at one frame in 8). Time one frame in
 // perf_sample (marker gfx-perf-sample = N; 1 = every frame, 0 = off; else DM_GFX_PERF_SAMPLE, else 32): 32 leaves about
 // two timed frames per 60-frame window. Parts and descriptor lines are averaged over the timed frames. A timed frame still
-// took ~4 ms more of the render thread in the D2R camp on the Redmi K50 Ultra and so missed its vsync: one visible hitch
+// took ~4 ms more of the render thread in the Diablo II camp on the Redmi K50 Ultra and so missed its vsync: one visible hitch
 // every 32 frames. The Android app turns it off (DM_GFX_PERF_SAMPLE=0); measurement runs set the marker.
 unsigned perf_sample=32;bool perf_frame_timed=true;uint64_t perf_timed_frames=0;
 XbgCpuTiming::Counter perf_timing_before[XbgCpuTiming::Count];
@@ -500,7 +500,7 @@ struct EpochState{std::deque<EpochQuery> q;uint64_t base=0,known_upto=0,summed_u
 uint64_t counter_epoch=0;std::map<uint64_t,EpochState> epochs;
 struct PendingReport {uint64_t addr,type,epoch;size_t count;const void *slot;VkQueryPool ts;uint32_t ts_index;uint64_t ts_value;bool ts_known;};
 std::vector<PendingReport> pending_reports;
-// Command-buffer SignalEvent (4 per frame in D2R) completes when the GPU reaches it. Completing all work at the signal stalls
+// Command-buffer SignalEvent (4 per frame in Diablo II) completes when the GPU reaches it. Completing all work at the signal stalls
 // the CPU on the GPU at every signal; marker file gfx-defer-events = '1' instead submits the work so far without waiting and
 // publishes the value when that submission's slot retires (as the Metal backend writes it from a completion handler).
 // '2' does not submit at the signal: the value waits in the slot being recorded and is published when that slot retires,
@@ -514,7 +514,7 @@ std::vector<PendingEvent> pending_events,recording_events;   // recording_events
 int defer_events=0;uint64_t events_deferred=0,event_reads=0;
 struct PendingWriteback {uint64_t addr,bytes;Buffer buffer;const void *slot;};
 std::vector<PendingWriteback> pending_writebacks;
-// Storage writebacks superseded by a newer GPU result (gfx-wb-skip). In the D2R camp five compute outputs, 1.37 MB a frame
+// Storage writebacks superseded by a newer GPU result (gfx-wb-skip). In the Diablo II camp five compute outputs, 1.37 MB a frame
 // (1.25 MB of it a buffer that changes by a few KB), were written back at every retire although nothing read them from guest
 // memory: the next frame's dispatches and draws take them from the pending GPU copy (pending_view), and by the time a slot
 // retires the next frame has recorded a newer writeback of the same ranges. Reading them back took ~1 ms a frame on Adreno
@@ -692,7 +692,7 @@ bool slot_pools_enabled=true,readback_cached=false;
 // Experiment (marker gfx-no-occlusion = '1'): no occlusion queries at all; counter reports then read 0 samples. Measures
 // what the per-draw precise queries cost the GPU (count_samples stays on after the game's first counter reset). A/B
 // target occ does the same in the off half (on the Redmi K50 Ultra bench the GPU then took 1.75 ms a frame more).
-// samples_report_seen: the game has recorded a samples-passed report (D2R never does: its ~8 pending reports a frame are
+// samples_report_seen: the game has recorded a samples-passed report (Diablo II never does: its ~8 pending reports a frame are
 // all timestamps).
 bool heavy_timestamps=false;extern uint64_t pass_fast_hits;   // gfx-heavy-timestamps = '1': timestamp reports end the pass with full barriers, as before
 bool no_occlusion_queries=false,samples_report_seen=false;uint64_t samples_reports=0,samples_reported=0,counter_ops[3]={};extern uint64_t pipeline_fast_hits;extern bool pipe_memo;extern uint64_t pipe_memo_hits,pipe_memo_misses;extern uint64_t snap_front_hits,snap_map_hits,snap_invalidations,snap_invalidated;extern std::atomic<uint64_t> quad_rewrites,warp_rewrites,ldc_folds,temps_forwarded,nan_minmax_swaps,dispatch_guards;namespace vcache{extern bool enabled;extern uint64_t hits,hit_bytes,fills,fill_bytes,refills,volatiles,untracked,flushes;size_t live();VkDeviceSize arena_bytes();}   // counter_ops: resets, timestamp reports, samples reports recorded
@@ -727,7 +727,7 @@ uint64_t depth_idle_passes=0;
 unsigned cur_op=0;uint64_t pass_end_by[64],barrier_by[64];
 // Samples-passed counting: one precise occlusion query per run of counted draws inside a pass (Metal counts per pass,
 // nvn_mtl.m), not one per draw. A run ends with its pass, at a counter reset, and at a report (which ends the pass), so a
-// report still sums exactly the draws since its reset. ~2200 begin/end pairs per D2R camp frame cost the Adreno 730
+// report still sums exactly the draws since its reset. ~2200 begin/end pairs per Diablo II camp frame cost the Adreno 730
 // ~10 ms of GPU time and ~4 ms of CPU. gfx-query-per-draw = '1' restores one query per draw.
 // The run helpers and names are main's (1b5465e); occlusion_batch_enabled is false with gfx-query-per-draw = '1' or a
 // gfx-no-query-batch marker.
@@ -1081,7 +1081,7 @@ Buffer readback_buffer(size_t n,const void *data=nullptr,size_t copy=0){
 // (uniform updates, buffer copies, events, writebacks), which invalidate it.
 // Bump arena for the per-submission snapshot maps' nodes. The maps are dropped wholesale every submission: freeing ~3k nodes
 // one by one with new/delete (scudo's locking) was ~3% of the render thread, and walking the trees to recycle them still
-// ~1% of the D2R camp's on the Redmi K50 Ultra (__tree destroy under snapshot_reset). Nodes are never freed singly now:
+// ~1% of the Diablo II camp's on the Redmi K50 Ultra (__tree destroy under snapshot_reset). Nodes are never freed singly now:
 // snapshot_reset builds both maps empty in place (keys and Buffer are trivially destructible, and the allocator frees
 // nothing) and rewinds the arena. The maps are never destroyed, so no destructor at exit walks the rewound nodes.
 // Graphics thread only (engine mutex).
@@ -1105,7 +1105,7 @@ SnapMap &snapshots=*new SnapMap(),&uniform_snapshots=*new SnapMap();
 void snapshot_maps_reset(){new(&snapshots) SnapMap();new(&uniform_snapshots) SnapMap();snap_arena().rewind();}
 uint64_t snapshot_maxlen=0;
 void desc_memo_reset();
-// Direct-mapped front for the two snapshot maps: most lookups repeat within a submission (~12k of 15k per D2R camp frame).
+// Direct-mapped front for the two snapshot maps: most lookups repeat within a submission (~12k of 15k per Diablo II camp frame).
 // Entries carry snapshot_epoch, which every reset bumps, so a stale entry never matches. Every front entry mirrors a map
 // entry of the same key, so an invalidation clears just the front slots of the map entries it erases; bumping the epoch
 // there (A/B target snapinval) emptied the whole front on every in-stream CPU write, overlapping or not.
@@ -1248,12 +1248,12 @@ extern "C" void xbg_wtrack_prepare(void *addr,size_t len){if(len)wtrack::unprote
 // Texture content checks through the write-protect tracker (nvn_dirty.c), as nvn_mtl.m tex_mtl does on iOS: once a texture
 // has been unchanged for 4 checks its pages are write-protected with the tracker's stamp, and a check then hashes it only if
 // the guest wrote its pages since. The hash checks re-hashed every bound texture on its 16th submission (~0.27 ms of the
-// render thread per D2R fight frame on the Redmi K50 Ultra) and saw a streamed write up to 16 submissions late. Untracked
+// render thread per Diablo II fight frame on the Redmi K50 Ultra) and saw a streamed write up to 16 submissions late. Untracked
 // pools keep them. Marker gfx-tex-dirty = 1 / 0, else DM_GFX_TEX_DIRTY (the Android app sets 1); A/B target texdirty;
 // NVN PERF texdirty: textures that started tracking, checks that hashed after a write, changes found.
 bool tex_dirty=false;uint64_t tex_dirty_tracked=0,tex_dirty_checks=0,tex_dirty_changed=0;
 // Cross-frame copies of vertex and index ranges (marker gfx-vcache = 1 / 0, else DM_GFX_VCACHE, which the Android app sets
-// to 1; A/B target vcache). In the D2R camp 99% of the 6.4 MB of
+// to 1; A/B target vcache). In the Diablo II camp 99% of the 6.4 MB of
 // vertex data and all 1.45 MB of index data a frame copies are the same as the frame before (diagnostic gfx-snap-census).
 // A range is copied once into a persistent arena and reused while the HLE's dirty-page tracker reports no write to its
 // pages since the copy: take the stamp, write-protect the pages, then copy, so any later write faults and is newer than the
@@ -1303,7 +1303,7 @@ Buffer snapshot_slow(uint64_t address,size_t bytes,VkDeviceSize align){
     auto key=std::make_pair(address,uint64_t(bytes));auto it=snapshots.find(key);
     if(it!=snapshots.end()){++perf.snapshot_hits;++snap_map_hits;return it->second;}
     {Buffer view;if(pending_view(address,bytes,align,view)){snapshots.emplace(key,view);snapshot_maxlen=std::max<uint64_t>(snapshot_maxlen,bytes);return view;}}
-    ++perf.snapshot_misses;perf.snapshot_bytes+=bytes;snap_site_req[snap_site<6?snap_site:0]+=bytes;if(snap_site==3){static unsigned logged=0;if(logged<40 && bytes>=65536){++logged;xbg_logf("NVN PERF storage_snapshot addr=%#llx bytes=%zu frame=%llu",(unsigned long long)address,bytes,(unsigned long long)stats.presents.load());}++storage_snap_count;if(timing_now())for(uint64_t pg=address>>12;pg<=(address+bytes-1)>>12;pg++)storage_pages.insert(pg);}   // page union: timed frames only (~4.8k inserts per D2R frame)
+    ++perf.snapshot_misses;perf.snapshot_bytes+=bytes;snap_site_req[snap_site<6?snap_site:0]+=bytes;if(snap_site==3){static unsigned logged=0;if(logged<40 && bytes>=65536){++logged;xbg_logf("NVN PERF storage_snapshot addr=%#llx bytes=%zu frame=%llu",(unsigned long long)address,bytes,(unsigned long long)stats.presents.load());}++storage_snap_count;if(timing_now())for(uint64_t pg=address>>12;pg<=(address+bytes-1)>>12;pg++)storage_pages.insert(pg);}   // page union: timed frames only (~4.8k inserts per Diablo II frame)
     cpu_access(address,bytes,1);   // a pending GPU result that only partly covers the range (or is misaligned for a view) lands first
     if(snap_site==3 && bytes>=wtrack::min_bytes && wtrack::enabled && !ab_off("wtrack")){Buffer t;if(wtrack::snapshot(address,bytes,t)){snapshots.emplace(key,t);snapshot_maxlen=std::max<uint64_t>(snapshot_maxlen,bytes);return t;}}
     if((snap_site==1 || snap_site==2) && vcache::enabled && !ab_off("vcache")){Buffer v;if(vcache::lookup(address,bytes,v)){snapshots.emplace(key,v);snapshot_maxlen=std::max<uint64_t>(snapshot_maxlen,bytes);return v;}}
@@ -1635,7 +1635,7 @@ void resolve_known_reports(){
     for(auto &e:epochs){uint64_t limit=e.second.known_upto;for(auto &r:pending_reports)if(r.epoch==e.first)limit=std::min<uint64_t>(limit,r.count);e.second.prefix(limit);e.second.trim();}
     // A report only ever names the epoch current when it was recorded, so an older epoch that no pending report names is
     // dead (retire skips query refs to erased epochs). With deferred events a report is always pending, so erasing only
-    // when none was pending let the map grow by every counter reset (~13 per D2R frame).
+    // when none was pending let the map grow by every counter reset (~13 per Diablo II frame).
     for(auto it=epochs.begin();it!=epochs.end();){bool used=it->first==counter_epoch;for(auto &r:pending_reports)if(r.epoch==it->first){used=true;break;}
         if(used)++it;else it=epochs.erase(it);}
 }
@@ -1716,7 +1716,7 @@ void forget_framebuffers(Image &im,std::vector<VkFramebuffer> *deferred){
         if(deferred)deferred->push_back(f->second);else vkDestroyFramebuffer(cfg.device,f->second,nullptr);persistent_framebuffers.erase(f);}
     im.fb_keys.clear();
 }
-// Direct-mapped front for images.find (~12k get_image calls per D2R camp frame): erasing from or clearing images bumps
+// Direct-mapped front for images.find (~12k get_image calls per Diablo II camp frame): erasing from or clearing images bumps
 // images_epoch, so a front entry never outlives its Image.
 struct ImgFront{uint64_t serial=0,epoch=0;Image *im=nullptr;};ImgFront img_front[1024];uint64_t images_epoch=1;
 // The Image currently registered for a serial, or null (the same front as get_image).
@@ -1724,7 +1724,7 @@ Image *find_image(uint64_t serial){ImgFront &f=img_front[(serial*0x9E3779B97F4A7
     auto it=images.find(serial);if(it==images.end())return nullptr;f.serial=serial;f.epoch=images_epoch;f.im=it->second.get();return f.im;}
 Image &get_image_slow(const tex_t *t,bool upload);
 Image &get_image_read(const tex_t *t,bool upload);
-// The common case, about 10k times a D2R camp frame: the image is in the front cache, and either nothing is uploaded or it was
+// The common case, about 10k times a Diablo II camp frame: the image is in the front cache, and either nothing is uploaded or it was
 // checked in this submission already, so none of get_image_slow's checks would run. Inline, without the slow path's large
 // frame and timing scope. Provenance logging takes the slow path.
 inline Image &get_image(const tex_t *t,bool upload){
@@ -2056,18 +2056,18 @@ void validate_capabilities(const std::vector<uint32_t> &w,uint32_t stage){
 // Fragment-shader quad-neighbour shuffles rewritten to fine derivatives (xbg_spirv_quad.cpp): on Adreno the shuffles read
 // garbage in helper invocations. The conservative correction skips bit patterns and unproved control/index flows; the
 // translator's SHFL helper calls are rewritten at the call site when they are proven quad swaps of float values in uniform
-// control flow (D2R's form: 271 of its 278 calls). Both module
+// control flow (Diablo II's form: 271 of its 278 calls). Both module
 // loaders apply it, so the warm-up builds the same modules the game binds. Off unless the host asks
 // (DM_GFX_QUAD_DERIVATIVES, which the Android app sets to 1; marker gfx-quad-derivatives = 1 / 0).
 bool quad_derivatives=false;std::atomic<uint64_t> quad_rewrites{0};
 // 片元阶段不支持子组操作的驱动（Adreno 650 旧驱动、Maleoon 910：supportedStages 只有计算阶段，#243 #155）：片元着色器的
 // shuffle 不管 gfx-quad-derivatives 怎么设都改写，用放宽模式，再去掉改写后不用的辅助函数、内置变量和能力声明；不然载入时
-// 的能力检查会中止（D2R：182 个片元着色器各有一个 shuffle 辅助函数）。标记 gfx-no-fragment-subgroups（1）或
+// 的能力检查会中止（Diablo II：182 个片元着色器各有一个 shuffle 辅助函数）。标记 gfx-no-fragment-subgroups（1）或
 // DM_GFX_NO_FRAGMENT_SUBGROUPS=1 在支持的设备上假装不支持，用来测试。
 // Drivers without subgroup operations in the fragment stage (old Adreno 650 drivers, Maleoon 910: supportedStages holds only
 // compute, #243 #155): fragment shuffles are rewritten whatever gfx-quad-derivatives says, in relaxed mode, and the helper
 // functions, built-in variables and capability declarations the rewrite leaves unused are removed; otherwise the capability
-// check aborts at load (D2R: 182 fragment shaders with one shuffle helper each). The marker gfx-no-fragment-subgroups (1) or
+// check aborts at load (Diablo II: 182 fragment shaders with one shuffle helper each). The marker gfx-no-fragment-subgroups (1) or
 // DM_GFX_NO_FRAGMENT_SUBGROUPS=1 pretends a supporting device lacks it, for testing.
 bool fragment_subgroups=true;
 void quad_rewrite(std::vector<uint32_t> &words,uint32_t stage,const char *key,const char *loader){
@@ -2281,7 +2281,7 @@ extern "C" int xbg_device_integer(int p,int *out){
 namespace {
 struct PipelineEntry {VkPipeline pipeline;uint64_t last_used;};
 std::map<std::string,PipelineEntry> pipeline_objects;
-// First-level lookup (D2R camp: 2198 per frame, ~7% of the render thread with the launch-stable key): a process-local key
+// First-level lookup (Diablo II camp: 2198 per frame, ~7% of the render thread with the launch-stable key): a process-local key
 // that names the layout and render-pass definitions by their cached, immutable entries instead of copying their words in.
 // Only a miss builds the full key (warm-up list, pipeline_objects). Cleared with the pipeline, layout and render-pass
 // caches; an evicted pipeline is dropped from it.
@@ -2943,7 +2943,7 @@ void memo_check_epoch(){unsigned si=slot_index;if(memo_slot_epoch[si]!=memo_epoc
 void desc_memo_reset(){img_cache.clear();
     if(!xmemo_enabled){memo_unpin_all(slot_index);return;}
     // Sweep only when the slot holds frame-local entries: walking its ~600-800 persistent entries every submission to find
-    // none was ~1% of the D2R camp's render thread on the Redmi K50 Ultra.
+    // none was ~1% of the Diablo II camp's render thread on the Redmi K50 Ultra.
     if(!desc_memo_local[slot_index])return;
     auto &m=desc_memo_slot[slot_index];for(auto it=m.begin();it!=m.end();){if(it->second.persistent)++it;else it=m.erase(it);}desc_memo_local[slot_index]=0;++memo_mod_gen;}
 Buffer &support_block(){size_t n=1392;auto k=std::make_pair(state.viewport.width,state.viewport.height);
@@ -2953,7 +2953,7 @@ Buffer &driver_block(unsigned ns,unsigned bank){uint64_t gen=bank?tex_gen[ns]:bu
     DriverCache &dc=driver_cache[ns][bank];if(dc.slot!=slot_serial || dc.gen!=gen || !dc.slot){Buffer s=stream_buffer(0x1000);fill_driver(static_cast<uint8_t*>(s.mapped),ns,bank?2:0);s.flush();dc.gen=gen;dc.slot=slot_serial;dc.buffer=s;}
     return dc.buffer;}
 // Uniform texel buffers held in resident per-slot copies, so descriptor sets that bind them can be memoized across frames
-// (D2R camp: 558 of 2188 draws per frame bind one and were rebuilt every time, ~21 us each against ~2.5 us for a memo hit).
+// (Diablo II camp: 558 of 2188 draws per frame bind one and were rebuilt every time, ~21 us each against ~2.5 us for a memo hit).
 // A copy belongs to one slot (refreshed only while that slot records, after its previous submission retired) and is
 // refreshed from guest memory when its content hash changes, before its first read in a frame; content that changes again
 // within the frame falls back to the per-frame snapshot. A memo entry checks the copy's generation, so an evicted and
@@ -3056,7 +3056,7 @@ void descriptors(Descriptors &out,Commands &commands,bool compute){
                 // 每个缓存项均核注册版本（包括 view）和存活图像；仅重建失效项。
                 // Every cached entry checks registration revision (including view) and live image identity.
                 // Repeated only when memo_check_gen moved since this entry's last pass: re-reading every record was ~12% of
-                // descriptors() in the D2R camp (a scattered load per image per draw), and in play no registration changes.
+                // descriptors() in the Diablo II camp (a scattered load per image per draw), and in play no registration changes.
                 // A/B target hitgen repeats them on every hit, as before.
                 if(same && (m.checked_gen!=memo_check_gen || ab_off("hitgen"))){
                     for(size_t k=0;k<m.images.size();k++){const auto &cached=m.images[k];const tex_t *t=cached.first;
@@ -3265,7 +3265,7 @@ struct Pass {
 };
 // Draws inside the open pass with unchanged render-target state get the same Pass: non-draw ops end the pass, so nothing
 // else touched its attachments since. Only the attachments' write marks are refreshed (as prepare_attachment does).
-// Reset with every submission and image upgrade. create_pass ran in full for each of ~2200 draws per D2R camp frame.
+// Reset with every submission and image upgrade. create_pass ran in full for each of ~2200 draws per Diablo II camp frame.
 struct LastPass{decltype(state.rt) rt;Pass pass;bool valid=false;} last_pass;uint64_t pass_fast_hits=0;
 void last_pass_reset(){last_pass.valid=false;}
 // 保留零值计数用于与旧版本日志比较；任意 guest draw 不再丢弃附件内容。
@@ -3450,7 +3450,7 @@ bool first_draw_covers(const Pass &p,int prim,int first,int count,const p_draw_i
 // gfx-async-pipelines: may this draw be skipped while its pipeline builds? Only when losing it for a few frames loses a
 // translucent effect: every written color target blends with the destination (a destination factor other than ZERO, so
 // a ONE / ZERO "blend" that overwrites is not one), no depth or stencil write, no storage buffer or image writes in any
-// stage, no capture running, and no samples counted once the game has recorded a samples-passed report. D2R counts samples
+// stage, no capture running, and no samples counted once the game has recorded a samples-passed report. Diablo II counts samples
 // for every draw after its first counter reset but never reports them, so counting alone excluded every draw (fc46144).
 bool async_skippable(const std::vector<VkPipelineColorBlendAttachmentState> &att,const VkPipelineDepthStencilStateCreateInfo &ds){
     if(!warm::async_on || (state.count_samples && samples_report_seen) || capture.active || ds.depthWriteEnable)return false;
@@ -4165,7 +4165,7 @@ void execute(const uint8_t *pc,unsigned depth,uint64_t &budget){
         case OP_DRAW_IDX:{auto a=payload<p_draw_idx>(p,n);draw(a.prim,0,a.count,&a);break;}
         case OP_DISPATCH:dispatch(payload<p_dispatch>(p,n));break;
         // Commands ends the open pass and records a full barrier. The explicit barrier and finish() recorded the same barrier
-        // twice more with no command between them (3 per game barrier, ~130 per D2R fight frame), which Vulkan treats as one.
+        // twice more with no command between them (3 per game barrier, ~130 per Diablo II fight frame), which Vulkan treats as one.
         // A/B target barrier3 records all three again.
         case OP_BARRIER:{Commands c;if(ab_off("barrier3")){VkMemoryBarrier b{VK_STRUCTURE_TYPE_MEMORY_BARRIER};b.srcAccessMask=VK_ACCESS_MEMORY_WRITE_BIT;b.dstAccessMask=VK_ACCESS_MEMORY_READ_BIT|VK_ACCESS_MEMORY_WRITE_BIT;vkCmdPipelineBarrier(c.command,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,0,1,&b,0,nullptr,0,nullptr);c.finish();}break;}
         case OP_SET_TEX_POOL:{auto a=payload<p_set_pool>(p,n);need(a.pool,"Null texture pool");state.texture_pool=*a.pool;break;}
@@ -4196,7 +4196,7 @@ void execute(const uint8_t *pc,unsigned depth,uint64_t &budget){
             PendingReport r{addr,type,counter_epoch,epochs[counter_epoch].size(),nullptr,VK_NULL_HANDLE,0,0,false};
             if(type==NVN_COUNTER_TYPE_TIMESTAMP && !heavy_timestamps && !ab_off("timestamps")){
                 // A bottom-of-pipe timestamp already waits for all earlier work and may be written inside a render pass: no pass
-                // end and no full barriers, so a timestamp report no longer splits a pass on a tiling GPU (4 per D2R frame).
+                // end and no full barriers, so a timestamp report no longer splits a pass on a tiling GPU (4 per Diablo II frame).
                 // Samples reports keep the pass end below: it closes the occlusion run they sum.
                 timestamp_query(r.ts,r.ts_index,r.slot);   // a new pool is reset outside the pass first
                 Slot &ts=recording_slot();++ts.ops;++perf.ops;vkCmdWriteTimestamp(ts.cmd,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,r.ts,r.ts_index);}
@@ -4459,10 +4459,10 @@ extern "C" int xbg_legacy_wait(uint64_t fence,uint64_t timeout){
     // 新路径的唯一总预算含初锁、重锁与四轮后的回退；旧路径保留原时限语义。
     // One new-path budget includes initial lock, relock and the post-four-round fallback; preserve the old path's timeout semantics.
     const xbg_completion::Deadline deadline(completion_path?timeout:UINT64_MAX);
-    // 只等覆盖 fence 的那一批（同 wait_fence / d2r-harmonyos），且等 GPU 时不持引擎锁：游戏每帧都等刚交的那一帧，旧写法先强交、再等全部在途命令，
+    // 只等覆盖 fence 的那一批（同 wait_fence / HarmonyOS port），且等 GPU 时不持引擎锁：游戏每帧都等刚交的那一帧，旧写法先强交、再等全部在途命令，
     // 全程攥着引擎锁，翻译线程的出图每帧被堵约 16 ms。轮询（timeout 0）只 try_lock，翻译线程正持锁就当没完成，不排队。按提交顺序退槽（写回不越序）。
     // 标记 gfx-legacy-waitall=1 / 0 选旧 / 新写法；非鸿蒙缺省旧写法（与原来逐条相同）。
-    // Wait only for the batch covering `fence` (as wait_fence / d2r-harmonyos), without holding the engine lock while the GPU works: the game waits every frame for the frame it just
+    // Wait only for the batch covering `fence` (as wait_fence / HarmonyOS port), without holding the engine lock while the GPU works: the game waits every frame for the frame it just
     // submitted; the old code force-submitted, waited for all in-flight work and held the engine lock throughout, blocking translation's present ~16 ms per frame. A poll (timeout 0)
     // only try_locks: if translation holds the lock it reports not done instead of queueing. Slots retire in submission order (writebacks stay ordered). Marker gfx-legacy-waitall=1 / 0 picks the old / new code; off HarmonyOS the old code (unchanged) is the default.
     std::unique_lock<std::recursive_mutex> lock(mutex,std::defer_lock);

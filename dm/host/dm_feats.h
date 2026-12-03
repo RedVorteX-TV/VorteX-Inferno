@@ -1,4 +1,4 @@
-// Mínimo de los logros de D2R-Rakanishu que usa la transfiguración (dm_looks_store.c): este port no trae los logros,
+// Mínimo de los logros de Rakanishu que usa la transfiguración (dm_looks_store.c): este port no trae los logros,
 // así que contar transfiguraciones / tintes no hace nada | Minimal achievements API used by transmog; this port has no achievements
 #pragma once
 #include <stdint.h>

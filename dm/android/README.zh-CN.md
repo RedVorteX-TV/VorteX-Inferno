@@ -16,15 +16,15 @@ English: [README.md](README.md)
 
 ## 玩家怎么装
 
-发布页的 `D2RMobile-android.apk` 不含任何游戏内容（由 `dm/android/tools/shell_apk.sh` 出：三张从游戏文件生成的表换成替身，运行时读导入的 `derived.tsv`，做法同 iOS 壳）。游戏内容用你自己的游戏文件在电脑上做：
+发布页的 `VorteX-Inferno-android.apk` 不含任何游戏内容（由 `dm/android/tools/shell_apk.sh` 出：三张从游戏文件生成的表换成替身，运行时读导入的 `derived.tsv`，做法同 iOS 壳）。游戏内容用你自己的游戏文件在电脑上做：
 
 ```sh
-python3 dm/tools/d2rm_android.py <Switch 版 3.4.95035 的 Update 目录> <输出目录>
+python3 dm/tools/vortex_android.py <Switch 版 3.4.95035 的 Update 目录> <输出目录>
 ```
 
-它改写游戏程序（安卓目标）、把全部着色器翻成 Vulkan 包、生成触屏覆盖层与几张数据表，写出 `<输出目录>/android/`。需要的工具见脚本开头（Python 包、.NET SDK、Vulkan SDK 里的 `spirv-opt` / `spirv-val` / `glslc`），缺什么它会逐项报。Windows 和 Apple 芯片的 Mac 上加 `--shell <同一版本的 D2RMobile-shell-build-input.zip>` 就用壳里预编的着色器翻译工具和贴图库，不用装 .NET SDK 和 clang。
+它改写游戏程序（安卓目标）、把全部着色器翻成 Vulkan 包、生成触屏覆盖层与几张数据表，写出 `<输出目录>/android/`。需要的工具见脚本开头（Python 包、.NET SDK、Vulkan SDK 里的 `spirv-opt` / `spirv-val` / `glslc`），缺什么它会逐项报。Windows 和 Apple 芯片的 Mac 上加 `--shell <同一版本的 VorteX-Inferno-shell-build-input.zip>` 就用壳里预编的着色器翻译工具和贴图库，不用装 .NET SDK 和 clang。
 
-把这个 `android` 文件夹整个拷到手机的 `Download/S2X/D2R Mobile/` 下，游戏资源（`RomFS/data` 整个目录）拷成同一处的 `data`。打开 App：发现新的导入包就拷进内部目录 `files/dm/`（显示进度，第一次一两分钟），然后启动。导入包要与 App 同一版本（`pack_info.txt` 里的产物代号与 App 编入的相同），不同时 App 会说明。导入完，手机上的 `android` 文件夹可以删掉；导入包里有游戏内容，只给自己用。
+把这个 `android` 文件夹整个拷到手机的 `Download/VorteX Inferno/` 下，游戏资源（`RomFS/data` 整个目录）拷成同一处的 `data`。打开 App：发现新的导入包就拷进内部目录 `files/dm/`（显示进度，第一次一两分钟），然后启动。导入包要与 App 同一版本（`pack_info.txt` 里的产物代号与 App 编入的相同），不同时 App 会说明。导入完，手机上的 `android` 文件夹可以删掉；导入包里有游戏内容，只给自己用。
 
 ## 本地构建
 
@@ -60,7 +60,7 @@ APK 和 Git 仓库均不含游戏程序、着色器、游戏美术或存档。�
 | 应用内部 `files/dm/overlay/` | 必需 CASC 触摸覆盖层，含 `overlay.manifest`，由匹配源码及用户资源生成 |
 | 应用内部 `files/dm/overlay/touchart/`、`files/dm/overlay/hud_v4_ui/` | 由 `stage_touch_assets.py` 放入的技能图集及其银色剪影、地图图标、圆框、底栏素材，以及技能钮底座（仓库的 `dm/ios/Sources/ControlArt/dm_mobile_socket.png`）。触屏控件与 iOS 同一套画法（`dm/ios/Sources/DmTouchControlArt.h`、`DmTouchOverlay.m`），摇杆用代码画 |
 | 应用内部 `files/dm/overlay_variants/` | 可选：走覆盖层的自定义开关（目前只有「物品注释与旧译名」）每种组合一份完整覆盖层，各带 `overlay.manifest`；App 启动时把与开关相符的那份叠在 `overlay/` 前面 |
-| 共享 `Download/S2X/D2R Mobile/data/` | 用户资源档案及 `.build.config`，需要安卓“所有文件访问”授权；没有这个目录、而早先的 `Download/data/` 在时，App 沿用 `Download/data/` |
+| 共享 `Download/VorteX Inferno/data/` | 用户资源档案及 `.build.config`，需要安卓“所有文件访问”授权；没有这个目录、而早先的 `Download/data/` 在时，App 沿用 `Download/data/` |
 | 应用内部 `files/dm/derived.tsv`、`files/dm/pack_info.txt` | 从游戏文件生成的数据表（不含游戏内容的发布包启动时读）；导入包的产物代号与生成时刻 |
 | 应用内部 `files/save/` | 存档，升级时必须保留 |
 | 应用内部 `files/temp/`、`files/dm/boot.log` | 临时文件及追加写入的启动日志 |
@@ -76,7 +76,7 @@ APK 和 Git 仓库均不含游戏程序、着色器、游戏美术或存档。�
 - **6,927 个是游戏自己着色器的翻译。** 它们出自游戏文件，所以不进 Git、PR 和 APK。`dm/gfx/tools/dmsh_vk.py` 从头做出它们：用 `dm/gfx/tools/dmsh_xlate` 翻成面向 Vulkan 的 SPIR-V，绑定号改成单描述符集的编号（原号 × 6 + 阶段号）、补上「未定格式」存储图像读写的能力、裁掉多余能力，导出 `<键>.vk.json`，再用 `pack_game_shaders.py` 的打包函数写成包。做出的 6,927 个包与 biglawine 鸿蒙着色器流程做出的测试包逐字节相同（`dmsh_vk.py --compare <参考目录> <输出目录>`）。
 - **4 个是 main 程序本体内嵌的查询核**（`q_val0`、`q_val8`、`q_dlt0`、`q_dlt8`；Mac 与 iOS 用 `dm/gfx/nvn/nvn_builtin.h` 里的 MSL 版）。它们是手写的，能从源码做：`python3 dm/gfx/tools/pack_builtin_queries.py --output <新目录>` 用 `glslc`（NDK 的 `shader-tools/` 下就有）编译 `dm/gfx/vulkan/kernels/builtin_queries.comp`，写出这 4 个文件。
 
-一套包还可以附带 `vk-pipeline-list.seed`。首次启动、还没有 `files/dm/vk-pipeline-list.bin` 时，引擎在启动期间编好种子里列出的管线，种子覆盖的地方第一次去就不会因为现编管线而卡。`dm/android/tools/merge_warm_lists.py` 把几台设备的 `files/dm/vk-pipeline-list.bin` 合成一个种子。种子只能和录它时的那套包一起用，所以随包发放：`dm/tools/d2rm_android.py --warm-seed <文件>` 把它放进导入包（在耗时的步骤之前先核种子），并记在 `pack_info.txt` 的 `WARM_SEED=` 一行。种子放在仓库外。种子只对首次启动有用：手机上已经有 `files/dm/vk-pipeline-list.bin` 的，重新导入后仍用自己的清单。工具的检查随 `make -C dm/host/tests run` 跑（也可以 `python3 dm/tools/tests/test_warm_seed.py`）。实测见 `docs/android-notes/2026-10-22-first-play-stutter.zh-CN.md`。
+一套包还可以附带 `vk-pipeline-list.seed`。首次启动、还没有 `files/dm/vk-pipeline-list.bin` 时，引擎在启动期间编好种子里列出的管线，种子覆盖的地方第一次去就不会因为现编管线而卡。`dm/android/tools/merge_warm_lists.py` 把几台设备的 `files/dm/vk-pipeline-list.bin` 合成一个种子。种子只能和录它时的那套包一起用，所以随包发放：`dm/tools/vortex_android.py --warm-seed <文件>` 把它放进导入包（在耗时的步骤之前先核种子），并记在 `pack_info.txt` 的 `WARM_SEED=` 一行。种子放在仓库外。种子只对首次启动有用：手机上已经有 `files/dm/vk-pipeline-list.bin` 的，重新导入后仍用自己的清单。工具的检查随 `make -C dm/host/tests run` 跑（也可以 `python3 dm/tools/tests/test_warm_seed.py`）。实测见 `docs/android-notes/2026-10-22-first-play-stutter.zh-CN.md`。
 
 ## 比 16:9 窄的屏幕（折叠屏内屏）
 
@@ -104,18 +104,18 @@ APK 和 Git 仓库均不含游戏程序、着色器、游戏美术或存档。�
 
 ```sh
 javac -encoding UTF-8 -d /tmp/dm-input-tests \
-  dm/android/app/src/main/java/com/xiaoboluo/d2r/TextInputRules.java \
+  dm/android/app/src/main/java/tv/redvortex/inferno/TextInputRules.java \
   dm/android/tests/TextInputRulesTest.java
-java -cp /tmp/dm-input-tests com.xiaoboluo.d2r.TextInputRulesTest
+java -cp /tmp/dm-input-tests tv.redvortex.inferno.TextInputRulesTest
 ```
 
 存档导出 / 导入（`SaveTransfer.java`，见 `docs/ANDROID.zh-CN.md`「备份与搬存档」）同样只在临时目录里测：
 
 ```sh
 javac -encoding UTF-8 -d /tmp/dm-save-tests \
-  dm/android/app/src/main/java/com/xiaoboluo/d2r/SaveTransfer.java \
+  dm/android/app/src/main/java/tv/redvortex/inferno/SaveTransfer.java \
   dm/android/tests/SaveTransferTest.java
-java -cp /tmp/dm-save-tests com.xiaoboluo.d2r.SaveTransferTest
+java -cp /tmp/dm-save-tests tv.redvortex.inferno.SaveTransferTest
 ```
 
 真机验收须分别记录安装、真实 GPU 出图/帧率、建角、进局、移动停止、NPC 交互、背包/技能、声音、后台恢复及保存重进。无窗口宿主帧率不等于渲染帧率。本后端尚未接入 Metal GPU 计时及实际扫描显示时间，缺失读数不能当作零耗时。

@@ -1,6 +1,6 @@
 # 越肩 / 第一人称镜头（实验）
 
-English: [over-the-shoulder-camera.md](over-the-shoulder-camera.md) · 排好版的 PDF：[over-the-shoulder-camera.zh-CN.pdf](over-the-shoulder-camera.zh-CN.pdf)
+English: [over-the-shoulder-camera.md](over-the-shoulder-camera.md)
 
 把等距俯视的游戏，在图形翻译层改成射击游戏那种越肩追随视角。缺省关。iOS / Mac（Metal 后端）与安卓（Vulkan 后端）都有；鸿蒙与安卓共用 Vulkan 这份代码，还没在鸿蒙真机上跑过。
 

@@ -8,11 +8,11 @@
 | --- | --- |
 | [biglawine/xbl-android](https://github.com/biglawine/xbl-android) | Our private Android development repository and daily collaboration entry point |
 | [biglawine/xbl-harmony](https://github.com/biglawine/xbl-harmony) | Our private HarmonyOS development repository, with separate ownership and access |
-| [jhaizhou-ops/d2r-mobile](https://github.com/jhaizhou-ops/d2r-mobile) | The upstream project; we contribute Android and HarmonyOS changes through PRs reviewed and merged by its maintainers |
+| [jhaizhou-ops](https://github.com/jhaizhou-ops) | The upstream project; we contribute Android and HarmonyOS changes through PRs reviewed and merged by its maintainers |
 
-This repository preserves d2r-mobile history and its MIT license. The integrated upstream baseline is `17845634d71341cca1debf43ad79ac25c6a3a97a`. The older HarmonyOS repository derives from xbl-ios; its production sources remain separate and are not overwritten by automatic synchronization.
+This repository preserves the upstream history and its MIT license. The integrated upstream baseline is `17845634d71341cca1debf43ad79ac25c6a3a97a`. The older HarmonyOS repository derives from xbl-ios; its production sources remain separate and are not overwritten by automatic synchronization.
 
-The existing public fork `biglawine/d2r-mobile` is an upstream PR transport, not another product development line. This private repository is not a GitHub fork. Put reviewed commits on a topic branch in that fork when contributing upstream; do not mirror the private repository or push directly to upstream main. HarmonyOS draft PR [#62](https://github.com/jhaizhou-ops/d2r-mobile/pull/62) is open and unmerged. There is no Android upstream PR yet.
+The existing public fork `biglawine` is an upstream PR transport, not another product development line. This private repository is not a GitHub fork. Put reviewed commits on a topic branch in that fork when contributing upstream; do not mirror the private repository or push directly to upstream main. HarmonyOS draft PR [#62](upstream #62) is open and unmerged. There is no Android upstream PR yet.
 
 ## Getting started
 
@@ -22,7 +22,7 @@ The existing public fork `biglawine/d2r-mobile` is an upstream PR transport, not
 4. Open a PR in this repository with the source commit, build version, device, actual test time, results, and unverified scope. Development commits may contain explicitly identified unfinished features; they do not establish playability acceptance.
 5. Prepare independently validated fixes as upstream PRs, following bilingual comments, localization, resource exclusions, and regression requirements. Compare upstream updates before merging; do not reset/clean or force-push over development work.
 
-Recommended remotes: `origin` for this repository, read-only `upstream` for jhaizhou-ops/d2r-mobile, and `fork` for the public contribution fork. Set `remote.pushDefault=origin` and an unusable upstream push URL to prevent accidental upstream pushes.
+Recommended remotes: `origin` for this repository, read-only `upstream` for jhaizhou-ops, and `fork` for the public contribution fork. Set `remote.pushDefault=origin` and an unusable upstream push URL to prevent accidental upstream pushes.
 
 ## Source layout
 
@@ -48,6 +48,6 @@ Development build `0.1.7-dev / code8` was installed at 08:56 on vivo X200 Ultra 
 
 Remaining priorities: GPU main-pass cost, outdoor FPS and sustained graphics regression; complete NPC/combat/skills/inventory interaction; repeated lifecycle and cold-start save recovery; iOS touch details and a general import UI. Two shader SSA candidates did not establish stable gains in an original→candidate→original comparison; original shaders remain on the device.
 
-Update 10-22: general import is done -- the release APK contains no game content; players make an import pack on a computer with `dm/tools/d2rm_android.py` from their own game files, and the App imports it with a progress screen when opened. The shader export step (`dm/gfx/tools/dmsh_vk.py`) makes all 6,927 game shader bundles byte-for-byte identical to the tested set. Touch drawing and panel states now match iOS (skill icons, button sockets, joystick, no virtual pad buttons over panels). Remaining iOS touch details: the empty-skill-slot menu, the stat-point overlay and the item image that follows the finger in a shop.
+Update 10-22: general import is done -- the release APK contains no game content; players make an import pack on a computer with `dm/tools/vortex_android.py` from their own game files, and the App imports it with a progress screen when opened. The shader export step (`dm/gfx/tools/dmsh_vk.py`) makes all 6,927 game shader bundles byte-for-byte identical to the tested set. Touch drawing and panel states now match iOS (skill icons, button sockets, joystick, no virtual pad buttons over panels). Remaining iOS touch details: the empty-skill-slot menu, the stat-point overlay and the item image that follows the finger in a shop.
 
 Raw logs, screenshots, private resources, save backups, and APKs remain in the maintainer's local `artifacts/android-20261016` evidence directory and are not uploaded with source. Reviewed evidence summaries can be committed; access to raw material is managed separately. Automated follow-up remains paused, and old agents are not automatically resumed. Preserve device data and saves, and retain signing identity for upgrades.

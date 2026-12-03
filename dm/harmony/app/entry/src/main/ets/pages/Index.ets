@@ -60,7 +60,7 @@ struct Index {
       // -2 没有游戏数据，-3 没有执行映像，-4 没有着色器，-5 缺 build.config，-9/-10 overlay 缺或不符，-11 导入包与应用不配套，-12 衍生表没读全：都可以用「导入游戏资源」补齐
       // -2 no game data, -3 no execution images, -4 no shaders, -5 missing build.config, -9/-10 overlay missing or mismatched, -11 import pack does not match the app, -12 derived tables incomplete: all fixed by importing resources
       this.canImport = [-2, -3, -4, -5, -9, -10, -11, -12].indexOf(rc) >= 0;
-      this.error = `${(this.t('dmAndroidStartFailed') || '启动失败（%d）').replace('%d', String(rc))}${!this.canImport ? '' : (rc === -10 || rc === -11) ? (this.lang.startsWith('zh') ? '\n导入包与这版应用不配套：请用与这版应用同一版本的工具重新生成 dm 文件夹，再点下面的按钮导入' : '\nThe import pack does not match this version of the app: regenerate the dm folder with the tools of the same version, then import it with the button below') : rc === -12 ? (this.lang.startsWith('zh') ? '\n导入包缺少 derived.tsv 或内容不全：请用这版工具重新生成 dm 文件夹，再点下面的按钮导入' : '\nThe import pack lacks a complete derived.tsv: regenerate the dm folder with this version of the tools, then import it with the button below') : [-2, -5].indexOf(rc) >= 0 ? '\n缺少游戏数据：请把游戏的 data 文件夹放进手机上一个文件夹（例如「D2R Mobile」）里，再点下面的按钮选中那个文件夹' : '\n缺少运行组件：这个版本没有内置组件，请把 dm 文件夹（out、shaders、overlay、ui-art）和 data 放进同一个文件夹，再点下面的按钮选中它'}
+      this.error = `${(this.t('dmAndroidStartFailed') || '启动失败（%d）').replace('%d', String(rc))}${!this.canImport ? '' : (rc === -10 || rc === -11) ? (this.lang.startsWith('zh') ? '\n导入包与这版应用不配套：请用与这版应用同一版本的工具重新生成 dm 文件夹，再点下面的按钮导入' : '\nThe import pack does not match this version of the app: regenerate the dm folder with the tools of the same version, then import it with the button below') : rc === -12 ? (this.lang.startsWith('zh') ? '\n导入包缺少 derived.tsv 或内容不全：请用这版工具重新生成 dm 文件夹，再点下面的按钮导入' : '\nThe import pack lacks a complete derived.tsv: regenerate the dm folder with this version of the tools, then import it with the button below') : [-2, -5].indexOf(rc) >= 0 ? '\n缺少游戏数据：请把游戏的 data 文件夹放进手机上一个文件夹（例如「VorteX Inferno」）里，再点下面的按钮选中那个文件夹' : '\n缺少运行组件：这个版本没有内置组件，请把 dm 文件夹（out、shaders、overlay、ui-art）和 data 放进同一个文件夹，再点下面的按钮选中它'}
 可执行内存自检 / exec self-test: ${dm.execProbe()}`;
     }
   }
@@ -99,9 +99,9 @@ struct Index {
     } catch (e) { hilog.error(0xD2E0, 'XblPack', 'pack unpack failed: %{public}s', JSON.stringify(e)); }
     this.importing = '';
   }
-  // 导入游戏资源：选手机上的「D2R Mobile」文件夹（里面 data/ = 游戏数据，dm/ = 电脑上生成的运行包：out、shaders、overlay、ui-art），
+  // 导入游戏资源：选手机上的「VorteX Inferno」文件夹（里面 data/ = 游戏数据，dm/ = 电脑上生成的运行包：out、shaders、overlay、ui-art），
   // 拷进本应用：data → files/romfs/data，dm/* → files/dm/*。拷完重新启动。不删源文件夹。
-  // Import game resources: pick the "D2R Mobile" folder on the phone (data/ = game data, dm/ = runtime pack generated on the PC: out, shaders, overlay, ui-art),
+  // Import game resources: pick the "VorteX Inferno" folder on the phone (data/ = game data, dm/ = runtime pack generated on the PC: out, shaders, overlay, ui-art),
   // copied into this app: data → files/romfs/data, dm/* → files/dm/*. Restart when done. The source folder is not deleted.
   private async importResources(): Promise<void> {
     try {
@@ -142,7 +142,7 @@ struct Index {
         copied++;
       }
       if (failed.length) { this.importing = `导入没有完成（${failed.join('、')}），请检查手机存储空间后重新导入`; return; }
-      if (!copied) { this.importing = '这个文件夹里没有 data 或 dm，请选中「装着它们的那个文件夹」（例如「D2R Mobile」）'; return; }
+      if (!copied) { this.importing = '这个文件夹里没有 data 或 dm，请选中「装着它们的那个文件夹」（例如「VorteX Inferno」）'; return; }
       this.importing = '导入完成，正在启动…'; this.error = ''; this.canImport = false;
       this.boot(); this.importing = '';
     } catch (e) { this.importing = `导入失败：${JSON.stringify(e)}`; }

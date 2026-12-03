@@ -50,7 +50,7 @@ static void keys_free(uint8_t *b, size_t n) {
     free(b);
 }
 
-JNIEXPORT jstring JNICALL Java_com_xiaoboluo_d2r_PackReader_nativeProbe(JNIEnv *env, jclass cls, jint fd, jlong length, jbyteArray keys, jstring contract) {
+JNIEXPORT jstring JNICALL Java_tv_redvortex_inferno_PackReader_nativeProbe(JNIEnv *env, jclass cls, jint fd, jlong length, jbyteArray keys, jstring contract) {
     (void)cls;
     pb_error e = {{0}, {0}};
     pb_contract own;
@@ -73,7 +73,7 @@ JNIEXPORT jstring JNICALL Java_com_xiaoboluo_d2r_PackReader_nativeProbe(JNIEnv *
     return (*env)->NewStringUTF(env, out);
 }
 
-JNIEXPORT jstring JNICALL Java_com_xiaoboluo_d2r_PackReader_nativeUnits(JNIEnv *env, jclass cls, jstring contract) {
+JNIEXPORT jstring JNICALL Java_tv_redvortex_inferno_PackReader_nativeUnits(JNIEnv *env, jclass cls, jstring contract) {
     (void)cls;
     pb_error e = {{0}, {0}};
     pb_contract own;
@@ -94,7 +94,7 @@ JNIEXPORT jstring JNICALL Java_com_xiaoboluo_d2r_PackReader_nativeUnits(JNIEnv *
     return s;
 }
 
-JNIEXPORT jlong JNICALL Java_com_xiaoboluo_d2r_PackReader_nativeOpen(JNIEnv *env, jclass cls, jint base_fd, jint update_fd, jbyteArray keys,
+JNIEXPORT jlong JNICALL Java_tv_redvortex_inferno_PackReader_nativeOpen(JNIEnv *env, jclass cls, jint base_fd, jint update_fd, jbyteArray keys,
                                                                       jstring contract, jobjectArray error) {
     (void)cls;
     pb_error e = {{0}, {0}};
@@ -137,7 +137,7 @@ static void on_progress(void *ctx, uint64_t bytes, const char *file) {
     if ((*env)->ExceptionCheck(env)) pb_cancel(s->r);
 }
 
-JNIEXPORT jstring JNICALL Java_com_xiaoboluo_d2r_PackReader_nativeExtract(JNIEnv *env, jclass cls, jlong handle, jstring unit, jstring exefs_dir,
+JNIEXPORT jstring JNICALL Java_tv_redvortex_inferno_PackReader_nativeExtract(JNIEnv *env, jclass cls, jlong handle, jstring unit, jstring exefs_dir,
                                                                           jstring data_dir, jobject sink) {
     (void)cls;
     handle_t *h = (handle_t *)(intptr_t)handle;
@@ -163,13 +163,13 @@ JNIEXPORT jstring JNICALL Java_com_xiaoboluo_d2r_PackReader_nativeExtract(JNIEnv
     return r ? error_text(env, &e) : (*env)->NewStringUTF(env, "");
 }
 
-JNIEXPORT void JNICALL Java_com_xiaoboluo_d2r_PackReader_nativeCancel(JNIEnv *env, jclass cls, jlong handle) {
+JNIEXPORT void JNICALL Java_tv_redvortex_inferno_PackReader_nativeCancel(JNIEnv *env, jclass cls, jlong handle) {
     (void)env; (void)cls;
     handle_t *h = (handle_t *)(intptr_t)handle;
     if (h) pb_cancel(h->r);
 }
 
-JNIEXPORT void JNICALL Java_com_xiaoboluo_d2r_PackReader_nativeClose(JNIEnv *env, jclass cls, jlong handle) {
+JNIEXPORT void JNICALL Java_tv_redvortex_inferno_PackReader_nativeClose(JNIEnv *env, jclass cls, jlong handle) {
     (void)env; (void)cls;
     handle_t *h = (handle_t *)(intptr_t)handle;
     if (!h) return;

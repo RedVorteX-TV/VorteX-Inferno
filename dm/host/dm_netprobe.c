@@ -60,7 +60,7 @@ static void np_hook(void) {
     void (*fn[6])(const uint64_t *) = {np_g24, np_g25, np_g26, np_g27, np_g28, np_g29};
     for (int i = 0; i < 6; i++) {
         if (gate_obs_present(24 + i)) gate_obs_set(24 + i, fn[i]);
-        else LOG("【红】DM_NETPROBE: el paquete no tiene el punto de observación %d (hace falta el paquete de ~/d2r-netprobe)", 24 + i);
+        else LOG("【红】DM_NETPROBE: el paquete no tiene el punto de observación %d (hace falta el paquete de ~/vortex-netprobe)", 24 + i);
     }
 }
 
@@ -208,14 +208,14 @@ static void *nb_connect(void *arg) {
     nb_log("no pude conectar con el anfitrión", (const char *)arg); return NULL;
 }
 // ---- Anuncio en la red local (anfitrión): cada segundo un datagrama UDP a la difusión 255.255.255.255:NB_DISC_PORT (y a 127.0.0.1 para pruebas en el mismo equipo)
-//      «D2RV|proto|puerto|en_partida|elysium|lleno|personaje|plataforma|versión» (versión = DM_VORTEX_VERSION). El lanzador (y en el futuro la app de Android) lo escucha para listar partidas.
+//      «VXIN|proto|puerto|en_partida|elysium|lleno|personaje|plataforma|versión» (versión = DM_VORTEX_VERSION). El lanzador (y en el futuro la app de Android) lo escucha para listar partidas.
 #define NB_DISC_PORT 4001
 static pthread_mutex_t g_nb_annlk = PTHREAD_MUTEX_INITIALIZER; static char g_nb_ann_name[17]; static int g_nb_ann_ingame, g_nb_ann_ely, g_nb_port = 4000;
 static void *nb_announce(void *arg) {
     (void)arg; int s = socket(AF_INET, SOCK_DGRAM, 0), one = 1; if (s < 0) return NULL; setsockopt(s, SOL_SOCKET, SO_BROADCAST, &one, sizeof one);
     struct sockaddr_in bc = {.sin_family = AF_INET, .sin_port = htons(NB_DISC_PORT), .sin_addr.s_addr = htonl(INADDR_BROADCAST)}, lo = bc; lo.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     for (;;) { char m[128]; pthread_mutex_lock(&g_nb_annlk);
-        snprintf(m, sizeof m, "D2RV|%d|%d|%d|%d|%d|%s|%s|%s", NB_PROTO, g_nb_port, g_nb_ann_ingame, g_nb_ann_ely, g_nb_fd >= 0, g_nb_ann_name, NB_PLAT, NB_PORT); pthread_mutex_unlock(&g_nb_annlk);
+        snprintf(m, sizeof m, "VXIN|%d|%d|%d|%d|%d|%s|%s|%s", NB_PROTO, g_nb_port, g_nb_ann_ingame, g_nb_ann_ely, g_nb_fd >= 0, g_nb_ann_name, NB_PLAT, NB_PORT); pthread_mutex_unlock(&g_nb_annlk);
         sendto(s, m, strlen(m), 0, (struct sockaddr *)&bc, sizeof bc); sendto(s, m, strlen(m), 0, (struct sockaddr *)&lo, sizeof lo);
         // 255.255.255.255 solo sale por la interfaz de la ruta por defecto: con Tailscale / ZeroTier / contenedores (podman, distrobox) o
         // datos móviles esa no es la wifi, y los demás no ven la partida. Así que además se envía a la difusión de CADA interfaz IPv4 activa.

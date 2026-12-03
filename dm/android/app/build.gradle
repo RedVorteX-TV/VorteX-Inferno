@@ -1,11 +1,11 @@
 // 安卓 App。原生库两种来法：
 //   缺省：externalNativeBuild 用 dm/android/CMakeLists.txt 现编（要 -PdmGenDir=<由游戏文件生成的宿主表头目录>，见该文件头）；
 //   -PdmPrebuiltJni=<目录>：直接打包已编好的 <目录>/arm64-v8a/libdm.so（构建机上 CMake 不可用时）。
-//   -PdmAppId=<包名>：换一个包名装（与别人签名的同名包并排装来对照时用；缺省 com.xiaoboluo.d2r）。
+//   -PdmAppId=<包名>：换一个包名装（与别人签名的同名包并排装来对照时用；缺省 tv.redvortex.inferno）。
 // Android App. Two ways to get the native library:
 //   default: externalNativeBuild builds it with dm/android/CMakeLists.txt (needs -PdmGenDir=<directory of host headers generated from the game files>, see that file's header);
 //   -PdmPrebuiltJni=<dir>: package the already built <dir>/arm64-v8a/libdm.so directly (when CMake is unavailable on the build machine).
-//   -PdmAppId=<id>: install under another application id (to sit beside a same-name package signed by someone else; default com.xiaoboluo.d2r).
+//   -PdmAppId=<id>: install under another application id (to sit beside a same-name package signed by someone else; default tv.redvortex.inferno).
 plugins { id 'com.android.application' }
 
 def prebuilt = project.findProperty('dmPrebuiltJni')
@@ -44,11 +44,11 @@ def generateLauncherIcon = tasks.register('generateLauncherIcon', Copy) {
 }
 
 android {
-    namespace 'com.xiaoboluo.d2r'
+    namespace 'tv.redvortex.inferno'
     compileSdk 36
     ndkVersion '29.0.14206865'
     defaultConfig {
-        applicationId project.findProperty('dmAppId') ?: 'tv.redvortex.d2rvortex'   // VorteX Inferno: id propio, se instala junto a D2R Mobile sin pisarlo | own id, installs beside D2R Mobile
+        applicationId project.findProperty('dmAppId') ?: 'tv.redvortex.inferno'   // VorteX Inferno: id propio | own application id
         // 产物代号（dm/PRODUCT 首行）：导入包的 pack_info.txt 要与它相同（DmActivity.ensureImported）
         // Product code (first line of dm/PRODUCT): an import pack's pack_info.txt must match it (DmActivity.ensureImported)
         buildConfigField 'String', 'DM_PRODUCT', "\"${file('../../PRODUCT').readLines()[0].trim()}\""

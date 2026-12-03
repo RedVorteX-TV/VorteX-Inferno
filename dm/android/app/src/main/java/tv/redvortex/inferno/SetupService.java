@@ -1,4 +1,4 @@
-package com.xiaoboluo.d2r;
+package tv.redvortex.inferno;
 
 // Constructor del juego en el teléfono (servicio en primer plano, sigue aunque cierres la pantalla del launcher):
 //   1. Extrae de TUS .nsp (juego base + actualización 1.0.35.0) con TU prod.keys el ExeFS y los archivos de datos (lector nativo libpackbuild;
@@ -50,7 +50,7 @@ import org.json.JSONObject;
 
 public class SetupService extends Service {
     static final String PREFS = "setup", BASE = "base", UPDATE = "update", DLC = "dlc", KEYS = "keys";
-    private static final String CHANNEL = "d2rv-setup";
+    private static final String CHANNEL = "vxi-setup";
     private static final int NOTE = 7;
     static final String[] STEPS = {"rewrite", "art", "overlay", "shaders"};
 
@@ -90,9 +90,9 @@ public class SetupService extends Service {
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(CHANNEL, t("Preparar el juego", "Game setup"), NotificationManager.IMPORTANCE_LOW));
         startForeground(NOTE, note(t("Preparando el juego…", "Preparing the game…"), 0), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
-        wake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "d2rv:setup");
+        wake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "vxi:setup");
         wake.acquire(6 * 3600 * 1000L);
-        new Thread(this::job, "d2rv-setup").start();
+        new Thread(this::job, "vxi-setup").start();
         return START_NOT_STICKY;
     }
 
@@ -121,7 +121,7 @@ public class SetupService extends Service {
         } catch (Throwable e) {
             phase = cancel ? Phase.CANCELLED : Phase.FAILED;
             error = cancel ? t("Cancelado. Puedes continuar más tarde.", "Cancelled. You can continue later.") : e.toString();
-            android.util.Log.e("d2rv", "setup", e);
+            android.util.Log.e("vxi", "setup", e);
         } finally {
             running = false; readerHandle = 0; steps = null;
             if (wake != null && wake.isHeld()) wake.release();

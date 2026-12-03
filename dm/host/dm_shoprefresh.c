@@ -30,7 +30,7 @@ static _Atomic uint32_t g_req;   // 客户端已发「刷新」包、等服务�
 void dm_shoprefresh_on_uimsg(const char *cat, const char *act, const char *arg, uint8_t *b) {   // b = 主程序装载基址（diag.c 给） | b = main program load base (given by diag.c)
     if (strcmp(cat, "PanelManager") || strcmp(act, "ClosePanel") || strcmp(arg, "TouchShopRefresh")) return;
     if (!b) return;
-    { int dm_looks_ui_reset(void); if (dm_looks_ui_reset()) return; }   // en Charsi, el botón cierra la transfiguración (D2R-Rakanishu)
+    { int dm_looks_ui_reset(void); if (dm_looks_ui_reset()) return; }   // en Charsi, el botón cierra la transfiguración (Rakanishu)
     uint32_t npc = *(volatile uint32_t *)(b + 0x2d65bfc);   // 客户端当前交易的商人单位号（0x408e84 同一处） | Unit id of the vendor the client is currently trading with (same place as 0x408e84)
     if (!npc) { LOG("商人刷新：点了，但客户端没有在交易的商人，不发"); return; }
     if (*(volatile uint32_t *)(b + 0x2d65ca8)) {   // 赌博页（面板打开函数 0x409b90 按这个字定模式 2）：照原版赌博刷新 0x408e78 发 0x38 类型 2，不置待刷新 | Gambling page (the panel open function 0x409b90 sets mode 2 from this word): send 0x38 type 2 like the original game's gambling refresh 0x408e78, without setting pending refresh

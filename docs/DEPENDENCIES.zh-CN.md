@@ -37,7 +37,7 @@ English: [DEPENDENCIES.md](DEPENDENCIES.md)
 
 ## 安卓版另外需要
 
-玩家装安卓版不用构建：装发布页的 APK，再用 `dm/tools/d2rm_android.py` 做导入包（它要 Python 包、.NET SDK 和 Vulkan SDK 里的 `spirv-opt` / `spirv-val` / `glslc`，见该脚本开头）。要自己编 APK 才需要下面这些工具（合作者在 Linux / WSL2 上构建验证过），版本与 [dm/android/README.zh-CN.md](../dm/android/README.zh-CN.md) 一致；Linux / WSL 上也可以直接用 `dm/android/docker/` 里版本都钉死的构建环境，就不用自己装下面这些。
+玩家装安卓版不用构建：装发布页的 APK，再用 `dm/tools/vortex_android.py` 做导入包（它要 Python 包、.NET SDK 和 Vulkan SDK 里的 `spirv-opt` / `spirv-val` / `glslc`，见该脚本开头）。要自己编 APK 才需要下面这些工具（合作者在 Linux / WSL2 上构建验证过），版本与 [dm/android/README.zh-CN.md](../dm/android/README.zh-CN.md) 一致；Linux / WSL 上也可以直接用 `dm/android/docker/` 里版本都钉死的构建环境，就不用自己装下面这些。
 
 | 工具 | 版本 | 用来做什么 | 官方地址 |
 |---|---|---|---|

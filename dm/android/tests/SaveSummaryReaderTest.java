@@ -1,4 +1,4 @@
-package com.xiaoboluo.d2r.widget;
+package tv.redvortex.inferno.widget;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -53,7 +53,7 @@ public final class SaveSummaryReaderTest {
         check(hero!=null && hero.experience==-1 && hero.gold==-1,"missing stats remain unknown");
         bad=valid.clone(); bad[0x182]=(byte)0xff; bad[0x183]=(byte)0xff; sign(bad); hero=SaveSummaryReader.parse(bad);
         check(hero!=null && hero.gold==-1,"invalid stats never report invented gold");
-        Path temp=Files.createTempDirectory("d2r-widget-synthetic-");
+        Path temp=Files.createTempDirectory("vxi-widget-synthetic-");
         try {
             Path root=temp.resolve("save");
             check(SaveSummaryReader.read(root).state==SaveSummaryReader.State.EMPTY,"absent directory is empty");

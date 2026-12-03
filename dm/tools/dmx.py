@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Switch D2R RomFS 存储最小提取器（只读）。
+"""Switch Diablo II RomFS 存储最小提取器（只读）。
 
 存储布局（实测）：
   build_manifest.psv 每行 = FileId|KeyLayout|Chunk|Archive|CKey|CSize|EKey|ESize|Encoding|Path|Flags
@@ -12,7 +12,7 @@
 用法：
   dmx.py get <Path> <out>         取单个文件（Path 用清单 Path 列，或去掉 'data:' 前缀，大小写不敏感）
   dmx.py list [glob]              列 Path\tCSize
-  Minimal extractor for Switch D2R RomFS storage (read-only).
+  Minimal extractor for Switch Diablo II RomFS storage (read-only).
   Storage layout (measured):
     build_manifest.psv each line = FileId|KeyLayout|Chunk|Archive|CKey|CSize|EKey|ESize|Encoding|Path|Flags
     data file = <Chunk:02d>-<Archive:08d>.data

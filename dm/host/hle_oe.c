@@ -29,11 +29,11 @@ static _Atomic int g_ntf_opmode, g_ntf_perfmode;          // 游戏用 Set*Notif
 static void mq_push(uint32_t m) {
     pthread_mutex_lock(&g_mq_lock);
     // 15/30/31 是「查询当前状态」的失效通知，不是携带历史值的事件。
-    // 同类型尚未取走时保留首次排位：D2R 消费循环只读最新状态，重复通知的写回相同，尺寸相同不再 resize。
+    // 同类型尚未取走时保留首次排位：Diablo II 消费循环只读最新状态，重复通知的写回相同，尺寸相同不再 resize。
     // 只合并这三种状态通知；未来的逐次事件（如 Resume/Exit）不能套这个规则。
     // 合法生产者只发这三种，因此待取最多三项，任意多次失焦/恢复不再撞 32 槽上限；弹出后新变化照常入队。
     // 15/30/31 are invalidation notifications meaning "query the current state", not events carrying historical values.
-    // While one of the same type has not been taken yet, the first queue position is kept: the D2R consumer loop only reads the latest state, repeated notifications write back the same thing, and with the same size there is no further resize.
+    // While one of the same type has not been taken yet, the first queue position is kept: the Diablo II consumer loop only reads the latest state, repeated notifications write back the same thing, and with the same size there is no further resize.
     // Only these three state notifications are merged; future per-occurrence events (such as Resume/Exit) must not use this rule.
     // Legitimate producers only send these three, so at most three items are pending, and any number of focus losses/restores no longer hits the 32-slot limit; after a pop, new changes are enqueued as usual.
     if (m == MSG_FOCUS || m == MSG_OPMODE || m == MSG_PERFMODE)

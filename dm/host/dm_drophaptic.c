@@ -5,7 +5,7 @@
 // 安卓（#289）：touch_android.c dm_android_touch_step 每帧取档，经 text_input_jni.c 的工作线程交给 DmActivity.dropHaptic；三档一律用系统预设的重击（一加 13 上较轻的两种几乎感觉不到）。
 //
 // 名单（k_rules，按档从重到轻，命中第一条即定档；改名单只改这张表）。来源：
-//   · 社群过滤器：GitHub n0130dykn0ws/n0130dy-d2r-loot-filter（v1.5，D2R 3.x 原版过滤器 JSON）——它的「常显」类：全部符文与钥匙 / 精华、暗金、套装、护身符、珠宝、
+//   · 社群过滤器：GitHub n0130dykn0ws (loot filter)（v1.5，Diablo II 3.x 原版过滤器 JSON）——它的「常显」类：全部符文与钥匙 / 精华、暗金、套装、护身符、珠宝、
 //     稀有戒指项链、精英带孔底材；它只分显示 / 隐藏，不分值钱程度
 //   · 分档：符文价值按 maxroll「Rune Value」（Ber / Jah / Sur / Lo 很高，Ohm 高）与 Blizzard 论坛社群换算表（以 Ist 计：Vex 3、Ohm 6–7、Lo 12、Sur 16–18、Ber 32、Jah ≈ Ber、Cham 5、Zod 9）
 //   · 其余档位是按上面两者合并：地上一律看不出是哪一件暗金（未鉴定），暗金整体放中档；「热门暗金」细分要读暗金表序号，留作以后加
@@ -16,7 +16,7 @@
 // The front end (front_ios.m) calls dm_drop_haptic_take() every frame to take the highest pending tier: 1 heavy / 2 medium / 3 light -> UIImpactFeedbackGenerator Heavy / Medium / Light.
 // Android (#289): touch_android.c dm_android_touch_step takes the tier every frame and the worker thread of text_input_jni.c hands it to DmActivity.dropHaptic; every tier uses the system's predefined heavy click (on a OnePlus 13 the two lighter ones are barely noticeable).
 // List (k_rules, ordered by tier from heavy to light, the first matching rule sets the tier; to change the list change only this table). Sources:
-//   - Community filter: GitHub n0130dykn0ws/n0130dy-d2r-loot-filter (v1.5, original-game filter JSON for D2R 3.x) -- its 'always show' classes: all runes and keys / essences, uniques, sets, charms, jewels,
+//   - Community filter: GitHub n0130dykn0ws (loot filter) (v1.5, original-game filter JSON for Diablo II 3.x) -- its 'always show' classes: all runes and keys / essences, uniques, sets, charms, jewels,
 //     rare rings and amulets, elite socketed bases; it only distinguishes show / hide, not how valuable
 //   - Tiering: rune value follows maxroll 'Rune Value' (Ber / Jah / Sur / Lo very high, Ohm high) and the community conversion table on the Blizzard forums (in Ist: Vex 3, Ohm 6–7, Lo 12, Sur 16–18, Ber 32, Jah ≈ Ber, Cham 5, Zod 9)
 //   - The remaining tiers are a merge of the two above: on the ground there is never any way to tell which unique it is (unidentified), so uniques as a whole go into the medium tier; a 'popular uniques' subdivision would need to read the unique table index and is left to be added later

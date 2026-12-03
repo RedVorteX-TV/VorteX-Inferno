@@ -5,18 +5,18 @@
 #            构造函数登记读表函数，苹果 / 安卓登记时当场读，鸿蒙等平台层设好路径后调 dm_derived_reload() 再读
 # 这样壳的可执行文件里不含这三张表的内容，而用它们的代码（diag.c、dm_vault_ui.c、DmTouchOverlay.m …）一行不用改。
 # 表的条数会写进替身（数组大小）：条数随游戏版本固定，不是游戏内容。
-# 用法：shell_stubs.py data  <dm 目录> <输出 derived.tsv>     读真实的三份生成文件，写数据（d2rm_pack.py 与 shell_build.sh 都用）
+# 用法：shell_stubs.py data  <dm 目录> <输出 derived.tsv>     读真实的三份生成文件，写数据（vortex_pack.py 与 shell_build.sh 都用）
 #       shell_stubs.py stubs <dm 目录>                       把三份生成文件原地换成替身（只在 shell_build.sh 的临时副本里做）
-#       shell_stubs.py data-gen / stubs-gen <生成目录> …      同上，三份文件都在一个目录里（安卓构建的 DM_GEN_DIR：dm/android/tools/shell_apk.sh、dm/tools/d2rm_android.py）
+#       shell_stubs.py data-gen / stubs-gen <生成目录> …      同上，三份文件都在一个目录里（安卓构建的 DM_GEN_DIR：dm/android/tools/shell_apk.sh、dm/tools/vortex_android.py）
 # For the shell: split the three files that are "generated from game files and compiled in" into two halves --
 #   data       → one derived.tsv (generated from the user's own game files, put into dm/ of the install package)
 #   stand-ins  → three source files of the same names with no data, only fixed-size empty tables and a few lines that fill them from derived.tsv (host/dm_derived_rt.h):
 #                the constructors register the loaders; Apple / Android read when registering, HarmonyOS reads when the platform layer calls dm_derived_reload() once the path is set
 # So the shell's executable contains none of these tables, and the code that uses them (diag.c, dm_vault_ui.c, DmTouchOverlay.m ...) is unchanged.
 # The table sizes are written into the stand-ins (array sizes): they are fixed per game version and are not game content.
-# Usage: shell_stubs.py data  <dm directory> <output derived.tsv>     read the three real generated files and write the data (used by d2rm_pack.py and shell_build.sh)
+# Usage: shell_stubs.py data  <dm directory> <output derived.tsv>     read the three real generated files and write the data (used by vortex_pack.py and shell_build.sh)
 #        shell_stubs.py stubs <dm directory>                          replace the three generated files with stand-ins in place (only in shell_build.sh's temporary copy)
-#        shell_stubs.py data-gen / stubs-gen <generated directory> ...  the same, with all three files in one directory (the DM_GEN_DIR of the Android build: dm/android/tools/shell_apk.sh, dm/tools/d2rm_android.py)
+#        shell_stubs.py data-gen / stubs-gen <generated directory> ...  the same, with all three files in one directory (the DM_GEN_DIR of the Android build: dm/android/tools/shell_apk.sh, dm/tools/vortex_android.py)
 import os, re, sys
 
 CSTR = r'"((?:[^"\\]|\\.)*)"'

@@ -81,7 +81,7 @@ With `DM_NVN_SYNC=0` (translation on its own thread, the iOS mode) the seeded De
 
 ## MIUI Game Turbo: the biggest single step
 
-MIUI keeps an app's CPU and GPU clocks capped unless the app is in its Game Turbo list (Security → Game Turbo / Game Space → +). The manifest's `appCategory="game"` is not enough. With D2R Mobile added, `settings get secure gb_boosting` reads 1 while the game runs and the caps lift:
+MIUI keeps an app's CPU and GPU clocks capped unless the app is in its Game Turbo list (Security → Game Turbo / Game Space → +). The manifest's `appCategory="game"` is not enough. With VorteX Inferno added, `settings get secure gb_boosting` reads 1 while the game runs and the caps lift:
 
 | Camp | Not in Game Turbo | In Game Turbo |
 |---|---|---|

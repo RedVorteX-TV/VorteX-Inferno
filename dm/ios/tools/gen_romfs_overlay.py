@@ -48,7 +48,7 @@ with tempfile.TemporaryDirectory() as t:
     # 全触摸方案：前端与通用弹窗上的手柄键位提示挪出屏幕（按钮本身可点之后，字形就是错误信息）；清单与做法见 touch_layout.py
     # Full-touch scheme: controller button hints on the front end and generic popups are moved off screen (once the buttons themselves are tappable, the glyphs are misinformation); list and method in touch_layout.py
     sys.path.insert(0,HERE); import touch_layout
-    import looks_tab; REPL.update(looks_tab.art(romfs, t))   # D2R-Rakanishu: arte de la barra de pestañas de Charsi con 5 pestañas | 5-tab vendor bar art
+    import looks_tab; REPL.update(looks_tab.art(romfs, t))   # Rakanishu: arte de la barra de pestañas de Charsi con 5 pestañas | 5-tab vendor bar art
     tl,ntl=touch_layout.build(romfs,t); REPL.update(tl)
     REPL.update(touch_layout.build_pcfront(romfs,t))   # 选角页改用键鼠版界面（盖掉上面 build 对这几份的改动） | Character select page switched to the keyboard-and-mouse UI (overrides the changes the build above made to these files)
     tp,ntp=touch_layout.build_present(romfs,t); REPL.update(tp)   # 局内：页签条两端 L / R、人物页耐力行 | In-game: L / R at the two ends of the tab strip, stamina row on the character page
@@ -82,7 +82,7 @@ with tempfile.TemporaryDirectory() as t:
     import touch_strings; ts,nts=touch_strings.build(romfs,t); REPL.update(ts)   # 排版用的串（大字号）；手柄说法 → 触摸说法改由宿主按模式换（旁路表 touch_strings.tsv，见 emit） | Strings used for typesetting (large font size); controller wording → touch wording is now switched by the host according to mode (sidecar table touch_strings.tsv, see emit)
     TS=touch_strings.build_sidecar(romfs)
     import dm_i18n; si,nsi=dm_i18n.build(romfs,t,REPL); REPL.update(si)   # 我们自己的界面文字（中英表 dm/i18n/ui_text.tsv）追加进原版 ui.json，布局写 @键、宿主按键取串 | our own UI text (Chinese-English string table dm/i18n/ui_text.tsv) is appended to the original ui.json; layouts write @key and the host looks strings up by key
-    import look_table; lk,LOOKS_TSV,lks=look_table.build(romfs,t); REPL.update(lk)   # D2R-Rakanishu: tablas de transfiguración y tintes | transmog and dye tables
+    import look_table; lk,LOOKS_TSV,lks=look_table.build(romfs,t); REPL.update(lk)   # Rakanishu: tablas de transfiguración y tintes | transmog and dye tables
     import drop_light; dl,dls=drop_light.build(romfs,t,REPL); REPL.update(dl)   # 掉落光的带光模型变体（新增路径，常驻；宿主运行时按规则 / 开关改指，dm_dropfilter.c） | Lit model variants for drop lights (new paths, always present; the host repoints at runtime by rule / switch, dm_dropfilter.c)
     import pouch_layout; pl,pls=pouch_layout.build(romfs,t,REPL); REPL.update(pl)   # 百宝囊框与「存放」按钮（物品栏，叠在触摸布局之后） | Pouch box and 「存放」(Deposit) button (inventory, stacked after the touch layout)
     import wide_stash; ws,wss=wide_stash.build(romfs,t,REPL); REPL.update(ws)
@@ -228,7 +228,7 @@ with tempfile.TemporaryDirectory() as t:
         assert len(new)==1, new
         shutil.rmtree(dst,ignore_errors=True); os.makedirs(os.path.join(dst,'data'))
         for n in ('.build.config',new[0]): shutil.copyfile(os.path.join(src,n),os.path.join(dst,'data',n))
-        sys.path.insert(0,HERE); import gen_itemcmp_data; gen_itemcmp_data.write(romfs,dst)   # D2R-Rakanishu: datos de la comparación de objetos (itemcmp.tsv) | item comparison data
+        sys.path.insert(0,HERE); import gen_itemcmp_data; gen_itemcmp_data.write(romfs,dst)   # Rakanishu: datos de la comparación de objetos (itemcmp.tsv) | item comparison data
         shutil.copyfile(LOOKS_TSV, os.path.join(dst, 'looks.tsv')); shutil.copyfile(os.path.join(os.path.dirname(LOOKS_TSV), 'dyes.tsv'), os.path.join(dst, 'dyes.tsv'))
         with open(os.path.join(dst,'touch_strings.tsv'),'w',encoding='utf-8') as f:   # 键 \t 原文校验（SHA-1 前 8 位） \t 触摸说法（\\ \\n \\t 转义）；宿主 dm_padmode.c 读 | key <TAB> source checksum (first 8 hex digits of SHA-1) <TAB> touch wording (backslash, newline and tab are escaped); read by the host's dm_padmode.c
             for k,o,v in TS: f.write('%s\t%s\t%s\n' % (k,o,v.replace('\\','\\\\').replace('\n','\\n').replace('\t','\\t')))

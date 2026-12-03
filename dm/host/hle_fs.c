@@ -53,7 +53,7 @@ static uint8_t g_fmode[65536];              // fd → 打开方式 | fd → open
 // Order in which character files finished writing (used by personal stash page turns / iCloud merge to tell whether a character file was serialized after a given moment): a global monotonic number is taken when a *.d2s opened for writing is closed, or when a file is renamed to *.d2s.
 // Use it only for the order of finished writes, not the order of serialization: the character file is written by another thread, and actions on the server tick can fall between serialization and the write (see the header of dm_vault.c)
 static uint8_t g_fd2s[65536]; static _Atomic uint64_t g_seq, g_d2s_wseq;
-// D2R-Rakanishu (transfiguración): número del último d2s escrito en el directorio de trabajo de este guardado (0 = ninguno),
+// Rakanishu (transfiguración): número del último d2s escrito en el directorio de trabajo de este guardado (0 = ninguno),
 // y cuántos guardados han fallado | seq of the last d2s written in this save's working directory (0 = none), and failed saves
 static _Atomic uint64_t g_d2s_work, g_save_fails;
 uint64_t dm_fs_d2s_work_seq(void) { return atomic_load(&g_d2s_work); }
@@ -144,12 +144,12 @@ static Result mount(const char *name, const char *dir, int ro) { return mount_ex
 // Ordinary host names are unchanged; only when a name collides on the host is a separate physical name chosen, with the guest name stored in an xattr.
 // clonefile preserves xattr, so save Commit/remount needs no separate mapping table; enumeration must not leak physical aliases.
 #ifdef __APPLE__
-#define FS_GUEST_NAME "org.d2rmobile.guest-name"
+#define FS_GUEST_NAME "tv.redvortex.inferno.guest-name"
 #define fs_xattr_get(p, buf, n) getxattr(p, FS_GUEST_NAME, buf, n, 0, XATTR_NOFOLLOW)
 #define fs_xattr_set(p, v, n) setxattr(p, FS_GUEST_NAME, v, n, 0, XATTR_NOFOLLOW)
 #define fs_xattr_del(p) removexattr(p, FS_GUEST_NAME, XATTR_NOFOLLOW)
 #else   // Linux：扩展属性要带 user. 命名空间，不跟随链接的是 l* 版本；「没有这个属性」是 ENODATA | Linux: extended attributes need the user. namespace, the no-follow versions are l*; "no such attribute" is ENODATA
-#define FS_GUEST_NAME "user.org.d2rmobile.guest-name"
+#define FS_GUEST_NAME "user.tv.redvortex.inferno.guest-name"
 #define fs_xattr_get(p, buf, n) lgetxattr(p, FS_GUEST_NAME, buf, n)
 #define fs_xattr_set(p, v, n) lsetxattr(p, FS_GUEST_NAME, v, n, 0)
 #define fs_xattr_del(p) lremovexattr(p, FS_GUEST_NAME)

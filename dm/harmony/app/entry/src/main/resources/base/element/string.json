@@ -2,7 +2,7 @@
   "string": [
     {
       "name": "module_desc",
-      "value": "D2R Mobile 平台检测"
+      "value": "VorteX Inferno 平台检测"
     },
     {
       "name": "EntryAbility_desc",
@@ -10,11 +10,11 @@
     },
     {
       "name": "EntryAbility_label",
-      "value": "D2R Mobile"
+      "value": "VorteX Inferno"
     },
     {
       "name": "widget_display_name",
-      "value": "D2R Mobile 英雄"
+      "value": "VorteX Inferno 英雄"
     },
     {
       "name": "widget_desc",
@@ -22,7 +22,7 @@
     },
     {
       "name": "EntryFormAbility_label",
-      "value": "D2R Mobile 卡片"
+      "value": "VorteX Inferno 卡片"
     },
     {
       "name": "EntryFormAbility_desc",

@@ -200,7 +200,7 @@ bool uses_safe(const Module &m,uint32_t id,std::vector<uint8_t> &seen,xbg_quad_s
 }
 
 // Ryujinx 把每条 SHFL 译成一个直线辅助函数（值以整数位、下标与 SHFL 的 c 掩码经 Function 变量传入），主函数在分支里调用它。
-// D2R 着色器库的 278 处调用都传异或 1 或 2 与掩码 0x1c03，即 2x2 四元组内的左右或上下交换。满足以下三条时，在调用处改写：
+// Diablo II 着色器库的 278 处调用都传异或 1 或 2 与掩码 0x1c03，即 2x2 四元组内的左右或上下交换。满足以下三条时，在调用处改写：
 // 1. 对 32 道线程束的每条 lane 执行辅助函数，返回值都是 lane^x（x 为 1..3，各 lane 相同）上的那个参数值；
 // 2. 调用处于主函数的动态统一控制流：分支条件只来自常量、uniform / push constant 读取和纯运算；另一侧只有 kill 的分支
 //    不算分叉，kill 之后再读同一谓词，对存活调用是同一个值；
@@ -208,7 +208,7 @@ bool uses_safe(const Module &m,uint32_t id,std::vector<uint8_t> &seen,xbg_quad_s
 // 调用整个换掉（见下文发射处为何不留 shuffle 回退）。子组为 64 道时原调用的 clamp 检查按 32 道线程束写，32–63 号 lane
 // 拿回自己的值；导数形式没有这个问题。
 // The translator emits every SHFL through a straight-line helper function that the entry function calls, passing the value
-// (as integer bits), the lane index or xor and SHFL's c mask through Function variables. All 278 calls in D2R's shader
+// (as integer bits), the lane index or xor and SHFL's c mask through Function variables. All 278 calls in Diablo II's shader
 // library pass xor 1 or 2 with mask 0x1c03: a horizontal or vertical swap inside the 2x2 quad. A call is rewritten at its
 // call site when:
 // 1. running the helper for each lane of a 32-lane warp returns, for every lane, the parameter's value from lane^x (the
@@ -656,8 +656,8 @@ std::vector<CallPlan> plan_calls(const Module &m,bool contract,xbg_spirv_quad_st
         if(!plain) {skip(xbg_quad_call_skip::arguments);continue;}
         unsigned value=0;uint32_t x=quad_xor(m,helper,args,value);
         if(!x || args[value].kind!=2 || helper.written[value]) {skip(xbg_quad_call_skip::helper);continue;}
-        // 辅助函数写出的实参（D2R 里是 valid 标志）主函数不得再读。
-        // The entry function must not read an argument the helper writes (D2R's valid flag).
+        // 辅助函数写出的实参（Diablo II 里是 valid 标志）主函数不得再读。
+        // The entry function must not read an argument the helper writes (Diablo II's valid flag).
         bool unread=true;for(size_t j=0;j<helper.written.size();++j)if(helper.written[j] && !vars[p[4+j]].loads.empty())unread=false;
         if(!unread) {skip(xbg_quad_call_skip::arguments);continue;}
         call_value[k]=value+1;candidates.push_back({k,value,x});

@@ -2,7 +2,7 @@
 
 English: [2026-11-13-adreno-830-dispatch-guard.md](2026-11-13-adreno-830-dispatch-guard.md)
 
-[#256](https://github.com/jhaizhou-ops/d2r-mobile/issues/256)：骁龙 8 至尊版（Adreno 830）手机上，画面右上被岩浆照亮的地面出现边缘清晰的错误光照方块，并且闪烁（第四幕火焰之河传送点最明显）。[#261](https://github.com/jhaizhou-ops/d2r-mobile/issues/261)（Adreno 825）报告同一位置的条块。
+[#256](upstream #256)：骁龙 8 至尊版（Adreno 830）手机上，画面右上被岩浆照亮的地面出现边缘清晰的错误光照方块，并且闪烁（第四幕火焰之河传送点最明显）。[#261](upstream #261)（Adreno 825）报告同一位置的条块。
 
 ## GPU 做了什么
 

@@ -698,7 +698,7 @@ void dm_runeword_pump(void) {   // 取手柄处每帧调（游戏主线程，dm_
     if (go > 0 && sec >= go) { go = -1; LOG("测试 DM_TEST_RW_GO：第 %.1f 秒点第一行「一键合成」", sec); job_start(b, 0); }
 }
 
-// D2R-Rakanishu (comparación de objetos): qué palabras rúnicas admite esta base, separadas por comas | which runewords this base takes
+// Rakanishu (comparación de objetos): qué palabras rúnicas admite esta base, separadas por comas | which runewords this base takes
 int dm_rw_bases_for(uint8_t *b, uint64_t it, char *out, size_t n) {
     if (n) out[0] = 0;
     uint64_t t = it ? tables(b, it) : 0; if (!t || !base_ok(b, it, t) || !n) return 0;

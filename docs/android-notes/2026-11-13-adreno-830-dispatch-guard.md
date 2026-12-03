@@ -2,7 +2,7 @@
 
 中文：[2026-11-13-adreno-830-dispatch-guard.zh-CN.md](2026-11-13-adreno-830-dispatch-guard.zh-CN.md)
 
-[#256](https://github.com/jhaizhou-ops/d2r-mobile/issues/256): on Snapdragon 8 Elite phones (Adreno 830), lava-lit ground in the top right of the picture shows sharp rectangles of wrong lighting that flicker (Act IV River of Flame shows it well). [#261](https://github.com/jhaizhou-ops/d2r-mobile/issues/261) (Adreno 825) reports bars in the same place.
+[#256](upstream #256): on Snapdragon 8 Elite phones (Adreno 830), lava-lit ground in the top right of the picture shows sharp rectangles of wrong lighting that flicker (Act IV River of Flame shows it well). [#261](upstream #261) (Adreno 825) reports bars in the same place.
 
 ## What the GPU does
 

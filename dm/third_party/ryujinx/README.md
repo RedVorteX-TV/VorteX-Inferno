@@ -9,14 +9,14 @@ Ryujinx 1.3.2 的三个项目，本地改动见下：`Ryujinx.Graphics.Shader`�
 
 ## Local changes / 本地改动
 
-Each one is marked `D2R-Mobile` in the source.
+Each one is marked `VorteX-Inferno` in the source.
 
 - `Ryujinx.Common/Logging/Formatters/DynamicObjectFormatter.cs`: a trimming warning is suppressed for NativeAOT (log lines only).
 - `Ryujinx.Graphics.Shader/Decoders/Block.cs`: `Split()` now moves the old successors' predecessor links to the right block. Upstream left them pointing at the left block,
   so the BRX jump-table search could walk a wrong path, find no targets and drop everything after the BRX. In the Paladin's Concentration aura shader that was
   the colour outputs and EXIT, so the aura's ground effect drew nothing (#215).
 
-源码里每处都标了 `D2R-Mobile`。
+源码里每处都标了 `VorteX-Inferno`。
 
 - `Ryujinx.Common/Logging/Formatters/DynamicObjectFormatter.cs`：为 NativeAOT 压掉一条裁剪警告（只影响日志行）。
 - `Ryujinx.Graphics.Shader/Decoders/Block.cs`：`Split()` 把原后继块的前驱指向改到右半块。上游仍指着左半块，BRX 跳转表的回溯会走错路、找不到跳转目标，

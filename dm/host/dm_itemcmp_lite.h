@@ -1,6 +1,6 @@
-// La comparación de objetos de D2R-Rakanishu (N1v0k, MIT) sin el simulador de combate, la recomendación de equipo,
+// La comparación de objetos de Rakanishu (N1v0k, MIT) sin el simulador de combate, la recomendación de equipo,
 // la guía de builds ni el alcance de golpes en área: lo que esos módulos aportaban al tooltip queda desactivado.
-// D2R-Rakanishu item comparison without the combat simulator, gear advice, build guide or melee splash: what those
+// Rakanishu item comparison without the combat simulator, gear advice, build guide or melee splash: what those
 // modules added to the tooltip is turned off.
 #pragma once
 #include <stdint.h>

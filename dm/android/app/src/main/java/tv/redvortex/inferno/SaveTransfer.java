@@ -1,4 +1,4 @@
-package com.xiaoboluo.d2r;
+package tv.redvortex.inferno;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.UUID;
 
 // 存档导出 / 导入（#140、#174、#193）：存档在 App 的内部目录 files/save，没 root 拿不出来，卸载就没了。不加菜单，按 #140 的提法用游戏文件夹
-// Download/S2X/D2R Mobile/ 里的记号：
+// Download/VorteX Inferno/ 里的记号：
 // · 放一个名为 export 的文件（或文件夹）再打开 App：files/save 整个拷到 save-export/<日期-时间>/，然后删掉记号；
 // · 放一个 save-import 文件夹再打开 App：里面的存档（一个角色一个文件夹，<名字>/<名字>.d2s，与导出的一样；也认导出那一层 <日期-时间>/）**加进**
 //   files/save，手机上已有的一样不动：同名角色不导（报给玩家），设置（Settings）只在手机上还没有时才导。共享仓库（ModernSharedStash…）手机上没有就整个拷进来；
@@ -35,7 +35,7 @@ import java.util.UUID;
 // 只在原生库加载之前做（DmActivity.startHost）：游戏还没挂载存档，files/save 是上次提交的版本；残留的 save.work 下次挂载时丢弃（hle_fs.c）。
 // 纯 Java，不碰 Android 的类，可在主机上测（dm/android/tests/SaveTransferTest.java）
 // Save export / import (#140, #174, #193): saves live in the App's internal files/save, which cannot be reached without root and goes away on uninstall.
-// No menu is added; as #140 proposes, markers in the game folder Download/S2X/D2R Mobile/ drive it:
+// No menu is added; as #140 proposes, markers in the game folder Download/VorteX Inferno/ drive it:
 // - put a file (or folder) named export there and open the App: files/save is copied to save-export/<date-time>/, then the marker is deleted;
 // - put a save-import folder there and open the App: the saves in it (one folder per character, <name>/<name>.d2s, the same as an export; the
 //   <date-time>/ level of an export is accepted too) are **added** to files/save, and nothing already on the phone is touched: a character whose
@@ -81,8 +81,8 @@ final class SaveTransfer {
         Result(int kind, String path, String skipped, int merge) { this.kind = kind; this.path = path; this.skipped = skipped; this.merge = merge; }
     }
 
-    // game = Download/S2X/D2R Mobile/，save = files/save，stamp = 日期-时间（如 20261101-153000）；没有记号时返回空表
-    // game = Download/S2X/D2R Mobile/, save = files/save, stamp = date-time (e.g. 20261101-153000); returns an empty list without markers
+    // game = Download/VorteX Inferno/，save = files/save，stamp = 日期-时间（如 20261101-153000）；没有记号时返回空表
+    // game = Download/VorteX Inferno/, save = files/save, stamp = date-time (e.g. 20261101-153000); returns an empty list without markers
     static List<Result> run(File game, File save, String stamp) {
         List<Result> out = new ArrayList<>();
         File marker = new File(game, EXPORT_MARKER);

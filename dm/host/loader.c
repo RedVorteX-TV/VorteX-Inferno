@@ -393,7 +393,7 @@ static const struct mach_header_64 *image_mh(void) {
     static const struct mach_header_64 *mh; if (mh) return mh;
     char exe[4096]; uint32_t n = sizeof exe; if (_NSGetExecutablePath(exe, &n)) die("取不到可执行文件路径");
     char *sl = strrchr(exe, '/'); if (!sl || (size_t)(sl - exe) + 40 > sizeof exe) die("可执行文件路径不对：%s", exe); strcpy(sl, "/Frameworks/Guest.framework/Guest");
-    if (!dlopen(exe, RTLD_NOW)) die("这个安装包里还没有游戏程序（%s）：先用 dm/tools/d2rm_pack.py 把你自己的游戏文件做进安装包再装。系统的说法：%s", exe, dlerror());
+    if (!dlopen(exe, RTLD_NOW)) die("这个安装包里还没有游戏程序（%s）：先用 dm/tools/vortex_pack.py 把你自己的游戏文件做进安装包再装。系统的说法：%s", exe, dlerror());
     for (uint32_t i = 0; i < _dyld_image_count(); i++) if (strstr(_dyld_get_image_name(i), "/Guest.framework/Guest")) mh = (const struct mach_header_64 *)_dyld_get_image_header(i);
     if (!mh) die("Guest 动态库已加载但找不到它的映像头");
     fprintf(stderr, "boot: 模块映像取自 Guest 动态库 %s\n", exe); return mh;

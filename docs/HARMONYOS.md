@@ -25,11 +25,11 @@ $DevEco = 'C:\Program Files\Huawei\DevEco Studio'
 $Java = "$DevEco\jbr\bin\java.exe"
 $SignTool = "$DevEco\sdk\default\openharmony\toolchains\lib\hap-sign-tool.jar"
 $Hdc = "$DevEco\sdk\default\openharmony\toolchains\hdc.exe"
-$InputHap = 'C:\D2R\D2RMobile-harmony-shell-unsigned.hap'
-$OutputHap = 'C:\D2R\D2RMobile-shell-signed.hap'
-$Cert = 'C:\D2R\signing\developer.cer'
-$Profile = 'C:\D2R\signing\device-debug.p7b'
-$KeyStore = 'C:\D2R\signing\developer.p12'
+$InputHap = 'C:\VorteX\VorteX-Inferno-harmony-shell-unsigned.hap'
+$OutputHap = 'C:\VorteX\VorteX-Inferno-shell-signed.hap'
+$Cert = 'C:\VorteX\signing\developer.cer'
+$Profile = 'C:\VorteX\signing\device-debug.p7b'
+$KeyStore = 'C:\VorteX\signing\developer.p12'
 $KeyAlias = 'keyAlias from your signing configuration'
 $KeyPassword = [System.Net.NetworkCredential]::new('', (Read-Host 'Key password' -AsSecureString)).Password
 $StorePassword = [System.Net.NetworkCredential]::new('', (Read-Host 'Keystore password' -AsSecureString)).Password
@@ -42,7 +42,7 @@ $SignResult = $LASTEXITCODE
 Remove-Variable KeyPassword,StorePassword
 if ($SignResult -ne 0) { throw 'Signing failed' }
 & $Java -jar $SignTool verify-app -inFile $OutputHap `
-  -outCertChain 'C:\D2R\verified-chain.cer' -outProfile 'C:\D2R\verified-profile.p7b'
+  -outCertChain 'C:\VorteX\verified-chain.cer' -outProfile 'C:\VorteX\verified-profile.p7b'
 if ($LASTEXITCODE -ne 0) { throw 'Signature verification failed' }
 & $Hdc list targets
 & $Hdc -t '<device identifier printed above>' install -r $OutputHap
@@ -57,11 +57,11 @@ Keep the same certificate and application identity for replacement upgrades. A d
 From the matching source checkout:
 
 ```powershell
-$env:DM_ROOT = 'C:\D2R\work'
-python -X utf8 -B dm/tools/d2rm_android.py --target ohos 'C:\D2R\Update' 'C:\D2R\import'
+$env:DM_ROOT = 'C:\VorteX\work'
+python -X utf8 -B dm/tools/vortex_android.py --target ohos 'C:\VorteX\Update' 'C:\VorteX\import'
 ```
 
-The tool checks dependencies and writes `C:\D2R\import\harmony\dm`. A fresh run here produced 6,931 XGS shaders, 18 `ui-art` images, `derived.tsv` and `pack_info.txt`. If needed, configure existing tools with the reported `DM_DESWIZZLE_LIB`, `GLSLC` and `PATH` settings.
+The tool checks dependencies and writes `C:\VorteX\import\harmony\dm`. A fresh run here produced 6,931 XGS shaders, 18 `ui-art` images, `derived.tsv` and `pack_info.txt`. If needed, configure existing tools with the reported `DM_DESWIZZLE_LIB`, `GLSLC` and `PATH` settings.
 
 The executable modules in `out` must be generated for `ohos`; Android modules cannot replace them. Keep the generated pack and original game files on your own computer and phone.
 
@@ -70,7 +70,7 @@ The executable modules in `out` must be generated for `ohos`; Android modules ca
 Place this structure somewhere accessible to the phone's system file manager. A ZIP transferred from the computer must be extracted first:
 
 ```text
-D2R Mobile/
+VorteX Inferno/
   data/                  <- your complete Update/RomFS/data, including .build.config
   dm/                    <- the complete generated import/harmony/dm
     out/
@@ -81,7 +81,7 @@ D2R Mobile/
     pack_info.txt
 ```
 
-Open the application, tap Import, select **D2R Mobile itself**, and confirm with the checkmark. The selected folder must directly contain both `data` and `dm`. Do not select either child or an extra enclosing ZIP extraction folder. The button's reference to a folder containing `data` also requires the complete sibling `dm` for a shell build.
+Open the application, tap Import, select **VorteX Inferno itself**, and confirm with the checkmark. The selected folder must directly contain both `data` and `dm`. Do not select either child or an extra enclosing ZIP extraction folder. The button's reference to a folder containing `data` also requires the complete sibling `dm` for a shell build.
 
 Wait for copying to finish. The application loads the tables and starts the game in the same launch. Initial loading builds caches and can take time. The source folder is preserved, and saves remain in the application sandbox. Keeping the download ZIP, extracted source and imported copy used about 17.4 GB in this run.
 

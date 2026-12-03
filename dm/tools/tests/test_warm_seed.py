@@ -7,7 +7,7 @@
 import hashlib, os, struct, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE))
-import d2rm_android as tool
+import vortex_android as tool
 
 A, B, C = 'a' * 16, 'b' * 16, 'c' * 16
 

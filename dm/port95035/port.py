@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Port the d2r-mobile source tree from game 3.3.94012 (Switch 1.0.34.0) to 3.4.95035 (Switch 1.0.35.0).
+"""Port the upstream source tree from game 3.3.94012 (Switch 1.0.34.0) to 3.4.95035 (Switch 1.0.35.0).
 
 The upstream project addresses the game's main module with literal offsets (b + 0x5b9290 ...). Between the two
 versions the code only moved: instruction-for-instruction 99.5 % of main matches, struct layouts are unchanged and

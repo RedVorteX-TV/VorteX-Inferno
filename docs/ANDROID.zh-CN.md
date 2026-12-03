@@ -23,7 +23,7 @@ English: [ANDROID.md](ANDROID.md)
 - 你自己购买的游戏的文件：Switch 版 1.0.35.0（对应 PC 版 3.4.95035）的 `ExeFS` 与 `RomFS`，见 [GAME_FILES.zh-CN.md](GAME_FILES.zh-CN.md)
 - 这个仓库的源码，**与 APK 是同一个发布版本**（App 会核对，不一致会直说）
 - Python 3.9 以上，以及这几个包：`python3 -m pip install pillow numpy lz4 capstone`（DEPENDENCIES.md 里的 `unicorn` 只给开发者核对改写代码用，做导入包用不到）
-- .NET SDK（编着色器翻译工具）：<https://dotnet.microsoft.com/download>。**Windows 和 Apple 芯片的 Mac 上可以不装**：从**同一个**发布版本再下载 `D2RMobile-shell-build-input.zip`，用 `--shell` 交给工具（见第一步），它就改用里面预编的翻译工具。
+- .NET SDK（编着色器翻译工具）：<https://dotnet.microsoft.com/download>。**Windows 和 Apple 芯片的 Mac 上可以不装**：从**同一个**发布版本再下载 `VorteX-Inferno-shell-build-input.zip`，用 `--shell` 交给工具（见第一步），它就改用里面预编的翻译工具。
 - `clang`：编界面素材脚本要用的一个小贴图库（Windows 上要装 LLVM 和 Visual Studio 的 C++ 工具）。**用 `--shell` 时同样不用装**（Windows 和 Apple 芯片的 Mac）：工具改用 zip 里预编的库。
 - Vulkan SDK 里的 `spirv-opt`、`spirv-val`、`glslc`：Windows / Linux 装 [LunarG Vulkan SDK](https://vulkan.lunarg.com/)；macOS `brew install spirv-tools shaderc`。`spirv-opt` 要新到支持 `--trim-capabilities`（工具会检查）；安卓 NDK 自带的那份太旧，别让它排在 `PATH` 前面。`glslc` 也可以用安卓 NDK 里的
 - 约 2 GB 磁盘空间：缓存与中间产物约 0.9 GB（放在 `DM_ROOT`，缺省 `~/dm-work`），做出的导入包约 0.7 GB
@@ -35,13 +35,13 @@ English: [ANDROID.md](ANDROID.md)
 在仓库根目录：
 
 ```
-python3 dm/tools/d2rm_android.py <游戏文件目录> <输出目录>
+python3 dm/tools/vortex_android.py <游戏文件目录> <输出目录>
 ```
 
 不装 .NET SDK（Windows 或 Apple 芯片的 Mac）时，加上发布页的壳 zip：
 
 ```
-python3 dm/tools/d2rm_android.py --shell <D2RMobile-shell-build-input.zip 的路径> <游戏文件目录> <输出目录>
+python3 dm/tools/vortex_android.py --shell <VorteX-Inferno-shell-build-input.zip 的路径> <游戏文件目录> <输出目录>
 ```
 
 工具只从这个 zip 的 `Tools/` 里取预编的着色器翻译工具和贴图库，所以 .NET SDK 和 clang 都不用装；zip 必须与源码是同一个发布版本（产物代号对不上工具会停下）。
@@ -62,25 +62,25 @@ android/pack_info.txt 这份导入包是给哪个版本做的
 **可选：预热种子。** 游戏第一次到一个地方时，手机要现编那里用到的 GPU 管线，第一场战斗会卡一下。预热种子（`vk-pipeline-list.seed`，别的手机已经见过的管线清单）让 App 在启动期间先把它们编好。有种子的话，做包时带上：
 
 ```
-python3 dm/tools/d2rm_android.py --warm-seed <种子文件> <游戏文件目录> <输出目录>
+python3 dm/tools/vortex_android.py --warm-seed <种子文件> <游戏文件目录> <输出目录>
 ```
 
 种子文件放在仓库外。它只在 App 首次启动时读，所以对刚装好的 App 有用；已经玩过的手机用自己记下的清单，重新导入也一样。
 
 ## 第二步：把文件拷进手机
 
-用 USB 连电脑（手机选「文件传输」），在手机存储的 `Download` 里建 `S2X/D2R Mobile/`，放两样东西：
+用 USB 连电脑（手机选「文件传输」），在手机存储的 `Download` 里建 `VorteX Inferno/`，放两样东西：
 
 ```
-Download/S2X/D2R Mobile/android/   第一步做出来的 android 文件夹，整个拷过去
-Download/S2X/D2R Mobile/data/      游戏资源：你游戏文件 RomFS/data 里的 18 个 .data 档案和 .build.config
+Download/VorteX Inferno/android/   第一步做出来的 android 文件夹，整个拷过去
+Download/VorteX Inferno/data/      游戏资源：你游戏文件 RomFS/data 里的 18 个 .data 档案和 .build.config
 ```
 
 `data` 里要的 18 个档案见 [GAME_FILES.zh-CN.md](GAME_FILES.zh-CN.md) 的「手机上要放的那个游戏资源文件夹」；另外别漏了 `.build.config`（点开头的隐藏文件，电脑上常看不见；存成不带点的 `build.config` 也认）。有 `.data.holes` 文件的话一起拷，不拷也行。
 
 ## 第三步：装 APK、打开
 
-1. 从[发布页](https://github.com/jhaizhou-ops/d2r-mobile/releases)下载 `D2RMobile-android.apk`，拷进手机，在「文件管理」里点它安装。手机可能先要你允许「安装未知应用」，也可能弹安全检测页，按提示确认即可。
+1. 从[发布页](https://github.com/jhaizhou-ops/releases)下载 `VorteX-Inferno-android.apk`，拷进手机，在「文件管理」里点它安装。手机可能先要你允许「安装未知应用」，也可能弹安全检测页，按提示确认即可。
 2. 打开 App。它要「所有文件访问」权限才能读 `Download` 里的游戏资源：点屏幕进系统设置，打开后返回。
 3. App 发现 `android` 导入包，会带进度条把它导入到自己的内部目录（第一次一两分钟，留在这个页面），然后进游戏。
 
@@ -103,7 +103,7 @@ APK 与导入包不是同一版本时，App 会提示「导入包与这版 App �
 
 ### 备份与搬存档
 
-两件事都通过游戏文件夹 `Download/S2X/D2R Mobile/`，在 App 启动时生效，所以先把 App 彻底关掉（在最近任务里划掉）：
+两件事都通过游戏文件夹 `Download/VorteX Inferno/`，在 App 启动时生效，所以先把 App 彻底关掉（在最近任务里划掉）：
 
 - **备份**：在游戏文件夹里放一个名为 `export` 的空文件，打开 App。存档会拷到那里的 `save-export/<日期-时间>/`，`export` 文件随后删掉。把这个文件夹拷到稳妥的地方。
 - **恢复，或从别的手机搬过来**：把存档放进游戏文件夹里一个名为 `save-import` 的文件夹，打开 App。这个文件夹可以是某次导出的 `save-export/<日期-时间>/` 改名而来，也可以直接是里面的存档：每个角色一个文件夹，里面是 `<角色名>.d2s` 与配套文件。里面的角色是**加进来**，手机上已有的一样不换：和手机上已有角色同名的不导，游戏设置只在手机上还没有时才导。共享仓库手机上没有就整个拷进来；已经有了就在游戏里**合并**：下次打开储藏箱时，备份里有、手机仓库里没有的物品放进背包（自己拖进仓库；背包满了就腾出位置再开箱继续拿），备份的金币加进共享仓库。普通与专家模式（Hardcore）的共享仓库分开并，各自在下次有这一类角色打开储藏箱时并。同一份备份的共享仓库只并一次；这台手机自己导出的备份导回来时，共享仓库不并（不然金币会再加一遍，备份之后从仓库拿出的物品也会多出一份），从别的手机搬来的才并。编年史里存的物品在角色文件夹旁边的 `<仓库名>.swvault` 文件里，它跟着共享仓库走：手机上没有就拷进来，已经有了就同样合并，备份里有、手机上没有的编年史物品放进背包。之前导入后编年史里的物品没了的话，把旧导出里的这个文件（普通模式 `ModernSharedStashSoftCoreV2.swvault`，专家模式 `ModernSharedStashHardCoreV2.swvault`）单独放进一个空的 `save-import` 文件夹再打开 App：手机上没有这个文件时会拷进来。极乐世界角色导进来还是极乐世界角色：角色文件夹旁边的极乐世界名单（`sw_elysium.txt`）对导进来的角色照备份设，手机上别的角色不变。导完 `save-import` 改名为 `save-import.done-<日期-时间>`，下次不会再导。
@@ -115,9 +115,9 @@ APK 与导入包不是同一版本时，App 会提示「导入包与这版 App �
 | 提示 | 怎么办 |
 |---|---|
 | 需要「所有文件访问」权限 | 点屏幕进设置打开，再回到 App |
-| 未找到游戏资源 | `data` 文件夹不在 `Download/S2X/D2R Mobile/data`，或里面没有 `.data` 档案 |
+| 未找到游戏资源 | `data` 文件夹不在 `Download/VorteX Inferno/data`，或里面没有 `.data` 档案 |
 | 缺少 .build.config | 把游戏文件 `RomFS/data` 里的 `.build.config` 也拷进 `data` |
-| 还没有导入游戏内容 | `android` 文件夹不在 `Download/S2X/D2R Mobile/android`，或没拷全 |
+| 还没有导入游戏内容 | `android` 文件夹不在 `Download/VorteX Inferno/android`，或没拷全 |
 | 导入包与这版 App 不配套 | 用与 APK 同一版本的源码重做第一步 |
 | 导入没有完成 | 多半是手机空间不够，腾出约 1 GB 再打开 |
 

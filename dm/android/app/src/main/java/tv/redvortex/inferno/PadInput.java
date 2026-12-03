@@ -9,7 +9,7 @@
 //   clear input (any new button, or a stick pushed out) switches to the controller layout (host dm_padmode_request(1));
 //   touching the screen switches back to touch (0) and a deflected stick must return to center before taking over again;
 //   sticks are not delivered in touch mode and give 0 in controller mode while not pushed out; hysteresis 25% out / 15% in.
-package com.xiaoboluo.d2r;
+package tv.redvortex.inferno;
 
 import android.view.InputDevice;
 import android.view.KeyEvent;

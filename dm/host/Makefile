@@ -112,7 +112,7 @@ print-macos-min:
 # 旧接口版（图形后端不用 Metal 4，见 gfx/nvn/nvn_mtl.m 的 DM_NVN_M3）：最低系统单独一个数；包名另起，存档与日志目录跟着包名走、不与正式包共用
 # Older-API build (graphics backend without Metal 4, see DM_NVN_M3 in gfx/nvn/nvn_mtl.m): its minimum system is a separate number; the package gets its own name, and the save and log directory follows the package name instead of being shared with the regular package
 MACOS_MIN_M3 ?= 15.0
-CFLAGS_M3=$(subst -mmacosx-version-min=$(MACOS_MIN),-mmacosx-version-min=$(MACOS_MIN_M3),$(CFLAGS)) -DDM_NVN_M3=1 -DAPP_NAME='"D2R Mobile M3"'
+CFLAGS_M3=$(subst -mmacosx-version-min=$(MACOS_MIN),-mmacosx-version-min=$(MACOS_MIN_M3),$(CFLAGS)) -DDM_NVN_M3=1 -DAPP_NAME='"VorteX Inferno M3"'
 print-macos-min-m3:
 	@echo $(MACOS_MIN_M3)
 # 由原版表生成的头文件：不进仓库，构建时从玩家自己的游戏文件（Switch 版 3.4.95035 的 Update/RomFS）生成；路径用环境变量 DM_ROMFS_SRC 指定

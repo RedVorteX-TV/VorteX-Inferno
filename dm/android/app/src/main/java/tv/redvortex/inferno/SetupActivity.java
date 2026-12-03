@@ -1,4 +1,4 @@
-package com.xiaoboluo.d2r;
+package tv.redvortex.inferno;
 
 // Pantalla «Preparar el juego» (equivale a «Preparar el juego» del launcher de Linux): eliges tus 4 archivos —juego base .nsp,
 // actualización 1.0.35.0 .nsp, DLC Reign of the Warlock .nsp y prod.keys—, se reconocen por dentro (da igual el nombre o el orden) y
@@ -223,7 +223,7 @@ public class SetupActivity extends Activity {
                         android.widget.Toast.LENGTH_LONG).show();
                     if (done != null) done.run();
                 });
-            }, "d2rv-delete-nsp").start())
+            }, "vxi-delete-nsp").start())
             .show();
     }
 
@@ -289,7 +289,7 @@ public class SetupActivity extends Activity {
             keep(u);
             probing = true; refreshRows();
             status.setTextColor(DIM); status.setText(t("Comprobando el archivo…", "Checking the file…"));
-            new Thread(() -> checkOne(role, u), "d2rv-probe").start();
+            new Thread(() -> checkOne(role, u), "vxi-probe").start();
             return;
         }
         if (req != PICK || res != RESULT_OK || data == null) return;
@@ -301,7 +301,7 @@ public class SetupActivity extends Activity {
         }
         probing = true; refreshRows();
         status.setTextColor(DIM); status.setText(t("Reconociendo tus archivos…", "Recognising your files…"));
-        new Thread(() -> classify(uris), "d2rv-probe").start();
+        new Thread(() -> classify(uris), "vxi-probe").start();
     }
 
     // Reconoce cada archivo por dentro: primero las claves (sin claves), luego los paquetes con ellas

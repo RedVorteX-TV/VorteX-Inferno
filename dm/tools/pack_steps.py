@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# VorteX Inferno: pasos del paquete que corren en el teléfono (lanzador de Android) y en un PC para comprobarlos. Viene de D2R-Rakanishu
+# VorteX Inferno: pasos del paquete que corren en el teléfono (lanzador de Android) y en un PC para comprobarlos. Viene de Rakanishu
 # (N1v0k, MIT) y se adapta al paquete de VorteX Inferno: rewrite (out/), art (derived.tsv), overlay (overlay/, overlay_variants/) y shaders
-# (shaders/). Los pasos app y pictures de Rakanishu no existen aquí. | VorteX Inferno pack steps run on the phone; from D2R-Rakanishu (MIT),
+# (shaders/). Los pasos app y pictures de Rakanishu no existen aquí. | VorteX Inferno pack steps run on the phone; from Rakanishu (MIT),
 # adapted to the VorteX Inferno pack: rewrite, art, overlay and shaders. Rakanishu's app and pictures steps do not exist here.
 
 
@@ -137,7 +137,7 @@ REWRITE_DONE = '.complete'
 
 def rewrite(b):
     _tool_paths(b)
-    from d2rm_pack import MODS, run, step
+    from vortex_pack import MODS, run, step
     out = os.path.join(b.work, 'build', 'cache', 'dm', 'out', product(b) + '-' + b.target + ('-qa-combat' if b.qa_combat else ''))
     tool = os.path.join(b.dm, 'tools', 'patch_nso.py')
     src = hashlib.sha256(open(tool, 'rb').read()).hexdigest()
@@ -178,7 +178,7 @@ def rewrite(b):
 
 def art(b):
     _tool_paths(b)
-    from d2rm_pack import run, say
+    from vortex_pack import run, say
     ios = os.path.join(b.dm, 'ios')
     run([b.python, os.path.join(ios, 'tools', 'gen_assets.py'), b.romfs], cwd=ios, log=os.path.join(b.work, 'gen_assets.log'), what='UI art')
     gen = os.path.join(b.stage, 'gen')
@@ -194,7 +194,7 @@ def art(b):
 
 def overlay(b):
     _tool_paths(b)
-    from d2rm_pack import run
+    from vortex_pack import run
     ios = os.path.join(b.dm, 'ios')
 
     run([b.python, os.path.join(ios, 'tools', 'gen_romfs_overlay.py'), b.romfs, os.path.join(b.stage, 'overlay')], cwd=ios,

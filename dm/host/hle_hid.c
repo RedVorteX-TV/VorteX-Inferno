@@ -414,7 +414,7 @@ static void fill(NpadState *s, uint32_t id, uint32_t style) {
     // converted, and after the camera turned, pushing up still walked "up" on the original picture (measured on a OnePlus 13). The iOS and Mac keyboard
     // sticks come in through dm_input_set and are already in s, and the Mac's dm_pad_hook gives no stick values, so this move does not affect them
     { void dm_cam_remap_stick(int32_t *, int32_t *, int32_t *, int32_t *); dm_cam_remap_stick(&s->lx, &s->ly, &s->rx, &s->ry); }
-    { uint64_t dm_itemcmp_pad_filter(uint64_t); s->buttons = dm_itemcmp_pad_filter(s->buttons); }   // D2R-Rakanishu: comparación de objetos | item comparison
+    { uint64_t dm_itemcmp_pad_filter(uint64_t); s->buttons = dm_itemcmp_pad_filter(s->buttons); }   // Rakanishu: comparación de objetos | item comparison
     { uint64_t dm_runeword_pad_filter(uint64_t); s->buttons = dm_runeword_pad_filter(s->buttons); }   // 手柄模式符文之语清单开着时十字键 / A / B / L / R 归清单（dm_runeword.c） | While the runeword list is open in controller mode, the D-pad / A / B / L / R belong to the list (dm_runeword.c)
     { uint64_t dm_padmode_page_filter(uint64_t); s->buttons = dm_padmode_page_filter(s->buttons); }   // 手柄模式我们自己的页（自定义页等）开着时，页声明的键归页（dm_padmode.c） | While one of our own pages (the Custom page etc.) is open in controller mode, the buttons the page declares belong to the page (dm_padmode.c)
     { uint64_t dm_swapskill_filter(uint64_t); s->buttons = dm_swapskill_filter(s->buttons); }   // 副手组技能：换武器好之前压住那个键（dm_actions.c） | off-hand set skill: hold that key back until the weapon swap is done (dm_actions.c)

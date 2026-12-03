@@ -5,7 +5,7 @@
 dm/PRODUCT
 dm/tools/pack_steps.py
 dm/tools/pack_steps.tsv
-dm/tools/d2rm_pack.py
+dm/tools/vortex_pack.py
 dm/tools/patch_nso.py
 dm/tools/game_addrs.py
 dm/host/game_addrs.def

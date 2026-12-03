@@ -93,8 +93,8 @@ static Quad evaluate(const Words &w,const Quad &input) {
     }
     return result;
 }
-// 辅助函数调用形式的合成模块：Ryujinx ShuffleXor 辅助函数（同 D2R 着色器库），值以整数位经 Function 变量传入，结果按位还原。
-// A synthetic module of the helper-call form: the translator's ShuffleXor helper (as in D2R's library), the value passed as
+// 辅助函数调用形式的合成模块：Ryujinx ShuffleXor 辅助函数（同 Diablo II 着色器库），值以整数位经 Function 变量传入，结果按位还原。
+// A synthetic module of the helper-call form: the translator's ShuffleXor helper (as in Diablo II's library), the value passed as
 // integer bits through Function variables, the result cast back.
 enum class Call { plain,uniform,divergent,kill,integer_source,integer_use };
 static Words call_fixture(uint32_t xor_value,uint32_t mask,Call mode=Call::plain) {

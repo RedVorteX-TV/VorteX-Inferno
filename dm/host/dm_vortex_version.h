@@ -3,7 +3,7 @@
 //
 // El multijugador solo deja unirse a dos copias con la misma DM_VORTEX_VERSION: así nadie juega con reglas, objetos o
 // arreglos distintos a los del otro. SÚBELA en cada cambio que se publique (aunque parezca que no afecta a la partida) y
-// también al traer cambios del port original (jhaizhou-ops/d2r-mobile).
+// también al traer cambios del port original (jhaizhou-ops).
 // Multiplayer only lets two copies join when DM_VORTEX_VERSION matches, so nobody plays with different rules/items/fixes.
 // BUMP IT on every published change (even if it looks unrelated to gameplay) and when pulling changes from upstream.
 //

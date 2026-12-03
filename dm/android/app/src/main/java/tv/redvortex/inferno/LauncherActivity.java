@@ -1,4 +1,4 @@
-package com.xiaoboluo.d2r;
+package tv.redvortex.inferno;
 
 // Launcher de VorteX Inferno en Android: idioma del juego, multijugador (crear / unirse) y Jugar. Equivale al launcher de Linux
 // (dm/linux/launcher_linux.c) y le pasa lo elegido a DmActivity, que lo pone en el entorno antes de cargar el juego.
@@ -49,6 +49,9 @@ import java.util.Map;
 public class LauncherActivity extends Activity {
     static final String EXTRA_NET_HOST = "dmNetHost", EXTRA_NET_JOIN = "dmNetJoin", EXTRA_GAME_LANG = "dmGameLang", EXTRA_PAD_GLYPH = "dmPadGlyph", EXTRA_ENV = "dmEnv", EXTRA_DEADZONE = "dmDeadzone";
     static final int GAME_PORT = 4000, ANNOUNCE_PORT = 4001;
+    // Una partida sale de la lista si no se oye su anuncio (1 por segundo) en 10 s: con 4 s parpadeaba al perderse unos pocos por la wifi.
+    // Mismo valor que el launcher de Linux | A game leaves the list after 10 s without its announcement (one a second); same as the Linux launcher
+    static final long LIST_TTL_MS = 10000;
     static final String YOUTUBE = "https://youtube.com/@redvortex-tv";
 
     // Idioma del juego: mismos valores que el launcher de Linux (índice de idioma del juego; "" = el que tenga guardado el juego)
@@ -100,7 +103,7 @@ public class LauncherActivity extends Activity {
     private TextView gamesEmpty, hostInfo;
     private EditText addrEdit;
 
-    // Partidas anunciadas en la red local (D2RV|proto|puerto|en_partida|elysium|lleno|personaje|plataforma|versión), por ip:puerto
+    // Partidas anunciadas en la red local (VXIN|proto|puerto|en_partida|elysium|lleno|personaje|plataforma|versión), por ip:puerto
     // Games announced on the local network, keyed by ip:port
     private static final class Game { String ip, name, platform, version = ""; int port, proto; boolean inGame, elysium, full; long seen;
         // misma versión de VorteX Inferno y mismo protocolo: si no, el anfitrión la rechazaría | same VorteX Inferno version and protocol, or the host refuses
@@ -163,8 +166,8 @@ public class LauncherActivity extends Activity {
         scroll.addView(root);
 
         TextView title = label("VorteX Inferno", 30, TEXT, true); root.addView(title);
-        root.addView(label(t("Port no oficial basado en d2r-mobile. Usa tus propios archivos del juego.",
-                             "Unofficial port based on d2r-mobile. Uses your own game files."), 14, DIM, false));
+        root.addView(label(t("Port no oficial basado en el de jhaizhou-ops (MIT). Usa tus propios archivos del juego.",
+                             "Unofficial port based on jhaizhou-ops' work (MIT). Uses your own game files."), 14, DIM, false));
 
         // Aviso de versión nueva en las releases de GitHub (UpdateCheck) | new version notice from the GitHub releases
         updatePanel = panel(); updatePanel.setVisibility(View.GONE); root.addView(updatePanel, gap(dp(12)));
@@ -188,8 +191,8 @@ public class LauncherActivity extends Activity {
             prep.setOnClickListener(v -> { startActivity(new Intent(this, SetupActivity.class)); finish(); });
             sp.addView(prep, gap(dp(10)));
             if (!SetupService.running) {
-                TextView adv = label(t("Avanzado: ya copié el paquete hecho en el PC a Download/S2X/D2R Mobile → Jugar igualmente",
-                                       "Advanced: I already copied a PC-made pack to Download/S2X/D2R Mobile → play anyway"), 13, DIM, false);
+                TextView adv = label(t("Avanzado: ya copié el paquete hecho en el PC a Download/VorteX Inferno → Jugar igualmente",
+                                       "Advanced: I already copied a PC-made pack to Download/VorteX Inferno → play anyway"), 13, DIM, false);
                 adv.setFocusable(true); adv.setPadding(0, dp(10), 0, 0);
                 adv.setOnClickListener(v -> play(null, null));
                 sp.addView(adv);
@@ -327,7 +330,7 @@ public class LauncherActivity extends Activity {
                                                       android.widget.Toast.LENGTH_LONG).show();
                         recreate();
                     });
-                }, "d2rv-uninstall").start();
+                }, "vxi-uninstall").start();
             })
             .show();
     }
@@ -379,7 +382,7 @@ public class LauncherActivity extends Activity {
         if (listening) return;
         listening = true;
         WifiManager wifi = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-        if (wifi != null) { multicastLock = wifi.createMulticastLock("d2rv-discovery"); multicastLock.setReferenceCounted(false); multicastLock.acquire(); }
+        if (wifi != null) { multicastLock = wifi.createMulticastLock("vxi-discovery"); multicastLock.setReferenceCounted(false); multicastLock.acquire(); }
         new Thread(() -> {
             try (DatagramSocket s = new DatagramSocket(null)) {
                 s.setReuseAddress(true); s.setBroadcast(true); s.setSoTimeout(500); s.bind(new InetSocketAddress(ANNOUNCE_PORT));
@@ -394,7 +397,7 @@ public class LauncherActivity extends Activity {
                 ui.post(() -> gamesEmpty.setText(t("No se puede escuchar la red local (puerto " + ANNOUNCE_PORT + "): usa la dirección manual.",
                                                     "Cannot listen on the local network (port " + ANNOUNCE_PORT + "): use the manual address.")));
             }
-        }, "d2rv-discovery").start();
+        }, "vxi-discovery").start();
         ui.post(refresh);
     }
 
@@ -407,7 +410,7 @@ public class LauncherActivity extends Activity {
 
     private void parse(String ip, String msg) {
         String[] f = msg.trim().split("\\|", -1);
-        if (f.length < 8 || !f[0].equals("D2RV")) return;
+        if (f.length < 8 || !f[0].equals("VXIN")) return;
         Game g = new Game();
         try { g.proto = Integer.parseInt(f[1]); g.port = Integer.parseInt(f[2]); } catch (NumberFormatException e) { return; }
         g.ip = ip; g.inGame = f[3].equals("1"); g.elysium = f[4].equals("1"); g.full = f[5].equals("1"); g.name = f[6]; g.platform = f[7]; if (f.length > 8) g.version = f[8]; g.seen = System.currentTimeMillis();
@@ -417,7 +420,7 @@ public class LauncherActivity extends Activity {
     private void showGames() {
         long now = System.currentTimeMillis();
         List<Game> list = new ArrayList<>();
-        synchronized (games) { games.values().removeIf(g -> now - g.seen > 4000); list.addAll(games.values()); }
+        synchronized (games) { games.values().removeIf(g -> now - g.seen > LIST_TTL_MS); list.addAll(games.values()); }
         // No rehacer los botones si no ha cambiado nada (perdería el foco del mando) | don't rebuild unchanged rows (the controller would lose focus)
         StringBuilder sig = new StringBuilder();
         for (Game g : list) sig.append(g.ip).append(g.port).append(g.inGame).append(g.full).append(g.name).append(g.version).append(';');

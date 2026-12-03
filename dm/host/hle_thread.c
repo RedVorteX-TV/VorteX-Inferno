@@ -143,11 +143,11 @@ static int64_t block(thr_t *t, int kind, int64_t ns) {   // 启动时间线：�
     if (t->handle == 0x1001) dm_prof_add(PROF_MAIN_WAIT, d, 0);
     return r;
 }
-// 主线程的短等待先自旋再睡：D2R 主线程每帧约 45 次等工作线程持有的客体锁，81% 只等 10–25 µs（Redmi K50 Ultra 营地），其中大半是
+// 主线程的短等待先自旋再睡：Diablo II 主线程每帧约 45 次等工作线程持有的客体锁，81% 只等 10–25 µs（Redmi K50 Ultra 营地），其中大半是
 // futex 睡下、唤醒与核心退出空闲的开销，而不是持锁时间。先照常登记为等待者（交接仍会选中它），放开 G，轮询自己的 woke 至多
 // g_spin_ns，再照旧睡。宿主不要求就不开：DM_HLE_SPIN_US（安卓 App 设置）；只有客体主线程自旋。
 // 对照：DM_HLE_SPIN_AB=N 时只在偶数个 N 秒里自旋，与引擎的 gfx-ab-toggle 同相位（单调时钟秒数 / N 为偶数 = 开）。
-// Short waits of the main thread spin before they sleep. D2R's main thread waits ~45 times a frame on guest locks held by its
+// Short waits of the main thread spin before they sleep. Diablo II's main thread waits ~45 times a frame on guest locks held by its
 // job workers, 81% of them for 10–25 us (Redmi K50 Ultra camp), and most of that is the futex sleep, the wake-up and the
 // core's idle exit rather than the holder. The thread registers as a waiter as before (so a handoff still picks it), releases
 // G and polls its woke flag for up to g_spin_ns, then sleeps as before. Off unless the host asks: DM_HLE_SPIN_US (the Android

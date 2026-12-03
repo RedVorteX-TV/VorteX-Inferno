@@ -83,7 +83,7 @@ uint64_t dm_audio_render_calls(void);   // 声卡回调累计次数（静音接�
 //   0x92   远处房间：客户端换房间时改地图状态（记下客户端；换幕前按原版撤掉我们加的房间） dm_world.c  0x5dcd64（bl 0x52ea90 调用点；同一函数）
 //   0x93   远处房间：客户端离局时改地图状态（从我们加的房间表里摘掉客户端，不发包） dm_world.c  0x5dc3d4 / 0x5dc434（bl 0x52ea90 两个调用点）
 //   0x94   远处房间：每拍给客户端发相邻房间单位变化之后，再对我们持有的远处房间发一遍（被打、死亡、掉落在远处也看得到） dm_world.c  0x5dc914（bl 0x634270 调用点）
-//   0xf0 起为本移植（Linux，取自 D2R-Rakanishu / N1v0k）自己的宿主调用，上游按 0x91、0x92… 往上排，合并时不撞号
+//   0xf0 起为本移植（Linux，取自 Rakanishu / N1v0k）自己的宿主调用，上游按 0x91、0x92… 往上排，合并时不撞号
 //   0xf4   物品外观：单位 → 定义路径（3D 模型；门重放被挪走的两条指令）     dm_looks.c     0xa1a194（入口：svc #0xf4; ret）
 //   0xf5   物品外观：物品 → 背包图（同上）                                    dm_looks.c     0x45c430（入口：svc #0xf5; ret）
 //   0xf6   物品颜色：物品 → 颜色（人物、背包图、地上都问它）                  dm_looks.c     0x577f10（入口：svc #0xf6; ret）
@@ -114,7 +114,7 @@ uint64_t dm_audio_render_calls(void);   // 声卡回调累计次数（静音接�
 //   0x92   Far rooms: map status update during a client room change (records the client; before an act change our rooms are removed the original way) dm_world.c  0x5dcd64 (bl 0x52ea90 call site; same function)
 //   0x93   Far rooms: map status update when a client leaves the game (the client is taken off our rooms' lists, no packets) dm_world.c  0x5dc3d4 / 0x5dc434 (two bl 0x52ea90 call sites)
 //   0x94   Far rooms: after the per-tick unit updates for the client's neighbour rooms, the same pass for the far rooms we hold (hits, deaths and drops far away show up) dm_world.c  0x5dc914 (bl 0x634270 call site)
-//   0xf0 and up: this port's own host calls (Linux, taken from D2R-Rakanishu by N1v0k); upstream counts up from 0x91, so merges do not collide
+//   0xf0 and up: this port's own host calls (Linux, taken from Rakanishu by N1v0k); upstream counts up from 0x91, so merges do not collide
 //   0xf4   Item looks, 3D model: unit -> definition path (the gate replays the two displaced instructions)   dm_looks.c  0xa1a194 (entry: svc #0xf4; ret)
 //   0xf5   Item looks, inventory picture: item -> picture (same gate)                                     dm_looks.c  0x45c430 (entry: svc #0xf5; ret)
 //   0xf6   Item colour: item -> colour (figure, inventory picture and world ask it)                      dm_looks.c  0x577f10 (entry: svc #0xf6; ret)
@@ -122,5 +122,5 @@ uint64_t dm_audio_render_calls(void);   // 声卡回调累计次数（静音接�
 //   0xf8   Unsocketing: free-cell search for a returned insert (what the cube cannot take goes to the inventory) dm_unsocket.c  0x707e30 (bl 0x5605c0 call site)
 //   0xf9   Unsocketing: deletion of an insert that could not be placed (it goes back into its item)      dm_unsocket.c  0x707d34 (bl 0x65a180 call site)
 enum { SVC_HOST_TACT_ZLIB = 0x80, SVC_HOST_C2S_DELIVER = 0x81, SVC_HOST_C2S_SYS = 0x82, SVC_HOST_GRANNY_A = 0x83, SVC_HOST_GRANNY_B = 0x84, SVC_HOST_PRIVATE_SKILL_RENDER = 0x85, SVC_HOST_PRIVATE_SKILL_AIM = 0x86, SVC_HOST_GROUND_ASSET = 0x87, SVC_HOST_DROP_SOUND = 0x88, SVC_HOST_RIFT_EXIT = 0x89, SVC_HOST_JOIN_SPAWN = 0x8a, SVC_HOST_JOIN_CORPSE = 0x8b, SVC_HOST_SAVE_ACT = 0x8c, SVC_HOST_MERC_SLOT = 0x8d, SVC_HOST_MERC_SLOT_CL = 0x8e, SVC_HOST_CAM_AHEAD = 0x8f, SVC_HOST_LEGEND_APPEND = 0x90, SVC_HOST_WIDE_ADD = 0x91, SVC_HOST_WIDE_ROOM = 0x92, SVC_HOST_WIDE_LEAVE = 0x93, SVC_HOST_WIDE_UPDATE = 0x94,
-       SVC_HOST_LOOK_MODEL = 0xf4, SVC_HOST_LOOK_ICON = 0xf5, SVC_HOST_LOOK_COLOUR = 0xf6,   // D2R-Rakanishu: transfiguración y tintes | transmog and dyes
-       SVC_HOST_TRANSMUTE = 0xf7, SVC_HOST_TRANSMUTE_SPILL = 0xf8, SVC_HOST_TRANSMUTE_KEEP = 0xf9 };   // D2R-Rakanishu: desengarzar | unsocketing   // 0x87：地上物品取模型路径（dm_dropfilter.c 掉落光）   // 0x83/0x84：Granny 逐块解码调用点（hle_granny.c） | 0x87: fetch the model path for ground items (dm_dropfilter.c drop light)   // 0x83/0x84: Granny per-block decode call sites (hle_granny.c)
+       SVC_HOST_LOOK_MODEL = 0xf4, SVC_HOST_LOOK_ICON = 0xf5, SVC_HOST_LOOK_COLOUR = 0xf6,   // Rakanishu: transfiguración y tintes | transmog and dyes
+       SVC_HOST_TRANSMUTE = 0xf7, SVC_HOST_TRANSMUTE_SPILL = 0xf8, SVC_HOST_TRANSMUTE_KEEP = 0xf9 };   // Rakanishu: desengarzar | unsocketing   // 0x87：地上物品取模型路径（dm_dropfilter.c 掉落光）   // 0x83/0x84：Granny 逐块解码调用点（hle_granny.c） | 0x87: fetch the model path for ground items (dm_dropfilter.c drop light)   // 0x83/0x84: Granny per-block decode call sites (hle_granny.c)

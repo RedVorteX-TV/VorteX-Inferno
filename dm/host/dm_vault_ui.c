@@ -477,7 +477,7 @@ void dm_vault_ui_pump(void) {
       ((void (*)(void *, uint64_t, int64_t, int64_t))(b + 0x399e70))(pt, fmt, g_pg_cur, g_pg_tot); vu_text(b, vu_find(vt, "TouchV_Page", 0), pt);
       vu_frame(vu_find(vt, "TouchV_PgL", 0), g_pg_cur > 1 ? 0 : 3); vu_frame(vu_find(vt, "TouchV_PgR", 0), g_pg_cur < g_pg_tot ? 0 : 3); }   // 到头的那一侧箭头换成原版「不可用」那一帧   // 部位名已在下拉里，原先「鞋子与腰带 1 / 2」超出页码框被截成「鞋子与腰…」 | The arrow on the side that has reached the end switches to the original "disabled" frame   // the body location name is already in the dropdown; previously 「鞋子与腰带 1 / 2」(Boots & Belts 1 / 2) overflowed the page number box and was truncated to 「鞋子与腰…」(Boots and Be...)
 }
-// D2R-Rakanishu (transfiguración / desengarzar) | transmog / unsocket
+// Rakanishu (transfiguración / desengarzar) | transmog / unsocket
 const char *dm_vault_item_icon(int kind, int row) {
     for (int i = 0; i < VT_NROW; i++) if (vt_rows[i].kind == kind && vt_rows[i].row == row) return vt_rows[i].icon;
     return NULL;

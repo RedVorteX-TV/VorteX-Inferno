@@ -2,7 +2,7 @@
 // 对应 iOS 的 main.m（启动链）与 front_ios.m（视图、触屏、生命周期）；本类只做系统对接，游戏逻辑与界面都在原生层。
 // Android shell: a full-screen landscape SurfaceView; the native layer (libdm.so, dm/android/jni_android.c) runs the host and the game.
 // Counterpart of iOS's main.m (startup chain) and front_ios.m (view, touch, lifecycle); this class only does system integration, game logic and UI are all in the native layer.
-package com.xiaoboluo.d2r;
+package tv.redvortex.inferno;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -181,8 +181,8 @@ public class DmActivity extends Activity implements SurfaceHolder.Callback, Disp
         touchOverlay.setVisibility(pad ? View.GONE : View.VISIBLE);
     }
 
-    // 资源在玩家放的位置读（缺省 Download/S2X/D2R Mobile/data），要「所有文件访问」权限；没有就引导去系统设置页，回来再启动
-    // Resources are read where the player put them (default Download/S2X/D2R Mobile/data), which needs "all files access"; without it, guide the player to the system settings page and start after returning
+    // 资源在玩家放的位置读（缺省 Download/VorteX Inferno/data），要「所有文件访问」权限；没有就引导去系统设置页，回来再启动
+    // Resources are read where the player put them (default Download/VorteX Inferno/data), which needs "all files access"; without it, guide the player to the system settings page and start after returning
     private boolean ensureFileAccess() {
         if (Environment.isExternalStorageManager()) return true;
         TextView t = new TextView(this);
@@ -193,12 +193,12 @@ public class DmActivity extends Activity implements SurfaceHolder.Callback, Disp
         return false;
     }
 
-    // 导入包：玩家在电脑上用 dm/tools/d2rm_android.py 和自己的游戏文件做出 android 文件夹，拷到 Download/S2X/D2R Mobile/ 下；
+    // 导入包：玩家在电脑上用 dm/tools/vortex_android.py 和自己的游戏文件做出 android 文件夹，拷到 Download/VorteX Inferno/ 下；
     // 这里把它拷进内部目录 files/dm/（out、shaders、overlay、derived.tsv、pack_info.txt）。pack_info.txt 与已导入的逐字相同就不再拷。
     // 先拷到 files/dm/import.part/，齐了再逐项换上，pack_info.txt 最后放：中途被杀或空间不够，下次打开从头再导，不会用到半份。
     // 原生库加载之前做：不含游戏内容的发布包，几张表在库加载时就从 derived.tsv 读（dm/host/dm_derived_rt.h）。
-    // Import pack: the player makes the android folder on a computer with dm/tools/d2rm_android.py and their own game files and copies it to
-    // Download/S2X/D2R Mobile/; this copies it into the internal files/dm/ (out, shaders, overlay, derived.tsv, pack_info.txt). Nothing is copied
+    // Import pack: the player makes the android folder on a computer with dm/tools/vortex_android.py and their own game files and copies it to
+    // Download/VorteX Inferno/; this copies it into the internal files/dm/ (out, shaders, overlay, derived.tsv, pack_info.txt). Nothing is copied
     // when pack_info.txt is the same as the imported one. It goes to files/dm/import.part/ first and replaces the items one by one once complete,
     // pack_info.txt last: if the app is killed or runs out of space, the next start imports again and half a copy is never used.
     // Done before the native library loads: in the release APK without game content, a few tables are read from derived.tsv at load time.
@@ -315,7 +315,7 @@ public class DmActivity extends Activity implements SurfaceHolder.Callback, Disp
     private void transferSaves(File game) {
         String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
         for (SaveTransfer.Result r : SaveTransfer.run(game, new File(getFilesDir(), "save"), stamp)) {
-            String where = r.path == null ? null : "Download/S2X/D2R Mobile/" + r.path;
+            String where = r.path == null ? null : "Download/VorteX Inferno/" + r.path;
             String text = switch (r.kind) {
                 case SaveTransfer.EXPORTED -> getString(R.string.dmAndroidSaveExported, where);
                 case SaveTransfer.EXPORT_EMPTY -> getString(R.string.dmAndroidSaveExportEmpty);
@@ -342,8 +342,8 @@ public class DmActivity extends Activity implements SurfaceHolder.Callback, Disp
         if (started || importing || !resumed || (!phoneBuilt && !ensureFileAccess())) return;
         File downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
         boolean shared = Environment.isExternalStorageManager();
-        if (!libraryLoaded && !savesTransferred && shared) { savesTransferred = true; transferSaves(new File(downloads, "S2X/D2R Mobile")); }
-        if (!libraryLoaded && !phoneBuilt && !ensureImported(new File(downloads, "S2X/D2R Mobile/android"))) return;
+        if (!libraryLoaded && !savesTransferred && shared) { savesTransferred = true; transferSaves(new File(downloads, "VorteX Inferno")); }
+        if (!libraryLoaded && !phoneBuilt && !ensureImported(new File(downloads, "VorteX Inferno/android"))) return;
         if (gameFrame.getParent() == null) setContentView(gameFrame);
         if (!libraryLoaded) {
             // 与 jni_android.c 选运行目录同一条规则：内部目录有主程序就用内部目录，否则用外部私有目录
@@ -389,12 +389,12 @@ public class DmActivity extends Activity implements SurfaceHolder.Callback, Disp
         if (ext == null) { showStartError(getString(R.string.dmAndroidStorage)); return; }
         nativeSurface(view.getHolder().getSurface(), view.getWidth(), view.getHeight());
         updateRefresh();
-        // 资源目录缺省 Download/S2X/D2R Mobile/data；没有这个目录、而早先的 Download/data 在时沿用早先的位置，已装好的手机不必搬数据。
+        // 资源目录缺省 Download/VorteX Inferno/data；没有这个目录、而早先的 Download/data 在时沿用早先的位置，已装好的手机不必搬数据。
         // 按目录判断而不按 .build.config：它也可以由导入的覆盖层提供，资源目录里就没有。
-        // The resource directory defaults to Download/S2X/D2R Mobile/data; when that directory does not exist but the earlier
+        // The resource directory defaults to Download/VorteX Inferno/data; when that directory does not exist but the earlier
         // Download/data does, the earlier one is kept, so existing installs need not move their data. The test is the directory,
         // not .build.config: the imported overlay can provide that file, and then the resource directory has none.
-        File data = new File(downloads, "S2X/D2R Mobile/data"), earlier = new File(downloads, "data");
+        File data = new File(downloads, "VorteX Inferno/data"), earlier = new File(downloads, "data");
         if (!data.isDirectory() && earlier.isDirectory()) data = earlier;
         if (phoneBuilt) data = GameSetup.data(this);
         String src = data.getAbsolutePath();
@@ -518,7 +518,7 @@ public class DmActivity extends Activity implements SurfaceHolder.Callback, Disp
     }
 
     private String shareLogHeader(String version, long code) {
-        StringBuilder h = new StringBuilder("D2R Mobile Diagnostics\n");
+        StringBuilder h = new StringBuilder("VorteX Inferno Diagnostics\n");
         h.append("导出时间 ").append(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(new Date())).append('\n');
         h.append("版本 ").append(version).append(" 构建 ").append(code).append('\n');
         h.append("机型 ").append(android.os.Build.MANUFACTURER).append(' ').append(android.os.Build.MODEL)
@@ -640,7 +640,7 @@ public class DmActivity extends Activity implements SurfaceHolder.Callback, Disp
     @Override protected void onResume() { super.onResume(); resumed = true; immersive(); startHost(); updateRefresh(); if (started) { nativeFocus(3); if (touchOverlay != null && bootFailure == 0) applyPadMode(PadInput.isPadMode()); if (camSensor != null) camSensor.start(nativeCamSensor()); if (camButtons != null) camButtons.start(); if (camThreats != null) camThreats.start(); } }
     @Override protected void onPause() { resumed = false; if (camSensor != null) camSensor.stop(); if (camButtons != null) camButtons.stop(); if (camThreats != null) camThreats.stop(); if (inputDialog != null) inputDialog.dismiss(); releaseTouches(); PadInput.reset(); if (touchOverlay != null) touchOverlay.setInputEnabled(false); if (started) nativeFocus(0); super.onPause(); }
     @Override protected void onStart() { super.onStart(); if (started) nativeFocus(2); }
-    @Override protected void onStop() { if (started) nativeFocus(1); com.xiaoboluo.d2r.widget.HeroWidgetProvider.requestUpdate(this); super.onStop(); }
+    @Override protected void onStop() { if (started) nativeFocus(1); tv.redvortex.inferno.widget.HeroWidgetProvider.requestUpdate(this); super.onStop(); }
     @Override protected void onDestroy() { if (displays != null) displays.unregisterDisplayListener(this); if (inputDialog != null) inputDialog.dismiss(); if (current.get() == this) current.clear(); super.onDestroy(); }
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) immersive(); else releaseTouches(); }
 

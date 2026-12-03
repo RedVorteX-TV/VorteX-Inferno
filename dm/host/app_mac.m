@@ -1,12 +1,12 @@
 // macOS App 形态（双击起）：宿主被包成 <名>.app 时，启动最前面替玩家把命令行那套准备好——
-//   窗口开着；存档放 ~/Library/Application Support/D2R Mobile/save（与开发用的工作区、测试存档都不相干）；
+//   窗口开着；存档放 ~/Library/Application Support/VorteX Inferno/save（与开发用的工作区、测试存档都不相干）；
 //   游戏资源文件夹第一次启动时请玩家选（记在偏好里，下次不再问；选的不是资源文件夹给明确报错、重选）；
-//   程序文件（改写后的游戏程序，产物目录）随包放在 Contents/Resources/product；日志写到 ~/Library/Logs/D2R Mobile/host.log。
+//   程序文件（改写后的游戏程序，产物目录）随包放在 Contents/Resources/product；日志写到 ~/Library/Logs/VorteX Inferno/host.log。
 // 命令行起（闸门、截图、脚本）不走这里：不在 .app 包里，或带了参数，一律原样。打包脚本 dm/tools/mac_app.sh。
 // macOS App form (started by double-click): when the host is packaged as <name>.app, the very first thing at startup is to prepare the command-line setup on the player's behalf --
-//   the window is on; saves go to ~/Library/Application Support/D2R Mobile/save (unrelated to the development workspace and to test saves);
+//   the window is on; saves go to ~/Library/Application Support/VorteX Inferno/save (unrelated to the development workspace and to test saves);
 //   the game resource folder is chosen by the player on first launch (remembered in preferences and not asked again; choosing something that is not a resource folder gives a clear error and another try);
-//   the program files (the rewritten game program, the build output directory) are in Contents/Resources/product inside the package; the log is written to ~/Library/Logs/D2R Mobile/host.log.
+//   the program files (the rewritten game program, the build output directory) are in Contents/Resources/product inside the package; the log is written to ~/Library/Logs/VorteX Inferno/host.log.
 // Command-line starts (gates, screenshots, scripts) do not come here: not inside an .app package, or with arguments, everything stays as it was. Packaging script: dm/tools/mac_app.sh.
 #import <Cocoa/Cocoa.h>
 #include <sys/stat.h>
@@ -17,14 +17,14 @@
 #define T(k) (@(dm_ui(k)))
 
 #ifndef APP_NAME
-#define APP_NAME "D2R Mobile"   // 存档与日志目录名；旧接口版构建时另给（host/Makefile CFLAGS_M3），两个包不共用存档 | name of the save and log directory; given separately when building the older-API version (host/Makefile CFLAGS_M3), so the two packages do not share saves
+#define APP_NAME "VorteX Inferno"   // 存档与日志目录名；旧接口版构建时另给（host/Makefile CFLAGS_M3），两个包不共用存档 | name of the save and log directory; given separately when building the older-API version (host/Makefile CFLAGS_M3), so the two packages do not share saves
 #endif
 static NSString *const kRomfsKey = @"RomfsDir";
 
 // 提示文字里带一个参数（中英表里的格式是 C 的 %s）：按 UTF-8 拼。-[NSString stringWithFormat:] 的 %s 按系统旧编码解读字节，
-// 中文文件夹名（的「D2R Mobile」）在提示框里显示成空的引号
+// 中文文件夹名（的「VorteX Inferno」）在提示框里显示成空的引号
 // The prompt text carries one argument (the format in the i18n table is C %s): concatenated as UTF-8. The %s of -[NSString stringWithFormat:] interprets bytes in the legacy system encoding,
-// so a Chinese folder name (e.g. "D2R Mobile" in Chinese) showed up as empty quotes in the alert
+// so a Chinese folder name (e.g. "VorteX Inferno" in Chinese) showed up as empty quotes in the alert
 static NSString *fmt1(const char *key, NSString *arg) {
     const char *dm_ui(const char *key); char b[1024]; snprintf(b, sizeof b, dm_ui(key), arg.UTF8String ?: ""); return @(b) ?: @"";
 }
@@ -122,7 +122,7 @@ int dm_app_bootstrap(int *argc, char ***argv) {
         NSUserDefaults *ud = NSUserDefaults.standardUserDefaults;
         // 包标识换过（内测正式包为了 iCloud 改用与 iOS 包同一个标识）：偏好按包标识分域，选过的资源文件夹、看过键位对照这两项从旧域（公开口径的标识）接过来一次，免得再选一遍
         // The bundle identifier has changed (the internal build switched to the same identifier as the iOS package for iCloud): preferences are scoped by bundle identifier, so the two items - the chosen resource folder and having seen the key reference - are carried over once from the old domain (the identifier of public builds), to avoid choosing again
-        if (![ud stringForKey:kRomfsKey] && ![NSBundle.mainBundle.bundleIdentifier isEqualToString:@"org.d2rmobile.mac"]) { NSUserDefaults *old = [[NSUserDefaults alloc] initWithSuiteName:@"org.d2rmobile.mac"]; NSString *r = [old stringForKey:kRomfsKey];
+        if (![ud stringForKey:kRomfsKey] && ![NSBundle.mainBundle.bundleIdentifier isEqualToString:@"tv.redvortex.inferno.mac"]) { NSUserDefaults *old = [[NSUserDefaults alloc] initWithSuiteName:@"tv.redvortex.inferno.mac"]; NSString *r = [old stringForKey:kRomfsKey];
             if (r) { [ud setObject:r forKey:kRomfsKey]; if ([old boolForKey:@"KeysShown"]) [ud setBool:YES forKey:@"KeysShown"]; LOG("App：从旧包标识的偏好里接过资源文件夹 %s", r.UTF8String); } }
         NSString *saved = [ud stringForKey:kRomfsKey], *why = nil, *bundled = res_item(@"romfs");
         NSString *rom = bundled ? romfs_root(bundled, &why) : saved ? romfs_root(saved, &why) : nil;

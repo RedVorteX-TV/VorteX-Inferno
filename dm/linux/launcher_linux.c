@@ -920,12 +920,12 @@ static int join_ui(SDL_Renderer *r) {
         char m[160]; struct sockaddr_in from; socklen_t fl = sizeof from; ssize_t k;
         while (s >= 0 && (k = recvfrom(s, m, sizeof m - 1, 0, (struct sockaddr *)&from, &fl)) > 0) {
             m[k] = 0; netgame_t t = {0}; char *f[9]; int nf = 0; for (char *q = m; q && nf < 9; ) { f[nf++] = q; q = strchr(q, '|'); if (q) *q++ = 0; }   // campos vacíos cuentan (personaje sin nombre)
-            if (nf < 6 || strcmp(f[0], "D2RV")) continue;
+            if (nf < 6 || strcmp(f[0], "VXIN")) continue;
             t.proto = atoi(f[1]); t.port = atoi(f[2]); t.ingame = atoi(f[3]); t.ely = atoi(f[4]); t.busy = atoi(f[5]); if (nf > 6) snprintf(t.name, sizeof t.name, "%s", f[6]); if (nf > 7) snprintf(t.plat, sizeof t.plat, "%s", f[7]); if (nf > 8) snprintf(t.ver, sizeof t.ver, "%s", f[8]);
             inet_ntop(AF_INET, &from.sin_addr, t.ip, sizeof t.ip); t.seen = SDL_GetTicks(); int lo = !strncmp(t.ip, "127.", 4), j;
             for (j = 0; j < ng; j++) if (g[j].port == t.port && !strcmp(g[j].name, t.name) && (!strcmp(g[j].ip, t.ip) || lo || !strncmp(g[j].ip, "127.", 4))) break;   // la misma partida por bucle y por la red: una sola fila, con la IP de red
             if (j < ng) { if (lo && strncmp(g[j].ip, "127.", 4)) snprintf(t.ip, sizeof t.ip, "%s", g[j].ip); g[j] = t; } else if (ng < 8) g[ng++] = t; }
-        for (int j = 0; j < ng; j++) if (SDL_GetTicks() - g[j].seen > 4000) { g[j] = g[--ng]; j--; }   // dejó de anunciarse | stopped announcing
+        for (int j = 0; j < ng; j++) if (SDL_GetTicks() - g[j].seen > 10000) { g[j] = g[--ng]; j--; }   // 10 s sin anuncio (igual que Android) | 10 s without an announcement (same as Android)
         int nrow = ng + 2; if (cur >= nrow) cur = nrow - 1;
         SDL_SetRenderDrawColor(r, 18, 10, 9, 255); SDL_RenderClear(r);
         SDL_SetRenderDrawColor(r, 60, 14, 12, 255); SDL_Rect band = {0, 0, LW, 112}; SDL_RenderFillRect(r, &band);

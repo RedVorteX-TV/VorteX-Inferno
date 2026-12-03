@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # 把改写后的模块映像直接写成一个苹果格式的动态库 Guest.framework/Guest：只装段，没有符号，没有代码之外的任何东西。
 # 只用 Python 标准库，不调用编译器、链接器或任何苹果工具，在 macOS / Linux / Windows 上产出逐字节相同的文件。
-# 给谁用：壳安装包（ios/tools/shell_build.sh）不含游戏程序；使用者用自己的游戏文件改写出模块映像后，由 d2rm_pack.py 调本脚本
+# 给谁用：壳安装包（ios/tools/shell_build.sh）不含游戏程序；使用者用自己的游戏文件改写出模块映像后，由 vortex_pack.py 调本脚本
 # 写出这个库、放进安装包的 Frameworks/，再用自签工具整包签名。宿主的装载器（host/loader.c 的 DM_SHELL 分支）加载它并按节名取段。
 #
 # 节的布局与内嵌做法（ios/tools/gen_embed.py）一致，装载器不用分两套：
@@ -16,7 +16,7 @@
 # 用法：guest_dylib.py <产物目录> <输出目录> <模块名...>     输出 <输出目录>/Guest.framework/{Guest,Info.plist}
 # Write the rewritten module images directly as one Apple-format dynamic library Guest.framework/Guest: it holds only segments, no symbols, and nothing other than the code.
 # Uses only the Python standard library, calls no compiler, linker or any Apple tool, and produces byte-for-byte identical files on macOS / Linux / Windows.
-# Who it is for: the shell install package (ios/tools/shell_build.sh) contains no game program; after users rewrite the module images from their own game files, d2rm_pack.py calls this script
+# Who it is for: the shell install package (ios/tools/shell_build.sh) contains no game program; after users rewrite the module images from their own game files, vortex_pack.py calls this script
 # to write this library and put it into the install package's Frameworks/, and then the whole package is signed with a sideloading tool. The host's loader (the DM_SHELL branch of host/loader.c) loads it and fetches the segments by section name.
 # The section layout matches the embedded approach (ios/tools/gen_embed.py), so the loader does not need two variants:
 # __TEXT,__dm<name>x0   original text: [0, round16K(TEXT_END))

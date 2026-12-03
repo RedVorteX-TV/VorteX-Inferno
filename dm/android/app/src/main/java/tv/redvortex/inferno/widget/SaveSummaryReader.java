@@ -1,4 +1,4 @@
-package com.xiaoboluo.d2r.widget;
+package tv.redvortex.inferno.widget;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -72,7 +72,7 @@ public final class SaveSummaryReader {
         return new Result(heroes.isEmpty()?(rejected>0 || scanFailed?State.ERROR:State.EMPTY):(rejected>0 || scanFailed?State.PARTIAL:State.READY),heroes,rejected);
     }
 
-    /** 仅支持已有本仓依据的D2R版本；没有经验表就不计算百分比。 | Only accepts D2R versions evidenced in this repository; no experience table means no percentage. */
+    /** 仅支持已有本仓依据的 Diablo II 版本；没有经验表就不计算百分比。 | Only accepts Diablo II versions evidenced in this repository; no experience table means no percentage. */
     static Hero parse(byte[] bytes) {
         if (bytes==null || bytes.length<0x15b || bytes.length>MAX_SAVE_BYTES) return null;
         ByteBuffer data=ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);

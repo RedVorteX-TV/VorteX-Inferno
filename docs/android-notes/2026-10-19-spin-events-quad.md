@@ -10,7 +10,7 @@ The engine's in-process A/B (`gfx-ab-toggle`) only reaches engine switches. The 
 
 ## The guest main thread spins before its short waits sleep (PR #26)
 
-D2R's main thread waits about 45 times a frame on guest mutexes its two job workers hold, and 81% of those waits last 10–25 µs. With `DM_HLE_SPIN_US=30` (the Android default) the thread polls its wake flag for up to 30 µs before it sleeps. `DM_HLE_SPIN_AB=10` alternated it every 10 s in one camp run (22 periods, about 6,100 steady frames per arm):
+Diablo II's main thread waits about 45 times a frame on guest mutexes its two job workers hold, and 81% of those waits last 10–25 µs. With `DM_HLE_SPIN_US=30` (the Android default) the thread polls its wake flag for up to 30 µs before it sleeps. `DM_HLE_SPIN_AB=10` alternated it every 10 s in one camp run (22 periods, about 6,100 steady frames per arm):
 
 | | Spin on | Spin off | On − off, 21 adjacent pairs (95% CI) |
 |---|---|---|---|

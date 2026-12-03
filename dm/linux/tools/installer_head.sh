@@ -364,7 +364,7 @@ if grep -qx "TARGET=linux" "$OUTP/linux/dm/pack_info.txt" 2>/dev/null && grep -q
   ok "ya estaba hecho (borra $OUTP para rehacerlo)"
 else
   [ -d "$OUTP/linux/dm" ] && say "el código ha cambiado el overlay: regenero el paquete"
-  (cd "$SRC" && python3 -u dm/tools/d2rm_android.py --target linux "$UPD_GEN" "$OUTP") 2>&1 | tee -a "$LOG"
+  (cd "$SRC" && python3 -u dm/tools/vortex_android.py --target linux "$UPD_GEN" "$OUTP") 2>&1 | tee -a "$LOG"
   [ "${PIPESTATUS[0]}" -eq 0 ] || die "falló la generación del paquete (mira el mensaje de arriba)"
   [ -n "$SRCSHA" ] && echo "$SRCSHA" > "$OUTP/.overlay-sha"
   ok "paquete en $OUTP/linux/dm"

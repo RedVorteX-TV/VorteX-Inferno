@@ -23,13 +23,13 @@ player" below.
 
 ## Installing as a player
 
-The release page's `D2RMobile-android.apk` contains no game content (built by
+The release page's `VorteX-Inferno-android.apk` contains no game content (built by
 `dm/android/tools/shell_apk.sh`: the three tables generated from game files are
 replaced by stand-ins that read the imported `derived.tsv` at run time, as in the
 iOS shell). You make the game content on a computer from your own game files:
 
 ```sh
-python3 dm/tools/d2rm_android.py <Update directory of the Switch version 3.4.95035> <output directory>
+python3 dm/tools/vortex_android.py <Update directory of the Switch version 3.4.95035> <output directory>
 ```
 
 It rewrites the game program for Android, translates every shader into a Vulkan
@@ -37,10 +37,10 @@ bundle, generates the touch overlay and a few data tables, and writes
 `<output directory>/android/`. The tools it needs are listed at the top of the
 script (Python packages, the .NET SDK, and `spirv-opt` / `spirv-val` / `glslc`
 from the Vulkan SDK); it reports anything missing. On Windows and Apple silicon Macs,
-`--shell <D2RMobile-shell-build-input.zip from the same release>` uses the shell's prebuilt shader
+`--shell <VorteX-Inferno-shell-build-input.zip from the same release>` uses the shell's prebuilt shader
 translator and texture library, so neither the .NET SDK nor clang is needed.
 
-Copy the whole `android` folder to `Download/S2X/D2R Mobile/` on the phone, and
+Copy the whole `android` folder to `Download/VorteX Inferno/` on the phone, and
 your game resources (the whole `RomFS/data` directory) to `data` in the same
 place. Open the App: when it finds a new import pack it copies it into the
 internal `files/dm/` (with progress; the first time takes a minute or two), then
@@ -98,7 +98,7 @@ it into the internal directories below.
 | App internal `files/dm/overlay/` | Required CASC touch overlay, including `overlay.manifest`, generated from the matching source and the user's resources |
 | App internal `files/dm/overlay/touchart/`, `files/dm/overlay/hud_v4_ui/` | Skill atlases and their silver silhouettes, map icon, circle frame, bottom bar art, and the skill-button socket (the repository's `dm/ios/Sources/ControlArt/dm_mobile_socket.png`), staged by `stage_touch_assets.py`. The touch controls draw them the same way as iOS (`dm/ios/Sources/DmTouchControlArt.h`, `DmTouchOverlay.m`); the joystick is drawn in code |
 | App internal `files/dm/overlay_variants/` | Optional: a complete overlay per combination of the Custom switches that go through the overlay (now only "Item notes and old names"), each with its own `overlay.manifest`; at start the App layers the one matching the switches in front of `overlay/` |
-| Shared `Download/S2X/D2R Mobile/data/` | User's resource archives and `.build.config`; requires Android's all-files-access setting. When this directory does not exist but the earlier `Download/data/` does, the App keeps using `Download/data/` |
+| Shared `Download/VorteX Inferno/data/` | User's resource archives and `.build.config`; requires Android's all-files-access setting. When this directory does not exist but the earlier `Download/data/` does, the App keeps using `Download/data/` |
 | App internal `files/dm/derived.tsv`, `files/dm/pack_info.txt` | Data tables generated from game files (read at startup by the release APK without game content); the import pack's product code and creation time |
 | App internal `files/save/` | Saves; preserve during upgrades |
 | App internal `files/temp/`, `files/dm/boot.log` | Temporary files and appended startup logs |
@@ -146,7 +146,7 @@ lists during start-up, so a first visit to the places it covers does not
 stutter while pipelines build. `dm/android/tools/merge_warm_lists.py` merges
 several devices' `files/dm/vk-pipeline-list.bin` into one seed. A seed only
 works with the bundles it was recorded with, so it ships with them:
-`dm/tools/d2rm_android.py --warm-seed <file>` puts one into the import pack,
+`dm/tools/vortex_android.py --warm-seed <file>` puts one into the import pack,
 checks it before the slow steps, and records it in `pack_info.txt` as
 `WARM_SEED=<sha256 prefix>`. Keep seeds outside the repository. The seed only
 helps a first launch: a phone that already has `files/dm/vk-pipeline-list.bin`
@@ -181,9 +181,9 @@ checks can run without a device:
 
 ```sh
 javac -encoding UTF-8 -d /tmp/dm-input-tests \
-  dm/android/app/src/main/java/com/xiaoboluo/d2r/TextInputRules.java \
+  dm/android/app/src/main/java/tv/redvortex/inferno/TextInputRules.java \
   dm/android/tests/TextInputRulesTest.java
-java -cp /tmp/dm-input-tests com.xiaoboluo.d2r.TextInputRulesTest
+java -cp /tmp/dm-input-tests tv.redvortex.inferno.TextInputRulesTest
 ```
 
 Save export / import (`SaveTransfer.java`, see "Backing up and moving saves" in
@@ -191,9 +191,9 @@ Save export / import (`SaveTransfer.java`, see "Backing up and moving saves" in
 
 ```sh
 javac -encoding UTF-8 -d /tmp/dm-save-tests \
-  dm/android/app/src/main/java/com/xiaoboluo/d2r/SaveTransfer.java \
+  dm/android/app/src/main/java/tv/redvortex/inferno/SaveTransfer.java \
   dm/android/tests/SaveTransferTest.java
-java -cp /tmp/dm-save-tests com.xiaoboluo.d2r.SaveTransferTest
+java -cp /tmp/dm-save-tests tv.redvortex.inferno.SaveTransferTest
 ```
 
 Device acceptance must separately record installation, genuine GPU output/FPS,

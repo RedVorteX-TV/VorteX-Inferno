@@ -2,7 +2,7 @@
 
 English: [2026-11-16-xclipse-depth24-float.md](2026-11-16-xclipse-depth24-float.md)
 
-[#250](https://github.com/jhaizhou-ops/d2r-mobile/issues/250)：三星 Exynos 手机（S22 Ultra / Xclipse 920、A55 / Xclipse 530、S25 FE / Xclipse 940）开游戏黑屏几秒后闪退，日志是 `vkGetPhysicalDeviceImageFormatProperties(...) failed: -11`，调用栈 `get_image_slow` ← `clear_attachment`。
+[#250](upstream #250)：三星 Exynos 手机（S22 Ultra / Xclipse 920、A55 / Xclipse 530、S25 FE / Xclipse 940）开游戏黑屏几秒后闪退，日志是 `vkGetPhysicalDeviceImageFormatProperties(...) failed: -11`，调用栈 `get_image_slow` ← `clear_attachment`。
 
 ## 原因
 

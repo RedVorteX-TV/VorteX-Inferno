@@ -1,17 +1,17 @@
 #!/bin/bash
-# 出 Linux ARM64 的 AppImage（不含任何游戏内容）：玩家用自己的游戏文件做导入包（dm/tools/d2rm_android.py --target linux），AppImage 运行时读它。
+# 出 Linux ARM64 的 AppImage（不含任何游戏内容）：玩家用自己的游戏文件做导入包（dm/tools/vortex_android.py --target linux），AppImage 运行时读它。
 #   build_appimage.sh --gen <输出目录>/linux/build-gen [--out <目录>] [--sysroot <目录>] [--runtime <runtime-aarch64>] [--appdir-only] [--jobs N]
-#   --gen       d2rm_android.py --target linux 写出的 build-gen/（三份替身表 + 亮度表 + PRODUCT）；替身只有表的条数，内容在导入包的 derived.tsv
+#   --gen       vortex_android.py --target linux 写出的 build-gen/（三份替身表 + 亮度表 + PRODUCT）；替身只有表的条数，内容在导入包的 derived.tsv
 #   --sysroot   x86_64 上交叉编译用的 ARM64 sysroot；缺省 $DM_ROOT/build/cache/linux-sysroot，没有就用 make_sysroot.sh 现做（约 90 MB 下载）
 #   --runtime   AppImage 的 aarch64 运行时（type2-runtime 的 runtime-aarch64）；缺省从 GitHub 下载到缓存
 #   --appdir-only  只出 AppDir（与 .tar.gz），不打 AppImage
 #   --runsh     把这份 run.sh 放进 AppImage（usr/share/d2r-mobile/run.sh）：启动器的「Preparar juego」用它从玩家的 .nsp 做导入包
 # 在 ARM64 机器上直接编（要 clang 或 gcc、cmake、pkg-config、python3、SDL2 与 Vulkan 的开发包）；在 x86_64 上用 clang + lld 交叉编译（Debian / Ubuntu 主机，
 # 或任何有 Docker 的机器：dm/linux/docker/build.sh）。产物：<out>/vortex-inferno-<代号>-aarch64.AppImage。
-# Build the Linux ARM64 AppImage (no game content): players make the import pack from their own game files (dm/tools/d2rm_android.py --target linux) and the
+# Build the Linux ARM64 AppImage (no game content): players make the import pack from their own game files (dm/tools/vortex_android.py --target linux) and the
 # AppImage reads it at run time.
 #   build_appimage.sh --gen <output dir>/linux/build-gen [--out <dir>] [--sysroot <dir>] [--runtime <runtime-aarch64>] [--appdir-only] [--jobs N]
-#   --gen       the build-gen/ written by d2rm_android.py --target linux (three stand-in tables + the brightness table + PRODUCT); the stand-ins only carry
+#   --gen       the build-gen/ written by vortex_android.py --target linux (three stand-in tables + the brightness table + PRODUCT); the stand-ins only carry
 #               table sizes, the content is in the import pack's derived.tsv
 #   --sysroot   ARM64 sysroot for cross-compiling on x86_64; default $DM_ROOT/build/cache/linux-sysroot, made with make_sysroot.sh when missing (~90 MB download)
 #   --runtime   the AppImage aarch64 runtime (type2-runtime's runtime-aarch64); downloaded from GitHub into the cache by default
@@ -28,11 +28,11 @@ while [ $# -gt 0 ]; do case "$1" in
   --appdir-only) APPDIR_ONLY=1; shift;; --jobs) JOBS=$2; shift 2;; --runsh) RUNSH=$2; shift 2;;
   -h|--help) sed -n '2,12p' "$0"; exit 0;; *) echo "argumento desconocido / unknown argument: $1" >&2; exit 2;; esac; done
 t() { echo "[$(date +%T)] $*"; }; die() { t "ERROR: $*"; exit 1; }
-[ -n "$GEN" ] || die "falta --gen <salida>/linux/build-gen (d2rm_android.py --target linux) / missing --gen"
+[ -n "$GEN" ] || die "falta --gen <salida>/linux/build-gen (vortex_android.py --target linux) / missing --gen"
 GEN=$(cd "$GEN" && pwd)
 for f in dm_vault_tab.h dm_hud_exp.h dm_touch_native_art.c dm_bright_levels.inc; do [ -f "$GEN/$f" ] || die "falta $GEN/$f"; done
 # 只编替身：真表编进去的包里就带了游戏内容 | stand-ins only: a package with the real tables compiled in would carry game content
-for f in dm_vault_tab.h dm_hud_exp.h dm_touch_native_art.c; do grep -q 'dm_derived_rt.h' "$GEN/$f" || die "$GEN/$f no es un sustituto (stand-in): regenera con d2rm_android.py --target linux"; done
+for f in dm_vault_tab.h dm_hud_exp.h dm_touch_native_art.c; do grep -q 'dm_derived_rt.h' "$GEN/$f" || die "$GEN/$f no es un sustituto (stand-in): regenera con vortex_android.py --target linux"; done
 P=$(head -1 "$DM/PRODUCT" | tr -d '[:space:]')
 if [ -f "$GEN/PRODUCT" ]; then G=$(head -1 "$GEN/PRODUCT" | tr -d '[:space:]'); [ "$G" = "$P" ] || die "build-gen es de $G pero el código es $P: regenera el paquete con esta versión / pack is for $G, source is $P"; fi
 # 工作树里平时构建留下的真表会先于 build-gen 被 #include "…" 找到 | real tables left in the working tree by other builds would be found before build-gen by #include "..."

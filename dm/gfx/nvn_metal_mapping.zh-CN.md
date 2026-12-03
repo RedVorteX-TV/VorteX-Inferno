@@ -2,7 +2,7 @@
 
 English: [nvn_metal_mapping.md](nvn_metal_mapping.md)
 
-这份文档列出 NVN（Switch 的原生图形接口）的各类对象与命令，在 D2R Mobile 的图形层里分别落到 Metal 的什么上。图形层的整体结构见 [README.zh-CN.md](README.zh-CN.md)。
+这份文档列出 NVN（Switch 的原生图形接口）的各类对象与命令，在 VorteX Inferno 的图形层里分别落到 Metal 的什么上。图形层的整体结构见 [README.zh-CN.md](README.zh-CN.md)。
 
 范围：游戏主程序里有调用点的 216 个 NVN 函数（清单在 `nvn/nvn_slots.tsv`）。其余 307 个接报红桩，被调到时日志打印 `【红】NVN 未实现被调用：名字`。
 

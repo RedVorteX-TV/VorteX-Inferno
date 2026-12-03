@@ -38,7 +38,7 @@
 #include <stdarg.h>
 #include <stdatomic.h>
 #include <time.h>
-// Este port no trae los bancos de pruebas de D2R-Rakanishu (variables DM_TEST_*) | test benches not ported
+// Este port no trae los bancos de pruebas de Rakanishu (variables DM_TEST_*) | test benches not ported
 #define DM_PLAYER_BUILD 1
 
 static uint8_t *mb(void) { static uint8_t *b; if (!b) for (int i = 0; i < g_nmod; i++) if (!strcmp(g_mod[i].name, "main")) b = g_mod[i].base; return b; }
@@ -493,7 +493,7 @@ static void sim_bench_predict(uint8_t *b, uint64_t pl, uint64_t cand, const uint
 static void sim_bench_check(uint8_t *b, uint64_t pl);
 #endif
 static int g_ngear_ok, g_ngear_bad;
-static void bench_pump(uint8_t *b, uint64_t pl) { (void)b; (void)pl; }   // banco de pruebas de D2R-Rakanishu: no portado | test bench: not ported
+static void bench_pump(uint8_t *b, uint64_t pl) { (void)b; (void)pl; }   // banco de pruebas de Rakanishu: no portado | test bench: not ported
 
 
 

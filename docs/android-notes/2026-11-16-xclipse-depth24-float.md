@@ -2,7 +2,7 @@
 
 中文：[2026-11-16-xclipse-depth24-float.zh-CN.md](2026-11-16-xclipse-depth24-float.zh-CN.md)
 
-[#250](https://github.com/jhaizhou-ops/d2r-mobile/issues/250): on Samsung Exynos phones (S22 Ultra / Xclipse 920, A55 / Xclipse 530, S25 FE / Xclipse 940) the game shows a black screen for a few seconds and aborts with `vkGetPhysicalDeviceImageFormatProperties(...) failed: -11` in `get_image_slow` ← `clear_attachment`.
+[#250](upstream #250): on Samsung Exynos phones (S22 Ultra / Xclipse 920, A55 / Xclipse 530, S25 FE / Xclipse 940) the game shows a black screen for a few seconds and aborts with `vkGetPhysicalDeviceImageFormatProperties(...) failed: -11` in `get_image_slow` ← `clear_attachment`.
 
 ## Cause
 

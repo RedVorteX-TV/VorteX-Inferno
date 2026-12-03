@@ -2,7 +2,7 @@
 
 中文：[2026-11-16-fragment-subgroup-fallback.zh-CN.md](2026-11-16-fragment-subgroup-fallback.zh-CN.md)
 
-[#243](https://github.com/jhaizhou-ops/d2r-mobile/issues/243) and [#155](https://github.com/jhaizhou-ops/d2r-mobile/issues/155): the game aborts at the main menu with `Actual subgroup operation unsupported in shader stage` on drivers whose `VkPhysicalDeviceSubgroupProperties::supportedStages` holds only compute (`NVN caps subgroup ... stages=0x20`). Seen on old Adreno 650 drivers (Snapdragon 865 / 870: Retroid Pocket 5, Realme GT Neo 2; Vulkan 1.1.128) and on the Maleoon 910 (Pura 70 Ultra, Mate X5). The analysis is @kieusonlam's (#155).
+[#243](upstream #243) and [#155](upstream #155): the game aborts at the main menu with `Actual subgroup operation unsupported in shader stage` on drivers whose `VkPhysicalDeviceSubgroupProperties::supportedStages` holds only compute (`NVN caps subgroup ... stages=0x20`). Seen on old Adreno 650 drivers (Snapdragon 865 / 870: Retroid Pocket 5, Realme GT Neo 2; Vulkan 1.1.128) and on the Maleoon 910 (Pura 70 Ultra, Mate X5). The analysis is @kieusonlam's (#155).
 
 ## What the shaders contain
 
@@ -16,7 +16,7 @@ A survey of the import pack (4,559 fragment shaders) with the engine's own rewri
 
 - `xbg_spirv_quad_derivatives(..., relaxed)`: only on drivers without fragment subgroups.
   - It also rewrites calls whose result has bit uses, or whose value's immediate producers are float arithmetic or float loads (as floats).
-  - It rewrites calls whose value comes from `OpConvertFToS` / `OpConvertFToU` (back to float, neighbour, back to integer; exact for |v| < 2^24). D2R has none, but the unit test covers it.
+  - It rewrites calls whose value comes from `OpConvertFToS` / `OpConvertFToU` (back to float, neighbour, back to integer; exact for |v| < 2^24). Diablo II has none, but the unit test covers it.
   - Divergent control flow and other sources stay skipped. A direct shuffle in the entry function keeps no shuffle fallback.
 - `xbg_spirv_strip_subgroup`: removes functions the entry point cannot reach, subgroup built-in input variables nothing reads (annotations and interface entries included), and `GroupNonUniform*` capabilities once no subgroup instruction is left. It is self-contained, so the HarmonyOS build gets it too.
 - `quad_rewrite` applies both on such drivers whatever `gfx-quad-derivatives` says. The runtime loader checks capabilities after the rewrites, and `DerivativeControl` is accepted.

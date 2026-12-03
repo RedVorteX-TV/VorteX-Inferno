@@ -4,7 +4,7 @@ set -e
 : "${ANDROID_HOME:?}" "${KIT:?}"
 SDK=$ANDROID_HOME; BT=$SDK/build-tools/36.0.0; AJ=$SDK/platforms/android-36/android.jar
 SRC=$(cd "$(dirname "$0")/../../../.." && pwd); A=$SRC/dm/android/app; O=${OUT:-$KIT/out}; W=$O/apk; NB=$O/native; LIB=$NB/libdm.so
-APPID=tv.redvortex.d2rvortex; VCODE=${VCODE:?pon VCODE mayor que el del último APK}; VNAME=${VNAME:-$(sed -n 's/^#define DM_VORTEX_VERSION "\([^"]*\)".*/\1/p' "$(cd "$(dirname "$0")/../../../.." && pwd)/dm/host/dm_vortex_version.h")}
+APPID=tv.redvortex.inferno; VCODE=${VCODE:?pon VCODE mayor que el del último APK}; VNAME=${VNAME:-$(sed -n 's/^#define DM_VORTEX_VERSION "\([^"]*\)".*/\1/p' "$(cd "$(dirname "$0")/../../../.." && pwd)/dm/host/dm_vortex_version.h")}
 PRODUCT=$(head -1 $SRC/dm/PRODUCT | tr -d '\r\n ')
 VVER=$(sed -n 's/^#define DM_VORTEX_VERSION "\([^"]*\)".*/\1/p' $SRC/dm/host/dm_vortex_version.h); VPROTO=$(sed -n 's/^#define DM_NET_PROTO \([0-9]*\).*/\1/p' $SRC/dm/host/dm_vortex_version.h)
 [ -n "$VVER" ] && [ -n "$VPROTO" ] || { echo "no DM_VORTEX_VERSION"; exit 1; }
@@ -13,15 +13,15 @@ rm -rf $W && mkdir -p $W/assets && python3 $SRC/dm/android/python/pack_assets.py
 python3 $SRC/dm/android/tools/gen_strings.py --output $W/res-gen
 cp $SRC/dm/branding/vortex-inferno-1024.png $W/res-gen/mipmap-nodpi/ic_launcher.png
 # Manifiesto como lo deja Gradle: paquete = namespace (para R), ${applicationId}, versiones, sdk
-sed -e "s|<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">|<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\" package=\"com.xiaoboluo.d2r\" android:versionCode=\"$VCODE\" android:versionName=\"$VNAME\">\n    <uses-sdk android:minSdkVersion=\"31\" android:targetSdkVersion=\"36\" />|" \
+sed -e "s|<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">|<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\" package=\"tv.redvortex.inferno\" android:versionCode=\"$VCODE\" android:versionName=\"$VNAME\">\n    <uses-sdk android:minSdkVersion=\"31\" android:targetSdkVersion=\"36\" />|" \
     -e "s|\${applicationId}|$APPID|g" -e 's|<application|<application android:debuggable="true" android:extractNativeLibs="true"|' $A/src/main/AndroidManifest.xml > $W/AndroidManifest.xml
 $BT/aapt2 compile --dir $A/src/main/res -o $W/compiled/main.zip
 $BT/aapt2 compile --dir $W/res-gen -o $W/compiled/gen.zip
-$BT/aapt2 link -I $AJ --manifest $W/AndroidManifest.xml -o $W/base.apk --java $W/gen --rename-manifest-package $APPID --custom-package com.xiaoboluo.d2r \
+$BT/aapt2 link -I $AJ --manifest $W/AndroidManifest.xml -o $W/base.apk --java $W/gen --rename-manifest-package $APPID --custom-package tv.redvortex.inferno \
     -R $W/compiled/main.zip -R $W/compiled/gen.zip --auto-add-overlay -A $W/assets
-mkdir -p $W/gen/com/xiaoboluo/d2r
-cat > $W/gen/com/xiaoboluo/d2r/BuildConfig.java <<J
-package com.xiaoboluo.d2r;
+mkdir -p $W/gen/tv/redvortex/inferno
+cat > $W/gen/tv/redvortex/inferno/BuildConfig.java <<J
+package tv.redvortex.inferno;
 public final class BuildConfig {
   public static final boolean DEBUG = true;
   public static final String APPLICATION_ID = "$APPID";

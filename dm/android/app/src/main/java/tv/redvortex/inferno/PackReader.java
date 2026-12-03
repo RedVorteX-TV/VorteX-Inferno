@@ -1,7 +1,7 @@
-package com.xiaoboluo.d2r;
+package tv.redvortex.inferno;
 
-// Lector nativo de tus .nsp (libpackbuild: dm/host/dump_reader.c, de D2R-Rakanishu, N1v0k, MIT). Solo lee lo que el jugador elige.
-// Native reader of your .nsp files (libpackbuild, from D2R-Rakanishu, MIT). It reads only what the player picks.
+// Lector nativo de tus .nsp (libpackbuild: dm/host/dump_reader.c, de Rakanishu, N1v0k, MIT). Solo lee lo que el jugador elige.
+// Native reader of your .nsp files (libpackbuild, from Rakanishu, MIT). It reads only what the player picks.
 
 final class PackReader {
     static { System.loadLibrary("packbuild"); }

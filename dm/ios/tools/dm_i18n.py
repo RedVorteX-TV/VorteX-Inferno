@@ -10,7 +10,7 @@ TABLE = os.path.join(HERE, '..', '..', 'i18n', 'ui_text.tsv')
 LANGS = ('enUS', 'zhTW', 'deDE', 'esES', 'frFR', 'itIT', 'koKR', 'plPL', 'esMX', 'jaJP', 'ptBR', 'ruRU', 'zhCN')   # 原版条目的列序 | column order of the original entries
 ID0 = 300000   # 原版全部字符串表最大 id 251780；我们的条目从这里起按表序编号 | the largest id across all original string tables is 251780; our entries are numbered from here in table order
 
-PROPER = '老机型补充包|D2R Mobile Resources|D2R Mobile'   # 英文里唯一许可的中文：App 显示名与资源文件夹名（玩家在桌面 /「文件」里看到的就是这几个字，改名另案，见盘点待定 6、7） | the only Chinese allowed in English text: the App display name and the asset folder name (these are the very characters the player sees on the home screen / in "Files"; renaming is a separate matter, see open items 6 and 7 of the inventory)
+PROPER = '老机型补充包|VorteX Inferno Resources|VorteX Inferno'   # 英文里唯一许可的中文：App 显示名与资源文件夹名（玩家在桌面 /「文件」里看到的就是这几个字，改名另案，见盘点待定 6、7） | the only Chinese allowed in English text: the App display name and the asset folder name (these are the very characters the player sees on the home screen / in "Files"; renaming is a separate matter, see open items 6 and 7 of the inventory)
 FMT = re.compile(r'%[-+ #0-9.]*(?:ll|l|h|z)?[a-zA-Z@%]')   # printf / strftime / NSString 占位符：中英两列必须同序同类（运行时拿英文串当格式串用） | printf / strftime / NSString placeholders: the Chinese and English columns must match in order and type (at run time the English string is used as a format string)
 
 # 英文字数闸（进行中页「This Rift will be lost」被截断出框，靠人眼看图没拦住）：大秘境面板 / 秘境提示各栏的英文上限（字符数，占位符按 3 个字符算）。
@@ -40,7 +40,7 @@ EN_LIMITS = (
 # Keys may only contain letters and digits: the layout's "@key" parsing stops at _ (@dmCustom_auto_mana was shown as "missing string_auto_mana", measured in the iOS package on a Mac)
 # Keys that must show Chinese characters in the English UI as well (the language row of the Custom page: someone who switched to the wrong language has to be able to read it). Only allowed on text controls that specify the global font BlizzardGlobal -- the default font of the English UI has no Chinese characters
 EN_HAS_ZH = {'dmCustomLangZh', 'dmCustomLangHintZh'}
-def pforms(t):   # «one=…|other=…» (plurales de D2R-Rakanishu) → cada forma; texto normal → él mismo | each plural form, or the text itself
+def pforms(t):   # «one=…|other=…» (plurales de Rakanishu) → cada forma; texto normal → él mismo | each plural form, or the text itself
     return [m.split('=', 1)[1] for m in t.split('|')] if re.match(r'(?:one|few|many|other)=', t) else [t]
 
 def rows():
@@ -49,7 +49,7 @@ def rows():
     with open(TABLE, encoding='utf-8') as f:
         for r in csv.DictReader(f, delimiter='\t'):
             k = r['键']; zh, en, es, mx, pt, ru, ko = (r[c].replace('\\n', '\n') for c in ('中文', 'English', 'Español', 'Español MX', 'Português (Brasil)', 'Русский', '한국어'))
-            pt = pt or en   # textos de D2R-Rakanishu sin portugués: en inglés | Rakanishu texts without Portuguese: English
+            pt = pt or en   # textos de Rakanishu sin portugués: en inglés | Rakanishu texts without Portuguese: English
             if not re.fullmatch(r'dm[A-Za-z0-9]+', k) or not zh or not en or not es or not pt or not ru or not ko: raise SystemExit('dm_i18n：表里这一行不对：%r' % r)
             mx = mx or es
             for nm, t in (('英文', en), ('西语', es), ('拉美西语', mx), ('葡语', pt), ('俄语', ru), ('韩语', ko)):   # 韩文字母不在汉字区间里，韩语列同样不许混进汉字
@@ -75,8 +75,8 @@ def build(romfs, outdir, repl):
     clash = [r[0] for r in rs if r[0] in have]
     if clash: raise SystemExit('dm_i18n：键和原版重名：%s' % clash)
     col = lambda l, zh, en, es, mx, pt, ru, ko: zh if l in ('zhCN', 'zhTW') else es if l == 'esES' else mx if l == 'esMX' else pt if l == 'ptBR' else ru if l == 'ruRU' else ko if l == 'koKR' else en
-    # Textos con plurales (de D2R-Rakanishu): «one=…|other=…» se marca con las reglas del idioma («es|one=…»), que lee dm_plural.h
-    # Plural texts (from D2R-Rakanishu): "one=…|other=…" is stamped with the language rules ("es|one=…") that dm_plural.h reads
+    # Textos con plurales (de Rakanishu): «one=…|other=…» se marca con las reglas del idioma («es|one=…»), que lee dm_plural.h
+    # Plural texts (from Rakanishu): "one=…|other=…" is stamped with the language rules ("es|one=…") that dm_plural.h reads
     rule = {'zhCN': 'zh', 'zhTW': 'zh', 'esES': 'es', 'esMX': 'es', 'ptBR': 'pt', 'ruRU': 'ru', 'koKR': 'ko'}
     plural = lambda l, t: rule.get(l, 'en') + '|' + t if re.match(r'(?:one|few|many|other)=', t) else t
     add = [{'id': ID0 + i, 'Key': k, **{l: plural(l, col(l, zh, en, es, mx, pt, ru, ko)) for l in LANGS}} for i, (k, zh, en, es, mx, pt, ru, ko) in enumerate(rs)]

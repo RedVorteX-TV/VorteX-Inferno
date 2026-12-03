@@ -61,14 +61,14 @@ static uint8_t *slurp(const char *p, size_t *n) {
 // Files converted for Switch: the four bytes at 0x14 = 00 00 00 07 (0 on PC), 0x13 = log2 of the level-0 block height (same meaning as byte 0 of the game's SetPackagedTextureLayout).
 // Unconverted ones (e.g. those under hd/debug) are byte-identical to the PC files and stored linearly.
 typedef struct { int code, nvn, bl, th_hdr; uint32_t w, h, mips, hdr; uint32_t size[16]; uint64_t off[16]; const uint8_t *px; } tex_t;
-static int d2r_nvn(int code) {   // D2R .texture 格式码 → NVNformat | D2R .texture format code → NVNformat
+static int tex_nvn(int code) {   // Diablo II .texture 格式码 → NVNformat | Diablo II .texture format code → NVNformat
     switch (code) { case 0x1F: return 0x25; case 0x39: return 0x42; case 0x3A: return 0x46; case 0x3D: return 0x44;
                     case 0x3E: return 0x48; case 0x3F: return 0x49; case 0x41: return 0x4B; }
     return 0;
 }
 static int parse(const uint8_t *b, size_t n, tex_t *t) {
     if (n < 0x24 || memcmp(b, "<DE(", 4)) return -1;
-    t->code = b[4]; t->nvn = d2r_nvn(t->code); t->bl = b[0x14] == 0 && b[0x15] == 0 && b[0x16] == 0 && b[0x17] == 7; t->th_hdr = b[0x13];
+    t->code = b[4]; t->nvn = tex_nvn(t->code); t->bl = b[0x14] == 0 && b[0x15] == 0 && b[0x16] == 0 && b[0x17] == 7; t->th_hdr = b[0x13];
     memcpy(&t->w, b + 8, 4); memcpy(&t->h, b + 12, 4); memcpy(&t->mips, b + 0x1C, 4);
     if (!t->nvn || t->mips == 0 || t->mips > 16) return -1;
     t->hdr = 36 + 8 * t->mips; uint64_t o = 0;

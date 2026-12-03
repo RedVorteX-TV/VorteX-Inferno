@@ -1,4 +1,4 @@
-package com.xiaoboluo.d2r;
+package tv.redvortex.inferno;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;

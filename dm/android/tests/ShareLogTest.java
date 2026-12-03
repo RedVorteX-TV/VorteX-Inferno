@@ -1,4 +1,4 @@
-package com.xiaoboluo.d2r;
+package tv.redvortex.inferno;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -60,10 +60,10 @@ public final class ShareLogTest {
         File base = Files.createTempDirectory("dm-sharelog").toFile(), log = new File(base, "boot.log"), dir = new File(base, "sharelog");
         Files.write(log.toPath(), both.getBytes(StandardCharsets.UTF_8));
         dir.mkdirs(); Files.write(new File(dir, "old.txt").toPath(), new byte[] { 1 });
-        File f = ShareLog.write(log, dir, "D2RMobile_diagnostics_2.3.0_20261113_120000.txt", "D2R Mobile Diagnostics\nheader\n");
+        File f = ShareLog.write(log, dir, "VorteX-Inferno_diagnostics_2.3.0_20261113_120000.txt", "VorteX Inferno Diagnostics\nheader\n");
         String text = read(f);
         check(f.getParentFile().equals(dir) && dir.listFiles().length == 1, "only the new export is in the directory");
-        check(text.startsWith("D2R Mobile Diagnostics\nheader\n\n—— 本局关键读数"), "header first");
+        check(text.startsWith("VorteX Inferno Diagnostics\nheader\n\n—— 本局关键读数"), "header first");
         String readings = text.substring(0, text.indexOf("===== 本局日志"));
         String thisRun = readings.substring(0, readings.indexOf("—— 上一局")), prevRun = readings.substring(readings.indexOf("—— 上一局"));
         check(thisRun.contains("x [dm] boot: 内部目录 not at a line start\n") && thisRun.contains("（没有「NVN caps device」行）") && thisRun.contains("[dm] [perf] 帧率 61\n"), "this run's readings, a missing key noted");

@@ -210,7 +210,7 @@ uint64_t dm_padmode_page_keys(uint64_t mask) {   // 声明本帧要接管这些�
 }
 uint64_t dm_padmode_page_held(void) { return atomic_load(&g_pg_held); }   // 接管的键里此刻还按着的 | Those of the taken-over buttons that are still held right now
 void dm_padmode_page_pulse(uint64_t mask) { atomic_store(&g_pg_pulse, mask); atomic_store(&g_pg_pulse_n, 4); }
-void dm_padmode_page_drop(uint64_t mask) { atomic_fetch_and(&g_pg_ev, ~mask); }   // D2R-Rakanishu (dm_looks_ui.c)
+void dm_padmode_page_drop(uint64_t mask) { atomic_fetch_and(&g_pg_ev, ~mask); }   // Rakanishu (dm_looks_ui.c)
 uint64_t dm_padmode_page_filter(uint64_t bt) {
     static uint64_t prev, eat; uint64_t down = bt & ~prev; prev = bt;
     uint64_t m = g_cur && dm_guest_frame() - atomic_load(&g_pg_frame) <= 3 ? atomic_load(&g_pg_mask) : 0;
@@ -355,7 +355,7 @@ static uint64_t legend_obj(uint8_t *b, int *visible) {
 static void legend_free(uint8_t *b, uint64_t *ent) {   // 条目里的串超过 15 字节时是原版分配器分配的：照原版调用点用完释放 | When the string in an entry exceeds 15 bytes it was allocated by the original allocator: free it after use as the original call sites do
     if (!(ent[4] >> 63) && (*(volatile uint8_t *)(b + 0x3218700) & 1)) { uint64_t al = rd8((uint64_t)(uintptr_t)(b + 0x32186f8)); ((void (*)(uint64_t, uint64_t))rd8(rd8(al) + 0x28))(al, ent[2]); }
 }
-// D2R-Rakanishu (dm_looks_ui.c): una página propia pide quitar esta entrada del original de la barra de ayuda este fotograma
+// Rakanishu (dm_looks_ui.c): una página propia pide quitar esta entrada del original de la barra de ayuda este fotograma
 // an own page asks to drop this original entry from the legend this frame
 static int g_ld[4], g_ld_n; static uint64_t g_ld_frame;
 void dm_padmode_legend_drop(int act) { uint64_t f = dm_guest_frame(); if (f != g_ld_frame) { g_ld_frame = f; g_ld_n = 0; } if (g_ld_n < 4) g_ld[g_ld_n++] = act; }

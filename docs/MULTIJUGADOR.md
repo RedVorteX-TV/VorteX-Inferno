@@ -42,7 +42,9 @@ TCP, tramas `u32 LE longitud + bytes` (máx. 0x10000). Primer byte de control:
 El resto son paquetes del juego tal cual (C2S hacia el anfitrión, S2C hacia el invitado).
 
 Anuncio LAN (UDP 4001, cada segundo, difusión y 127.0.0.1):
-`D2RV|proto|puerto|en_partida|elysium|lleno|personaje|plataforma|versión` (el personaje puede ir vacío).
+`VXIN|proto|puerto|en_partida|elysium|lleno|personaje|plataforma|versión` (el personaje puede ir vacío).
+Desde la 1.1.0 la etiqueta es `VXIN` (antes era otra; las versiones tienen que coincidir igualmente para jugar juntos).
+Los launchers de Linux y Android quitan una partida de la lista si no oyen su anuncio en **10 s** (antes 4 s: parpadeaba al perderse unos pocos por la wifi).
 
 ## Guardado
 

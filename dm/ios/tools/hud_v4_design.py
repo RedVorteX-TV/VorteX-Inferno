@@ -1,13 +1,13 @@
 """底部 UI v4 的几何与素材（效果图脚本 make_bottom_ui_v4.py、六格版 make_bottom_ui_v4_6.py 搬进仓库：只留 gen_hud_v4.py 用到的几何量、石条 / 格子 / 雕像与字效，
 去掉效果图的演示底图、抠球液、存图与自检表）。几何全部由常量算出，与效果图同一套数。
 素材来源（构建时从玩家自己的游戏文件读，仓库里不放原版的图）：
-  ② PC 版 D2R 的解包目录（环境变量 DM_PC_DATA，缺省 $DM_ROOT/data/assets-src/raw，下面是 hd/global/ui/...）：原版 2 倍图（v31 原始 RGBA），出的图与现行逐字节一致；
+  ② PC 版 Diablo II 的解包目录（环境变量 DM_PC_DATA，缺省 $DM_ROOT/data/assets-src/raw，下面是 hd/global/ui/...）：原版 2 倍图（v31 原始 RGBA），出的图与现行逐字节一致；
   ① 找不到 PC 版文件：用 Switch 版 RomFS 里的同名精灵图（半分辨率）放大到 PC 尺寸，会略糊。
 字体两种都从 RomFS 取（hd/ui/fonts，与 PC 版逐字节相同）。
 Geometry and assets of bottom UI v4 (the mockup script make_bottom_ui_v4.py and the six-slot version make_bottom_ui_v4_6.py moved into the repo: keeping only the geometry values, stone strip / slots / statues and text effects that gen_hud_v4.py uses,
 dropping the mockup's demo background, orb liquid cutout, image saving and self-check table). Geometry is computed entirely from constants, the same set of numbers as the mockup.
 Asset sources (read at build time from the player's own game files; the repo holds no images from the original game):
-  ② Unpacked directory of PC D2R (environment variable DM_PC_DATA, default $DM_ROOT/data/assets-src/raw, with hd/global/ui/... beneath it): the original 2× images (v31 raw RGBA); the resulting images are byte-identical to the current ones;
+  ② Unpacked directory of PC Diablo II (environment variable DM_PC_DATA, default $DM_ROOT/data/assets-src/raw, with hd/global/ui/... beneath it): the original 2× images (v31 raw RGBA); the resulting images are byte-identical to the current ones;
   ① PC files not found: the same-named sprites in the Switch RomFS (half resolution) are upscaled to PC size, slightly blurry.
 In both cases the fonts are taken from the RomFS (hd/ui/fonts, byte-identical to the PC version)."""
 import os, struct
@@ -34,7 +34,7 @@ class Source:
         pc = pc or os.environ.get('DM_PC_DATA') or os.path.join(DM_ROOT, 'data/assets-src/raw')
         self.pc = pc if all(os.path.isfile(os.path.join(pc, p)) for p, _ in ART.values()) else None
         if not self.pc and os.environ.get('DM_REQUIRE_PC_ART') == '1':   # 我们自己出包的机器在本机配置里设这一项：底栏不许悄悄变糊 | The machines we build our own packages on set this item in the local config: the bottom bar must not silently get blurry
-            raise SystemExit('🔴 DM_REQUIRE_PC_ART=1 但没找到 PC 版 D2R 文件（DM_PC_DATA=%s，要有 hd/global/ui/... 下的原始 .sprite）：正式包的底栏会变糊，不出' % pc)
+            raise SystemExit('🔴 DM_REQUIRE_PC_ART=1 但没找到 PC 版 Diablo II 文件（DM_PC_DATA=%s，要有 hd/global/ui/... 下的原始 .sprite）：正式包的底栏会变糊，不出' % pc)
         if not self.pc: print('没找到 PC 版文件（DM_PC_DATA=%s），底栏用 Switch 素材放大，会略糊' % pc)
         else: print('底栏素材：PC 版 2 倍原图（%s）' % self.pc)
 

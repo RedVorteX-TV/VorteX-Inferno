@@ -1,6 +1,6 @@
 # Over-the-shoulder / first-person camera (experimental)
 
-中文：[over-the-shoulder-camera.zh-CN.md](over-the-shoulder-camera.zh-CN.md) · Typeset PDF (Chinese): [over-the-shoulder-camera.zh-CN.pdf](over-the-shoulder-camera.zh-CN.pdf)
+中文：[over-the-shoulder-camera.zh-CN.md](over-the-shoulder-camera.zh-CN.md)
 
 Turns the isometric top-down game into a shooter-style over-the-shoulder follow camera, inside the graphics translation layer. Off by default. Available on iOS / Mac (Metal backend) and Android (Vulkan backend); HarmonyOS shares the Vulkan code but has not been run on a HarmonyOS device yet.
 

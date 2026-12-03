@@ -23,7 +23,7 @@ The Android version works like the iOS shell: the release page has an **APK that
 - The files of the game you bought: `ExeFS` and `RomFS` of the Switch version 1.0.35.0 (PC 3.4.95035); see [GAME_FILES.md](GAME_FILES.md)
 - The source of this repository **from the same release as the APK** (the App checks and tells you if they differ)
 - Python 3.9 or later with these packages: `python3 -m pip install pillow numpy lz4 capstone` (`unicorn` from DEPENDENCIES.md is only for developers' checks of rewritten code; making the pack doesn't use it)
-- The .NET SDK (to build the shader translation tool): <https://dotnet.microsoft.com/download>. **Not needed on Windows or an Apple silicon Mac** if you also download `D2RMobile-shell-build-input.zip` from the **same** release and pass it with `--shell` (see step 1): the tool then uses the prebuilt translator inside it.
+- The .NET SDK (to build the shader translation tool): <https://dotnet.microsoft.com/download>. **Not needed on Windows or an Apple silicon Mac** if you also download `VorteX-Inferno-shell-build-input.zip` from the **same** release and pass it with `--shell` (see step 1): the tool then uses the prebuilt translator inside it.
 - `clang`, to build a small texture library the art scripts need (on Windows: LLVM plus Visual Studio's C++ tools). **Also not needed with `--shell`** on Windows or an Apple silicon Mac: the tool uses the prebuilt library in the zip.
 - `spirv-opt`, `spirv-val` and `glslc` from the Vulkan SDK: the [LunarG Vulkan SDK](https://vulkan.lunarg.com/) on Windows / Linux, `brew install spirv-tools shaderc` on macOS. `spirv-opt` must be new enough to support `--trim-capabilities` (the tool checks); the copy that ships with the Android NDK is too old, so do not let it come first on `PATH`. `glslc` from the Android NDK works too
 - About 2 GB of disk space: about 0.9 GB of caches and intermediate products (in `DM_ROOT`, default `~/dm-work`) and about 0.7 GB for the import pack
@@ -35,13 +35,13 @@ The tool lists anything missing at the start and says where to get it.
 From the repository root:
 
 ```
-python3 dm/tools/d2rm_android.py <game files directory> <output directory>
+python3 dm/tools/vortex_android.py <game files directory> <output directory>
 ```
 
 Without the .NET SDK (Windows or an Apple silicon Mac), add the release's shell zip:
 
 ```
-python3 dm/tools/d2rm_android.py --shell <path to D2RMobile-shell-build-input.zip> <game files directory> <output directory>
+python3 dm/tools/vortex_android.py --shell <path to VorteX-Inferno-shell-build-input.zip> <game files directory> <output directory>
 ```
 
 The tool only takes the prebuilt shader translator and texture library from that zip's `Tools/` folder, so neither the .NET SDK nor clang is needed; the zip must come from the same release as the source (the tool stops if their product codes differ).
@@ -62,25 +62,25 @@ Steps already done are skipped on the next run. This folder contains game conten
 **Optional: a warm-up seed.** The first time the game reaches a place, the phone builds the GPU pipelines that place needs, and the first fight stutters while it does. A seed (`vk-pipeline-list.seed`, a list of the pipelines other phones have already seen) lets the App build them during start-up instead. If you have one, add it when making the pack:
 
 ```
-python3 dm/tools/d2rm_android.py --warm-seed <seed file> <game files directory> <output directory>
+python3 dm/tools/vortex_android.py --warm-seed <seed file> <game files directory> <output directory>
 ```
 
 Keep the seed file outside the repository. It is only read on the App's first launch, so it helps a fresh install; a phone that has already played keeps the list it records itself, even after a new import.
 
 ## Step 2: copy the files to the phone
 
-Connect the phone by USB (choose "File transfer" on the phone) and, in the phone's `Download`, create `S2X/D2R Mobile/` holding two things:
+Connect the phone by USB (choose "File transfer" on the phone) and, in the phone's `Download`, create `VorteX Inferno/` holding two things:
 
 ```
-Download/S2X/D2R Mobile/android/   the android folder from step 1, copied whole
-Download/S2X/D2R Mobile/data/      game resources: the 18 .data archives and .build.config from your game files' RomFS/data
+Download/VorteX Inferno/android/   the android folder from step 1, copied whole
+Download/VorteX Inferno/data/      game resources: the 18 .data archives and .build.config from your game files' RomFS/data
 ```
 
 The 18 archives are listed in [GAME_FILES.md](GAME_FILES.md) in the section The "game resource folder" that goes on the phone; do not forget `.build.config` as well (a hidden file starting with a dot that computers often do not show; `build.config` without the dot is accepted too). Copy any `.data.holes` files along with them if you have them; they are optional.
 
 ## Step 3: install the APK and open it
 
-1. Download `D2RMobile-android.apk` from the [release page](https://github.com/jhaizhou-ops/d2r-mobile/releases), copy it to the phone and tap it in the file manager to install. The phone may first ask you to allow "install unknown apps" or show a security check; confirm as it asks.
+1. Download `VorteX-Inferno-android.apk` from the [release page](https://github.com/jhaizhou-ops/releases), copy it to the phone and tap it in the file manager to install. The phone may first ask you to allow "install unknown apps" or show a security check; confirm as it asks.
 2. Open the App. It needs "All files access" to read the game resources in `Download`: tap the screen to open the system setting, turn it on and come back.
 3. The App finds the `android` import pack and imports it into its internal storage with a progress screen (a minute or two the first time; stay on that screen), then starts the game.
 
@@ -103,7 +103,7 @@ The other way round holds too: as long as you upgrade with our released APK, you
 
 ### Backing up and moving saves
 
-Both work through the game folder `Download/S2X/D2R Mobile/` and take effect when the App starts, so close it fully first (swipe it away from recent apps):
+Both work through the game folder `Download/VorteX Inferno/` and take effect when the App starts, so close it fully first (swipe it away from recent apps):
 
 - **Back up:** put an empty file named `export` in the game folder and open the App. Your saves are copied to `save-export/<date-time>/` there, and the `export` file is deleted. Copy that folder somewhere safe.
 - **Restore or move from another phone:** put the saves in a folder named `save-import` in the game folder and open the App. The folder can be one of your `save-export/<date-time>/` folders, renamed, or the saves inside it: one folder per character holding `<name>.d2s` and its companion files. The characters in it are **added**; nothing on the phone is replaced. A character with the same name as one already on the phone is not imported, and the game settings are only imported when the phone has none yet. The shared stash is copied in if the phone has none; if it has one, the two are **merged** in game: the next time you open the stash, the backup's items that the phone's stash does not have are put into your inventory (drag them into the stash; if the inventory fills up, open the stash again later for the rest), and the backup's gold is added to the shared stash. The softcore and hardcore shared stashes are merged separately, each the next time a character of that kind opens the stash. The same backup stash is only merged once, and a backup made on this same phone is not merged back into its stash at all: that would add its gold again and duplicate the items you have taken out of the stash since. Only a stash from another phone is merged. The items stored in the Chronicle live in a file next to the character folders, `<stash name>.swvault`, and it goes along with the shared stash: it is copied in if the phone has none; otherwise it is merged the same way, so the backup's Chronicle items that the phone doesn't have come back to your inventory. If an earlier import lost your Chronicle items, put just that file from your old export (`ModernSharedStashSoftCoreV2.swvault`, or `ModernSharedStashHardCoreV2.swvault` for hardcore) into an empty `save-import` folder and open the App; it is copied in if the phone doesn't have one. Elysium characters stay Elysium: the list of Elysium characters (`sw_elysium.txt`, next to the character folders) is carried over for the characters that are imported, and no other character on the phone changes. Afterwards `save-import` is renamed to `save-import.done-<date-time>` so it is not imported again.
@@ -115,9 +115,9 @@ A short message on the screen says what was imported and what was skipped. If no
 | Message | What to do |
 |---|---|
 | Needs "All files access" | Tap the screen, turn it on in Settings, come back to the App |
-| Game resources were not found | The `data` folder is not at `Download/S2X/D2R Mobile/data`, or has no `.data` archives |
+| Game resources were not found | The `data` folder is not at `Download/VorteX Inferno/data`, or has no `.data` archives |
 | The .build.config file is missing | Copy `.build.config` from your game files' `RomFS/data` into `data` too |
-| Game content has not been imported yet | The `android` folder is not at `Download/S2X/D2R Mobile/android`, or was not copied completely |
+| Game content has not been imported yet | The `android` folder is not at `Download/VorteX Inferno/android`, or was not copied completely |
 | This import pack does not match this version of the app | Redo step 1 with the source of the same release as the APK |
 | The import did not finish | Usually not enough free space; free about 1 GB and open the App again |
 

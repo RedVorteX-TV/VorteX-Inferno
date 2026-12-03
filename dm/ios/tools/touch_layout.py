@@ -1204,9 +1204,9 @@ _CUSTOM_ROWS = tuple((k, '@' + _custom_key(k)) for k in _CUSTOM_KEYS)
 # The first row is the language switch (also first in the host's key table), followed by the rows of _CUSTOM_KEYS; adding a row = adding a key to _CUSTOM_KEYS (and to k_keys in the host's dm_custom.c in the same order)
 _CUSTOM_TITLE_H, _CUSTOM_LINE_H = 180, 180
 _CUSTOM_ALL = (('lang', '@dmCustomLang'),) + _CUSTOM_ROWS
-# 不出的行：安卓导入包（d2rm_android.py 设 DM_OVERLAY_NO_ICLOUD=1）没有 iCloud——只有 iOS / Mac 的 cloud_ios.m 读这个开关，安卓上勾不勾都一样。
+# 不出的行：安卓导入包（vortex_android.py 设 DM_OVERLAY_NO_ICLOUD=1）没有 iCloud——只有 iOS / Mac 的 cloud_ios.m 读这个开关，安卓上勾不勾都一样。
 # 这一行高度记 0、控件不出，后面的行往上补；_CUSTOM_ALL 照旧含它（与宿主 k_keys 同序，键存盘照旧），宿主手柄上下选行时跳过页上没有的行（dm_custom.c）
-# Rows not shown: the Android import pack (d2rm_android.py sets DM_OVERLAY_NO_ICLOUD=1) has no iCloud -- only iOS / Mac cloud_ios.m reads this switch, so on Android ticking it changes nothing.
+# Rows not shown: the Android import pack (vortex_android.py sets DM_OVERLAY_NO_ICLOUD=1) has no iCloud -- only iOS / Mac cloud_ios.m reads this switch, so on Android ticking it changes nothing.
 # The row gets height 0 and no widgets, and the rows below move up; _CUSTOM_ALL still contains it (same order as the host's k_keys, the key is still saved), and the host skips rows the page does not have when the controller moves up or down (dm_custom.c)
 # Mac App（DM_OVERLAY_MAC）不出「3D 清晰度」：Mac 宿主的 3D 比例恒为 1.0，不按这个档（hle_oe.c dm_3d_scale_level_set）
 # The Mac App (DM_OVERLAY_MAC) does not show "3D resolution": the Mac host's 3D scale is always 1.0 and does not follow this level (hle_oe.c dm_3d_scale_level_set)
@@ -1430,7 +1430,7 @@ def build_ingame(romfs, outdir, spec=None, present=True):   # present=False：�
     repl = {}; total = 0
     for rel, (src, items) in (INGAME if spec is None else spec).items():
         path, text = read_layout(romfs, rel); _, base = read_layout(romfs, src); add = ''
-        if rel == 'controller/vendorpanellayouthd.json': import looks_tab; text = looks_tab.tab(text)   # D2R-Rakanishu: pestaña «Apariencia» en Charsi | appearance tab
+        if rel == 'controller/vendorpanellayouthd.json': import looks_tab; text = looks_tab.tab(text)   # Rakanishu: pestaña «Apariencia» en Charsi | appearance tab
         if present and rel in PRESENT: text = PRESENT[rel](text)[0]   # 同一份布局在 PRESENT 里也改了摆放：先套那里的变换 | The same layout also has its placement changed in PRESENT: apply that transform first
         for name, new_name, override, *alt in items:
             b = _widget_block(read_layout(romfs, alt[0])[1] if alt else base, name)   # 第 4 项 = 这个控件另取自哪份键鼠版布局（资料片版继承经典版，按钮写在经典版那份里） | Item 4 = which other keyboard-and-mouse layout this widget is taken from (the expansion version inherits the classic version, and the button is written in the classic one)
@@ -1440,7 +1440,7 @@ def build_ingame(romfs, outdir, spec=None, present=True):   # present=False：�
                 for k in re.findall(r'"([A-Za-z/]+)"\s*:', override): b = re.sub(r'\n\s*"%s"\s*:\s*(\{[^{}]*\}|"[^"]*"|[^,\n]+),?' % re.escape(k), '', b, count=1)
                 f = re.search(r'"fields"\s*:\s*\{', b); b = b[:f.end()] + '\n                ' + override.rstrip(',') + ',' + b[f.end():]
             add += '        ' + b + ',\n'; total += 1
-        for b in LOOKS_EXTRA.get(rel, ()):   # D2R-Rakanishu (transfiguración): controles propios de la pestaña y del marco de la casilla | own widgets of the tab and slot frame
+        for b in LOOKS_EXTRA.get(rel, ()):   # Rakanishu (transfiguración): controles propios de la pestaña y del marco de la casilla | own widgets of the tab and slot frame
             if re.search(r'"name"\s*:\s*"TouchLooks', text): raise SystemExit('touch_layout：%s 里已有 TouchLooks 控件' % rel)
             add += '        ' + (b(romfs) if callable(b) else b) + ',\n'; total += 1
         end = text.rstrip().rstrip('}').rstrip(); assert end.endswith(']'), rel        # 根对象的 children 数组必须是最后一项 | The root object's children array must be the last item

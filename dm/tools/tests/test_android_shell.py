@@ -14,8 +14,8 @@ import zipfile
 
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
-import d2rm_android as tool  # noqa: E402
-import d2rm_pack  # noqa: E402
+import vortex_android as tool  # noqa: E402
+import vortex_pack  # noqa: E402
 
 
 def make_shell(path, product, with_xlate=True, with_dsw=True):
@@ -26,11 +26,11 @@ def make_shell(path, product, with_xlate=True, with_dsw=True):
         z.writestr("Payload/DmIOS.app/dm/shell_manifest.txt", "dm/shell_info.txt\n")
         z.writestr("Payload/DmIOS.app/dm/shell_info.txt", "PRODUCT=%s\nKIND=ios\n" % product)
         if with_xlate:
-            exe = "dmsh_xlate.exe" if d2rm_pack.plat().startswith("win-") else "dmsh_xlate"
-            z.writestr(d2rm_pack.XLATE_IN_SHELL + d2rm_pack.plat() + "/" + exe, b"prebuilt translator")
+            exe = "dmsh_xlate.exe" if vortex_pack.plat().startswith("win-") else "dmsh_xlate"
+            z.writestr(vortex_pack.XLATE_IN_SHELL + vortex_pack.plat() + "/" + exe, b"prebuilt translator")
         if with_dsw:
             lib = "deswizzle.dll" if os.name == "nt" else "deswizzle.dylib" if sys.platform == "darwin" else "deswizzle.so"
-            z.writestr("Tools/deswizzle/" + d2rm_pack.plat() + "/" + lib, b"prebuilt library")
+            z.writestr("Tools/deswizzle/" + vortex_pack.plat() + "/" + lib, b"prebuilt library")
 
 
 class AndroidShellTest(unittest.TestCase):
@@ -42,7 +42,7 @@ class AndroidShellTest(unittest.TestCase):
             p = os.path.join(self.game, f); os.makedirs(os.path.dirname(p), exist_ok=True); open(p, "w").close()
         self.saved = (os.environ.pop("DM_XLATE_PREBUILT", None), shutil.which, os.environ.pop("DM_DESWIZZLE_LIB", None), os.environ.get("DM_ROOT"))
         os.environ["DM_ROOT"] = self.tmp.name
-        d2rm_pack.ROOT = self.tmp.name
+        vortex_pack.ROOT = self.tmp.name
 
     def tearDown(self):
         prebuilt, which, dsw, root = self.saved
@@ -82,13 +82,13 @@ class AndroidShellTest(unittest.TestCase):
     def test_matching_shell_with_translator_needs_no_dotnet(self):
         make_shell(self.shell, "3.4.95035-r45")
         z = tool.open_shell_tools(self.shell, "3.4.95035-r45")
-        self.assertTrue(d2rm_pack.xlate_prebuilt(z))
+        self.assertTrue(vortex_pack.xlate_prebuilt(z))
         self.assertNotIn(".NET SDK", self.env_failure(z))
 
     def test_shell_without_translator_still_needs_dotnet(self):
         make_shell(self.shell, "3.4.95035-r45", with_xlate=False)
         z = tool.open_shell_tools(self.shell, "3.4.95035-r45")
-        self.assertFalse(d2rm_pack.xlate_prebuilt(z))
+        self.assertFalse(vortex_pack.xlate_prebuilt(z))
         self.assertIn(".NET SDK", self.env_failure(z))
 
     def test_no_shell_needs_dotnet(self):
@@ -125,8 +125,8 @@ class AndroidShellTest(unittest.TestCase):
         make_shell(self.shell, "3.4.95035-r45")
         z = tool.open_shell_tools(self.shell, "3.4.95035-r45")
         xl = os.path.join(self.tmp.name, "dmsh_xlate")
-        self.assertTrue(d2rm_pack.place_xlate(xl, z))
-        self.assertTrue(d2rm_pack.xlate_ready(xl, z))
+        self.assertTrue(vortex_pack.place_xlate(xl, z))
+        self.assertTrue(vortex_pack.xlate_ready(xl, z))
 
 
 if __name__ == "__main__":

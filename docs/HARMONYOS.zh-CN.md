@@ -25,11 +25,11 @@ $DevEco = 'C:\Program Files\Huawei\DevEco Studio'
 $Java = "$DevEco\jbr\bin\java.exe"
 $SignTool = "$DevEco\sdk\default\openharmony\toolchains\lib\hap-sign-tool.jar"
 $Hdc = "$DevEco\sdk\default\openharmony\toolchains\hdc.exe"
-$InputHap = 'C:\D2R\D2RMobile-harmony-shell-unsigned.hap'
-$OutputHap = 'C:\D2R\D2RMobile-shell-signed.hap'
-$Cert = 'C:\D2R\signing\developer.cer'
-$Profile = 'C:\D2R\signing\device-debug.p7b'
-$KeyStore = 'C:\D2R\signing\developer.p12'
+$InputHap = 'C:\VorteX\VorteX-Inferno-harmony-shell-unsigned.hap'
+$OutputHap = 'C:\VorteX\VorteX-Inferno-shell-signed.hap'
+$Cert = 'C:\VorteX\signing\developer.cer'
+$Profile = 'C:\VorteX\signing\device-debug.p7b'
+$KeyStore = 'C:\VorteX\signing\developer.p12'
 $KeyAlias = '你的签名配置里的 keyAlias'
 $KeyPassword = [System.Net.NetworkCredential]::new('', (Read-Host '密钥密码' -AsSecureString)).Password
 $StorePassword = [System.Net.NetworkCredential]::new('', (Read-Host '密钥库密码' -AsSecureString)).Password
@@ -42,7 +42,7 @@ $SignResult = $LASTEXITCODE
 Remove-Variable KeyPassword,StorePassword
 if ($SignResult -ne 0) { throw '签名失败' }
 & $Java -jar $SignTool verify-app -inFile $OutputHap `
-  -outCertChain 'C:\D2R\verified-chain.cer' -outProfile 'C:\D2R\verified-profile.p7b'
+  -outCertChain 'C:\VorteX\verified-chain.cer' -outProfile 'C:\VorteX\verified-profile.p7b'
 if ($LASTEXITCODE -ne 0) { throw '验签失败' }
 & $Hdc list targets
 & $Hdc -t '<上一步显示的设备标识>' install -r $OutputHap
@@ -57,11 +57,11 @@ if ($LASTEXITCODE -ne 0) { throw '验签失败' }
 在与 HAP 配套的源码根目录运行：
 
 ```powershell
-$env:DM_ROOT = 'C:\D2R\work'
-python -X utf8 -B dm/tools/d2rm_android.py --target ohos 'C:\D2R\Update' 'C:\D2R\import'
+$env:DM_ROOT = 'C:\VorteX\work'
+python -X utf8 -B dm/tools/vortex_android.py --target ohos 'C:\VorteX\Update' 'C:\VorteX\import'
 ```
 
-工具会检查依赖，生成 `C:\D2R\import\harmony\dm`。本轮从全新工作目录执行成功，包含 6,931 个 XGS 着色器、18 张 `ui-art` 图片、`derived.tsv` 和 `pack_info.txt`。如果工具找不到原生解码库或着色器程序，可用其提示的 `DM_DESWIZZLE_LIB`、`GLSLC` 和 `PATH` 配置已有工具。
+工具会检查依赖，生成 `C:\VorteX\import\harmony\dm`。本轮从全新工作目录执行成功，包含 6,931 个 XGS 着色器、18 张 `ui-art` 图片、`derived.tsv` 和 `pack_info.txt`。如果工具找不到原生解码库或着色器程序，可用其提示的 `DM_DESWIZZLE_LIB`、`GLSLC` 和 `PATH` 配置已有工具。
 
 鸿蒙的 `out` 必须由 `--target ohos` 生成，不能拿安卓的执行模块替换。生成包和原游戏文件只留在自己的电脑和手机上。
 
@@ -70,7 +70,7 @@ python -X utf8 -B dm/tools/d2rm_android.py --target ohos 'C:\D2R\Update' 'C:\D2R
 在手机可由系统文件管理访问的位置放置以下结构；也可在电脑打成 ZIP，传入手机后先解压：
 
 ```text
-D2R Mobile/
+VorteX Inferno/
   data/                  ← 自己游戏的 Update/RomFS/data，全量复制，保留 .build.config
   dm/                    ← 生成的 import/harmony/dm，全量复制
     out/
@@ -81,7 +81,7 @@ D2R Mobile/
     pack_info.txt
 ```
 
-打开应用，点“导入”，在系统选择器选中 **D2R Mobile 这一层**，确认已选目录同时包含 `data` 和 `dm` 后点右上角勾号。不要选 `data`、`dm` 或再上一级的 ZIP 解压外壳目录。即使按钮只写“装着 data 的文件夹”，发布壳仍需要同层的完整 `dm`。
+打开应用，点“导入”，在系统选择器选中 **VorteX Inferno 这一层**，确认已选目录同时包含 `data` 和 `dm` 后点右上角勾号。不要选 `data`、`dm` 或再上一级的 ZIP 解压外壳目录。即使按钮只写“装着 data 的文件夹”，发布壳仍需要同层的完整 `dm`。
 
 等待数据与运行组件复制完成，应用会在同一次启动中加载表、启动游戏。首次加载会创建缓存，可能需要等待。原导入文件夹不会被删除，存档在应用自己的沙箱中。下载 ZIP、解压目录与应用内副本会同时占用空间，本轮合计约 17.4 GB。
 

@@ -48,7 +48,7 @@ struct WidgetCard {
       if (!this.has) {
         Column({ space: 6 }) {
           Text(this.title).fontSize(11).fontColor('#B08A4A')
-          Text('D2R Mobile').fontSize(this.dim === 2 ? 18 : 22).fontWeight(FontWeight.Bold).fontColor('#E8C67A')
+          Text('VorteX Inferno').fontSize(this.dim === 2 ? 18 : 22).fontWeight(FontWeight.Bold).fontColor('#E8C67A')
           Blank()
           Text(this.empty).fontSize(12).fontColor('#BFAE8A')
         }.width('100%').height('100%').alignItems(HorizontalAlign.Start)

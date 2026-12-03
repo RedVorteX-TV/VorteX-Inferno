@@ -1,4 +1,4 @@
-package com.xiaoboluo.d2r;
+package tv.redvortex.inferno;
 
 // Comprobación de actualizaciones: mira la última release de GitHub de VorteX Inferno (como mucho una vez cada 6 horas, en segundo plano)
 // y, si su etiqueta es una versión mayor que DM_VORTEX_VERSION (dm/host/dm_vortex_version.h), el launcher lo avisa con un botón que abre
@@ -67,7 +67,7 @@ final class UpdateCheck {
             } catch (Exception ignored) {
                 // sin red o respuesta rara: se reintenta en la próxima apertura | no network or odd reply: retried next time
             }
-        }, "d2rv-update").start();
+        }, "vxi-update").start();
     }
 
     // ¿a es una versión mayor que b? (números separados por puntos; lo que no es número se ignora) | is a a higher version than b?

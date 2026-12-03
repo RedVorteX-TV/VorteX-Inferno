@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The packing path may use only what the S2Arm launcher ships (docs/S2ARM.md section 3).
-Starting from d2rm_pack.py and d2rm_android.py, follow every script they run (string literals naming a *.py in the repository)
+Starting from vortex_pack.py and vortex_android.py, follow every script they run (string literals naming a *.py in the repository)
 and every repository module they import; each import must be the standard library, a repository module, or one of the
 third-party packages S2Arm bundles (its launchers/macos/requirements-runtime.txt: capstone, lz4, numpy, Pillow)."""
 import ast
@@ -12,7 +12,7 @@ import unittest
 DM = Path(__file__).resolve().parents[2]
 SEARCH = [DM / "tools", DM / "ios" / "tools", DM / "gfx" / "tools", DM / "tools" / "winlf", DM / "android" / "tools", DM / "verify"]
 S2ARM_BUNDLED = {"PIL", "numpy", "lz4", "capstone"}   # S2Arm launchers/macos/requirements-runtime.txt
-ROOTS = ["d2rm_pack.py", "d2rm_android.py"]
+ROOTS = ["vortex_pack.py", "vortex_android.py"]
 
 
 def find(name):

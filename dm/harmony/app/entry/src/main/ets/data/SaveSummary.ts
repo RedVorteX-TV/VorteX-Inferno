@@ -1,8 +1,8 @@
 import { fileIo } from '@kit.CoreFileKit';
 
-// 只读的英雄摘要（D2R .d2s，版本 0x61 起）：职业 @0x18、等级 @0x1B、上次游玩 unix 秒 @0x20、UTF-8 名字 @0x12B；金币取「gf」属性段
+// 只读的英雄摘要（Diablo II .d2s，版本 0x61 起）：职业 @0x18、等级 @0x1B、上次游玩 unix 秒 @0x20、UTF-8 名字 @0x12B；金币取「gf」属性段
 // （9 位属性号、低位在前的位域）。存档在 files/save/<名字>/<名字>.d2s。只读文件头，不碰游戏数据表。
-// Read-only hero summary (D2R .d2s, version 0x61+): class @0x18, level @0x1B, last-played unix seconds @0x20, UTF-8 name @0x12B; gold from the
+// Read-only hero summary (Diablo II .d2s, version 0x61+): class @0x18, level @0x1B, last-played unix seconds @0x20, UTF-8 name @0x12B; gold from the
 // "gf" stats section (9-bit stat id, LSB-first bit fields). Saves live in files/save/<name>/<name>.d2s. Only the file header is read; no game data table is used.
 export interface SaveSummary {
   name: string; classIndex: number; level: number; lastPlayed: number; gold: number;

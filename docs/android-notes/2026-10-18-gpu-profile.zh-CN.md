@@ -81,7 +81,7 @@ English: [2026-10-18-gpu-profile.md](2026-10-18-gpu-profile.md)
 
 ## MIUI 游戏加速：最大的一步
 
-App 不在 MIUI 的游戏加速列表里（安全中心 → 游戏加速 / 游戏空间 → +）时，MIUI 会压着它的 CPU 和 GPU 频率；清单里的 `appCategory="game"` 不够。把 D2R Mobile 加进去后，游戏运行时 `settings get secure gb_boosting` 为 1，上限放开：
+App 不在 MIUI 的游戏加速列表里（安全中心 → 游戏加速 / 游戏空间 → +）时，MIUI 会压着它的 CPU 和 GPU 频率；清单里的 `appCategory="game"` 不够。把 VorteX Inferno 加进去后，游戏运行时 `settings get secure gb_boosting` 为 1，上限放开：
 
 | 营地 | 不在游戏加速里 | 在游戏加速里 |
 |---|---|---|

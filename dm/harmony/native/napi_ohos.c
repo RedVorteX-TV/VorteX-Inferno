@@ -184,9 +184,9 @@ static void *host_thread(void *arg) {
     return NULL;
 }
 
-// 导入包配套检查：pack_info.txt（d2rm_android.py --target ohos 写出）的 PRODUCT 要等于编进来的 dm/PRODUCT，TARGET 要是 ohos。
+// 导入包配套检查：pack_info.txt（vortex_android.py --target ohos 写出）的 PRODUCT 要等于编进来的 dm/PRODUCT，TARGET 要是 ohos。
 // 返回 1 = 配套或没有这个文件（调试版内置包与旧包不带它，照旧放行），0 = 不配套（why 写原因）
-// Import pack match: PRODUCT in pack_info.txt (written by d2rm_android.py --target ohos) must equal the compiled-in dm/PRODUCT and TARGET must be ohos.
+// Import pack match: PRODUCT in pack_info.txt (written by vortex_android.py --target ohos) must equal the compiled-in dm/PRODUCT and TARGET must be ohos.
 // Returns 1 = matching or no such file (the debug builds' bundled pack and older packs have none and still start), 0 = mismatch (reason in why)
 static int pack_info_ok(char *why, size_t n) {
     char p[1200]; snprintf(p, sizeof p, "%s/pack_info.txt", g_runtime);

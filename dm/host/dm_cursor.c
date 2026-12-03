@@ -1114,7 +1114,7 @@ static int ui_classify(module_t *m, uint64_t root, int x, int y, char *hit, size
     // 点下去交给 dm_vault_ui_tap（格子 / 自己的控件 / 其余吃掉），拖动交给 dm_vault_ui_drag（仓库页按独立页面处理）。下拉展开的选项面板开着时 dm_vault_ui_over 答 0，照常判
     // Taps on the chronicle page (stash page six) always count as "other widget inside the panel" (0): under this page is the original game's embedded cube container (the game shows it on page six), and it must not be judged as an item area to pick up things in the cube;
     // a tap goes to dm_vault_ui_tap (cells / our own widgets / the rest swallowed), a drag goes to dm_vault_ui_drag (the vault page is handled as an independent page). While a dropdown's expanded option panel is open dm_vault_ui_over answers 0 and judging proceeds as usual
-    { int dm_looks_ui_over(int, int); if (dm_looks_ui_over(x, y)) { g_inside_owner = ""; atomic_store(&g_bd_hit, 0); snprintf(hit, hn, "appearance tab"); return 0; } }   // transfiguración (dm_looks_ui.c, D2R-Rakanishu)
+    { int dm_looks_ui_over(int, int); if (dm_looks_ui_over(x, y)) { g_inside_owner = ""; atomic_store(&g_bd_hit, 0); snprintf(hit, hn, "appearance tab"); return 0; } }   // transfiguración (dm_looks_ui.c, Rakanishu)
     if (dm_ui_panel_state() & DM_PS_VAULT) { int dm_vault_ui_over(int, int); if (dm_vault_ui_over(x, y)) { g_inside_owner = ""; atomic_store(&g_bd_hit, 0); snprintf(hit, hn, "编年史页"); return 0; } }
     // 设置页盖在暂停菜单上，暂停菜单的按钮却还收点击（游戏的分发不看谁在上面）：点在暂停菜单按钮上、又不在设置页的可点控件上 = 被盖住，不点（同「压着被上层面板盖住的按钮」）。
     // 编年史（暂停菜单的「编年史」打开，暂停菜单还在底下）同理：首领页的头像、各页的底板与空处都不是可点控件，点下去游戏照样交给底下的暂停菜单按钮
@@ -1475,7 +1475,7 @@ static void ui_buy_pump(int width, int height) {   // 主线程：光标放回�
 // Identify: after a double tap on an identify scroll / tome enters the "waiting for target" state, a single tap on any item = identify it (one tap, no more double tap / long press);
 // tapping empty space, tapping elsewhere, tapping something that cannot be identified (already identified), or closing the panel = leave that state without consuming a scroll. All entries hook the original game's paths (dm_item_identify / dm_item_target_cancel)
 static _Atomic int g_tap_req, g_targeting_pub;
-void dm_ui_item_tap(void) { atomic_store(&g_tap_req, 1); void dm_tipx_tap(void); dm_tipx_tap(); }   // D2R-Rakanishu: comparación de objetos | item comparison
+void dm_ui_item_tap(void) { atomic_store(&g_tap_req, 1); void dm_tipx_tap(void); dm_tipx_tap(); }   // Rakanishu: comparación de objetos | item comparison
 int dm_ui_targeting(void) { return atomic_load(&g_targeting_pub); }
 static _Atomic int g_tap_box;
 int dm_ui_tap_box(void) { return atomic_load(&g_tap_box); }
@@ -1506,7 +1506,7 @@ static void ui_target_pump(module_t *m, uint64_t fr) {   // 主线程，每帧 |
     int tg = dm_item_targeting() != 0; atomic_store(&g_targeting_pub, tg);
     static uint64_t check_at; int tap = atomic_exchange(&g_tap_req, 0);
     if (tap) { dm_cursor_item_info bi; atomic_store(&g_tap_box, dm_cursor_item(&bi) && !strcmp(bi.code, "box")); }   // 刚单击的这件是不是魔盒（开着箱子时双击魔盒 = 打开，前端据此分流） | Whether the item just tapped is the cube (with the stash open, double tap on the cube = open; the front end branches on this)
-    if (tap) { int dm_looks_ui_item_tap(void);   // transfiguración (dm_looks_ui.c, D2R-Rakanishu)
+    if (tap) { int dm_looks_ui_item_tap(void);   // transfiguración (dm_looks_ui.c, Rakanishu)
         if (dm_looks_ui_item_tap()) { g_fb_nudge = 1; LOG("looks: the tapped worn item is the tab's, the cursor goes to the parking point"); } }
     { dm_cursor_item_info ui; int c = dm_cursor_item(&ui) ? ui.container : 0;
       atomic_store(&g_hover_unid, c && ui.unid && (c == DM_ITEM_AT_INVENTORY || c == DM_ITEM_AT_STASH || c == DM_ITEM_AT_CUBE || c == DM_ITEM_AT_EQUIP) ? ui.id : 0);
@@ -3026,7 +3026,7 @@ void dm_ui_mouse_pump(void) {   // 游戏取手柄处调（hle_hid fill，主线
             if (atomic_load(&g_qt_speech) && q && q != r) { atomic_store(&g_ut_xy, q); LOG("任务日志：对白播着时点了空处 (%d,%d) → 改点正在播的任务（停对白、保留目标）", x, y); return; }
             int e = 2; atomic_compare_exchange_strong(&g_ut_phase, &e, 0); LOG("任务日志：点了空处 (%d,%d) → 不发给游戏（原版会取消选中、目标清空）", x, y); return; } }
     if (ph == 2 && ui_bind_modal_tap(root, x, y)) { int e = 2; atomic_compare_exchange_strong(&g_ut_phase, &e, 0); return; }
-    if (ph == 2) { int dm_looks_ui_tap(int, int); if (dm_looks_ui_tap(x, y)) { int e = 2; atomic_compare_exchange_strong(&g_ut_phase, &e, 0); return; } }   // transfiguración (D2R-Rakanishu)
+    if (ph == 2) { int dm_looks_ui_tap(int, int); if (dm_looks_ui_tap(x, y)) { int e = 2; atomic_compare_exchange_strong(&g_ut_phase, &e, 0); return; } }   // transfiguración (Rakanishu)
     if (ph == 2 && (dm_ui_panel_state() & DM_PS_VAULT)) { int dm_vault_ui_tap(int, int); if (dm_vault_ui_tap(x, y)) { int e = 2; atomic_compare_exchange_strong(&g_ut_phase, &e, 0); return; } }   // 编年史页的格子：单击说明 / 双击取出（dm_vault_ui.c），不发鼠标 | cells on the chronicle page: single tap for description / double-tap to take out (dm_vault_ui.c), no mouse event is sent
     if (ph == 2) {   // 合成钮（魔盒页 / 储藏箱魔盒格的 convert）：手上有物品时原版服务端直接丢掉这次合成（0x6e8740），先收进背包再按（兜底，守门之外再保一道） | transmute button (convert on the cube page / the stash cube cell): with an item in hand the original server simply drops this transmute (0x6e8740), so stow it into the inventory first and then press (a fallback, one more safeguard beyond the gatekeeping)
         int px = x, py = y; static uint64_t st0; dm_hud_info hh; dm_hud_get(&hh);

@@ -296,7 +296,7 @@ static void vault_pre_commit(const char *wd) {
     pthread_mutex_unlock(&g_vmu);
 }
 __attribute__((constructor)) static void vault_hook_install(void) { extern void (*g_dm_pre_commit_hook[5])(const char *); g_dm_pre_commit_hook[1] = vault_pre_commit; }
-// D2R-Rakanishu (transfiguración / desengarzar) | transmog / unsocket
+// Rakanishu (transfiguración / desengarzar) | transmog / unsocket
 int dm_vault_settled(void) { return __atomic_load_n(&g_loaded, __ATOMIC_RELAXED) || __atomic_load_n(&g_vnone, __ATOMIC_RELAXED); }
 int dm_vault_records(int (*each)(const uint8_t *bits, int len, void *ctx), void *ctx) {
     pthread_mutex_lock(&g_vmu); int n = 0;

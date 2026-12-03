@@ -70,7 +70,7 @@ What it shows in the camp:
 ## A leak that deferral exposed
 
 `resolve_known_reports()` erased old occlusion-counter epochs only when no counter report was pending at all.
-- **Why it never fired:** with deferred events a report is always in flight (8 in the camp), so the epochs were never erased. D2R resets the counter about 13 times per frame, and after 2.5 minutes the map held 30,462 epochs.
+- **Why it never fired:** with deferred events a report is always in flight (8 in the camp), so the epochs were never erased. Diablo II resets the counter about 13 times per frame, and after 2.5 minutes the map held 30,462 epochs.
 - **Cost:** every slot retire walks the map, so cleanup grew by about 1 ms per frame per minute.
 - **Why the default build never showed it:** the `complete_all()` at each event clears everything.
 - **Fix (commit `ac47ab0`):** erase every older epoch that no pending report names. A report only names the epoch current when it was recorded, and retire already skips query refs to an erased epoch.
