@@ -112,6 +112,9 @@ void dm_netprobe_pump(uint8_t *b) {
 #include <sys/stat.h>
 #include "game_addrs.h"
 #include "dm_vortex_version.h"
+#include "dm_netproto.h"
+#include "dm_i18n.h"
+#include <fcntl.h>
 #include <ifaddrs.h>
 #include <net/if.h>
 #include <sys/uio.h>
@@ -122,6 +125,14 @@ void dm_netprobe_pump(uint8_t *b) {
 //  invitado → 'J' {u8 elysium, char nombre[16]}   al unirse (nombre sacado de su .d2s, modo de su sw_elysium.txt)
 //  anfitrión → 'A' (aceptado) o 'X' "motivo". Hasta 'A' el anfitrión no mete nada del invitado en su servidor, y el invitado
 //  retiene lo que manda su cliente; si lo rechazan, reinyecta en su cliente lo que su servidor local le había mandado y juega solo.
+//  Protocolo 4 (partidas con opciones; ver docs/MULTIJUGADOR.md):
+//  - 'W' lleva además {u8 reto[16], u8 con_contraseña, u8 nivel_mínimo}. Con contraseña, el invitado contesta 'K' {u8 hmac[32]} =
+//    HMAC-SHA256(contraseña, reto) y el anfitrión responde 'k' (vale) o 'X'. La contraseña nunca viaja. 3 fallos seguidos desde una IP → espera.
+//  - 'J' lleva además {u8 nivel}. El anfitrión lo comprueba y, si pide nivel mínimo, lo vuelve a comprobar con el .d2s que sube el invitado
+//    (+0x1b) antes de meter nada en su servidor.
+//  - 'X' lleva «#código|a|b» (dm_netproto.h); cada lado lo traduce a su idioma.
+//  Protocol 4: 'W' adds a challenge, a password flag and the minimum level; 'K' answers the challenge (HMAC-SHA256), 'k' = ok; 'J' adds the
+//  level, re-checked against the uploaded .d2s; 'X' carries a reason code.
 #define NB_PROTO DM_NET_PROTO   // dm_vortex_version.h
 #if defined(__ANDROID__)
 #define NB_PLAT "android"
@@ -165,6 +176,16 @@ static np_frame *g_nb_sb_h, *g_nb_sb_t; static uint32_t g_nb_sb_size, g_nb_sb_go
 static const char *g_nb_local_x;     // invitado: rechazo decidido aquí (no por el anfitrión), pendiente para el bombeo
 enum { NB_D2S_SEED = 0x9b, NB_D2S_CKS = 0x0c };
 static int g_nb_hs;                  // anfitrión: 0 sin saludo, 1 saludo válido, 2 invitado aceptado
+// Opciones de la partida (anfitrión): DM_NET_NAME, DM_NET_PASS, DM_NET_MINLVL, DM_NET_MAX (las pone el launcher) | game options (host)
+static char g_nb_gname[4 * DM_NET_NAME_MAX + 1], g_nb_pass[4 * DM_NET_PASS_MAX + 1]; static int g_nb_minlvl, g_nb_max = DM_NET_MAX_PLAYERS;
+static uint8_t g_nb_nonce[DM_NET_NONCE]; static int g_nb_pass_ok; static uint32_t g_nb_peer_ip;   // anfitrión: reto de esta conexión, contraseña ya comprobada, IP del invitado
+static volatile int g_nb_diff = -1;  // anfitrión: dificultad de su partida (S2C 0x01, byte 1: 0 normal, 1 pesadilla, 2 infierno); -1 = aún no está en partida
+static int g_nb_lvl_wait; static double g_nb_lvl_t0; static np_frame *g_nb_lv_h, *g_nb_lv_t;   // anfitrión: retiene al invitado hasta ver el nivel en su .d2s
+static int nb_es(void) { int g = dm_lang_group(); return g == DM_LG_ES || g == DM_LG_MX; }   // textos del puente: español o inglés | bridge texts: Spanish or English
+// Intentos fallidos de contraseña por IP (anfitrión): a partir del 3.º seguido hay que esperar 5, 10, 20, 40 y 60 s | failed password attempts per IP
+typedef struct { uint32_t ip; int fails; double until; } nb_fail_t;
+static nb_fail_t g_nb_fail[16]; static pthread_mutex_t g_nb_flk = PTHREAD_MUTEX_INITIALIZER;
+static int nb_fail_wait(uint32_t ip); static int nb_fail_note(uint32_t ip, int bad); static int nb_d2s_head(const uint8_t *p, uint64_t n);
 static np_frame *g_nb_hold_h, *g_nb_hold_t, *g_nb_loc_h, *g_nb_loc_t;   // invitado: C2S retenido / S2C local retenido (hilo principal)
 static uint8_t g_nb_jd2s[0x200]; static uint32_t g_nb_jd2s_n; static int g_nb_jsent;
 static np_frame *nb_frame(const uint8_t *p, uint32_t n) { np_frame *f = malloc(sizeof *f + n); if (f) { f->next = NULL; f->at = 0; f->len = n; memcpy(f->data, p, n); } return f; }
@@ -226,7 +247,7 @@ static void *nb_rx(void *arg) {
         uint8_t m[3] = {0xff, 'L', (uint8_t)g_nb_cid}; np_frame *f = nb_frame(m, 3); pthread_mutex_lock(&g_nb_qlk); nb_push(&g_nb_qh, &g_nb_qt, f); pthread_mutex_unlock(&g_nb_qlk); nb_log("anfitrión: el invitado se cortó; lo saco de la partida guardándolo", NULL); }
     if (g_nb_mode == 1) g_nb_hs = 0;
     if (g_nb_mode == 2 && g_nb_js != 4) {   // invitado: tratar la pérdida como un rechazo (lo procesa el hilo principal, en orden detrás de lo ya recibido)
-        static const char why[] = "\xffXse perdió la conexión con el anfitrión"; np_frame *f = nb_frame((const uint8_t *)why, sizeof why - 1); pthread_mutex_lock(&g_nb_qlk); nb_push(&g_nb_qh, &g_nb_qt, f); pthread_mutex_unlock(&g_nb_qlk); }
+        static const char why[] = "\xffX#12||"; /* DM_NX_LOST */ np_frame *f = nb_frame((const uint8_t *)why, sizeof why - 1); pthread_mutex_lock(&g_nb_qlk); nb_push(&g_nb_qh, &g_nb_qt, f); pthread_mutex_unlock(&g_nb_qlk); }
     return NULL;
 }
 static void *nb_listen(void *arg) {
@@ -236,10 +257,14 @@ static void *nb_listen(void *arg) {
     if (ls < 0 || bind(ls, (struct sockaddr *)&a, sizeof a) || listen(ls, 1)) { nb_log("no puedo escuchar en el puerto", getenv("DM_NET_HOST")); return NULL; }
     nb_log("anfitrión escuchando en el puerto", getenv("DM_NET_HOST"));
     for (;;) {   // un invitado cada vez; al irse se acepta otro (cada conexión con su propio nº de cliente de transporte)
-        int fd = accept(ls, NULL, NULL); if (fd < 0) { if (errno == EINTR) continue; nb_log("accept falló", NULL); sleep(1); continue; }
+        struct sockaddr_in pa; socklen_t pl = sizeof pa; int fd = accept(ls, (struct sockaddr *)&pa, &pl); if (fd < 0) { if (errno == EINTR) continue; nb_log("accept falló", NULL); sleep(1); continue; }
         setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
-        if (g_nb_fd >= 0) { const char *why = "la partida ya tiene un invitado"; uint32_t n = 2 + (uint32_t)strlen(why); uint8_t hdr[4] = {n & 0xff, n >> 8 & 0xff, 0, 0}, x[2] = {0xff, 'X'};
-            send(fd, hdr, 4, MSG_NOSIGNAL); send(fd, x, 2, MSG_NOSIGNAL); send(fd, why, n - 2, MSG_NOSIGNAL); close(fd); nb_log("rechazo una conexión:", why); continue; }
+        int wait = nb_fail_wait(pa.sin_addr.s_addr); char why[64] = "";
+        if (wait > 0) { char a[16]; snprintf(a, sizeof a, "%d", wait); dm_nx_wire(why, sizeof why, DM_NX_WAIT, a, NULL); }
+        else if (g_nb_fd >= 0) dm_nx_wire(why, sizeof why, DM_NX_FULL, NULL, NULL);
+        if (why[0]) { uint32_t n = 2 + (uint32_t)strlen(why); uint8_t m[80] = {n & 0xff, n >> 8 & 0xff, 0, 0, 0xff, 'X'}; memcpy(m + 6, why, n - 2);
+            send(fd, m, 4 + n, MSG_NOSIGNAL); close(fd); char t[200]; dm_nx_text(t, sizeof t, why, 1); nb_log("rechazo una conexión:", t); continue; }
+        g_nb_peer_ip = pa.sin_addr.s_addr;
         static int conns; if (conns++) g_nb_cid++;
         g_nb_hs = 0; g_nb_peer_left = 0; g_nb_peer_id = -1; g_nb_peer[0] = 0; g_nb_pick_due[1] = 0;
         g_nb_fd = fd; char m[32]; snprintf(m, sizeof m, "(cliente de transporte %u)", g_nb_cid); nb_log("invitado conectado", m);
@@ -265,15 +290,28 @@ static void *nb_connect(void *arg) {
 //      la respuesta directa no, y llega al momento. Ver docs/MULTIJUGADOR.md. | Query/response: a "VXIN?" query gets the same announce, unicast.
 #define NB_DISC_PORT 4001
 static pthread_mutex_t g_nb_annlk = PTHREAD_MUTEX_INITIALIZER; static char g_nb_ann_name[17]; static int g_nb_ann_ingame, g_nb_ann_ely, g_nb_port = 4000;
+// Intentos fallidos (ver g_nb_fail): segundos que le quedan de espera a esa IP; nb_fail_note apunta un fallo (bad=1) o un acierto
+static int nb_fail_wait(uint32_t ip) { int w = 0; pthread_mutex_lock(&g_nb_flk); double now = nb_now();
+    for (int i = 0; i < 16; i++) if (g_nb_fail[i].ip == ip && g_nb_fail[i].until > now) w = (int)(g_nb_fail[i].until - now) + 1; pthread_mutex_unlock(&g_nb_flk); return w; }
+static int nb_fail_note(uint32_t ip, int bad) {   // devuelve los segundos de espera que empiezan ahora (0 = ninguna)
+    pthread_mutex_lock(&g_nb_flk); int k = -1, old = 0; for (int i = 0; i < 16; i++) { if (g_nb_fail[i].ip == ip) { k = i; break; } if (g_nb_fail[i].until < g_nb_fail[old].until) old = i; }
+    int w = 0; if (k < 0 && bad) { k = old; g_nb_fail[k].ip = ip; g_nb_fail[k].fails = 0; g_nb_fail[k].until = 0; }
+    if (k >= 0) { if (!bad) g_nb_fail[k].fails = 0;
+        else if (++g_nb_fail[k].fails >= 3) { int e = g_nb_fail[k].fails - 3; w = e >= 4 ? 60 : 5 << e; g_nb_fail[k].until = nb_now() + w; } }
+    pthread_mutex_unlock(&g_nb_flk); return w; }
 static double nb_proc_age(void) {   // segundos desde que arrancó este proceso (para medir cuánto tarda el primer anuncio) | seconds since this process started
     FILE *f = fopen("/proc/self/stat", "r"); if (!f) return -1; char buf[1024]; size_t k = fread(buf, 1, sizeof buf - 1, f); fclose(f); buf[k] = 0;
     char *p = strrchr(buf, ')'); if (!p) return -1; unsigned long long st = 0; int fld = 2;   // campo 22 = starttime (tics desde el arranque)
     for (char *q = p + 1; *q && fld < 22; q++) if (*q == ' ') { fld++; if (fld == 22) st = strtoull(q + 1, NULL, 10); }
     struct timespec ts; clock_gettime(CLOCK_BOOTTIME, &ts); long hz = sysconf(_SC_CLK_TCK); return hz > 0 ? ts.tv_sec + ts.tv_nsec / 1e9 - (double)st / hz : -1;
 }
+// Campos 10-15 (protocolo 4): nombre de la partida | dificultad (-1 eligiendo, 0 normal, 1 pesadilla, 2 infierno) | nivel mínimo (0 = no) |
+// jugadores | máximo | con contraseña (0/1). Fields 10-15: game name | difficulty | min level | players | max | password (0/1).
 static void nb_ann_msg(char *m, size_t n) {
     pthread_mutex_lock(&g_nb_annlk);
-    snprintf(m, n, "VXIN|%d|%d|%d|%d|%d|%s|%s|%s", NB_PROTO, g_nb_port, g_nb_ann_ingame, g_nb_ann_ely, g_nb_fd >= 0, g_nb_ann_name, NB_PLAT, NB_PORT); pthread_mutex_unlock(&g_nb_annlk);
+    int players = g_nb_ann_ingame ? 1 + (g_nb_fd >= 0 && g_nb_hs == 2) : 0, full = g_nb_fd >= 0 || players >= g_nb_max;
+    snprintf(m, n, "VXIN|%d|%d|%d|%d|%d|%s|%s|%s|%s|%d|%d|%d|%d|%d", NB_PROTO, g_nb_port, g_nb_ann_ingame, g_nb_ann_ely, full, g_nb_ann_name, NB_PLAT, NB_PORT,
+             g_nb_gname, g_nb_ann_ingame ? g_nb_diff : -1, g_nb_minlvl, players, g_nb_max, g_nb_pass[0] != 0); pthread_mutex_unlock(&g_nb_annlk);
 }
 static void *nb_announce(void *arg) {
     (void)arg; int s = socket(AF_INET, SOCK_DGRAM, 0), one = 1; if (s < 0) return NULL; setsockopt(s, SOL_SOCKET, SO_BROADCAST, &one, sizeof one);
@@ -283,7 +321,7 @@ static void *nb_announce(void *arg) {
     struct sockaddr_in any = {.sin_family = AF_INET, .sin_port = htons(NB_DISC_PORT), .sin_addr.s_addr = htonl(INADDR_ANY)};
     int qok = !bind(s, (struct sockaddr *)&any, sizeof any); if (!qok) nb_log("anuncio: no puedo escuchar preguntas en el puerto 4001 (solo difusión)", NULL);
     int first = 1; unsigned nq = 0; double tq = nb_now();
-    for (;;) { char m[128]; nb_ann_msg(m, sizeof m);
+    for (;;) { char m[320]; nb_ann_msg(m, sizeof m);
         sendto(s, m, strlen(m), 0, (struct sockaddr *)&bc, sizeof bc); sendto(s, m, strlen(m), 0, (struct sockaddr *)&lo, sizeof lo);
         if (first) { first = 0; char t[64]; snprintf(t, sizeof t, "%.1f s después de arrancar el proceso", nb_proc_age()); nb_log("anuncio: primer envío", t); }
         // 255.255.255.255 solo sale por la interfaz de la ruta por defecto: con Tailscale / ZeroTier / contenedores (podman, distrobox) o
@@ -320,7 +358,14 @@ static void *nb_announce(void *arg) {
 static void nb_start(void) {
     const char *h = getenv("DM_NET_HOST"), *j = getenv("DM_NET_JOIN"), *c = getenv("DM_NET_CID"); pthread_t t;
     if (c) g_nb_cid = (uint32_t)atoi(c);
-    if (h && *h) { g_nb_mode = 1; g_nb_port = atoi(h); pthread_create(&t, NULL, nb_listen, (void *)(intptr_t)atoi(h)); pthread_detach(t);
+    if (h && *h) {
+        const char *e = getenv("DM_NET_NAME"); if (e) dm_net_clean_name(g_nb_gname, sizeof g_nb_gname, e, DM_NET_NAME_MAX);
+        e = getenv("DM_NET_PASS"); if (e) snprintf(g_nb_pass, sizeof g_nb_pass, "%s", e);
+        e = getenv("DM_NET_MINLVL"); g_nb_minlvl = e ? atoi(e) : 0; if (g_nb_minlvl < 0 || g_nb_minlvl > 99) g_nb_minlvl = 0;
+        e = getenv("DM_NET_MAX"); g_nb_max = e ? atoi(e) : DM_NET_MAX_PLAYERS; if (g_nb_max < 2) g_nb_max = 2; if (g_nb_max > DM_NET_MAX_PLAYERS) g_nb_max = DM_NET_MAX_PLAYERS;
+        char m[200]; snprintf(m, sizeof m, "«%s», nivel mínimo %d, máximo %d jugadores, %s", g_nb_gname[0] ? g_nb_gname : "(sin nombre)", g_nb_minlvl, g_nb_max, g_nb_pass[0] ? "con contraseña" : "sin contraseña");
+        nb_log("anfitrión: partida", m);
+        g_nb_mode = 1; g_nb_port = atoi(h); pthread_create(&t, NULL, nb_listen, (void *)(intptr_t)atoi(h)); pthread_detach(t);
         const char *na = getenv("DM_NET_ANNOUNCE"); if (!na || *na != '0') { pthread_create(&t, NULL, nb_announce, NULL); pthread_detach(t); } }
     else if (j && *j) { g_nb_mode = 2; pthread_create(&t, NULL, nb_connect, (void *)j); pthread_detach(t); }
 }
@@ -385,18 +430,21 @@ static int nb_char_ely(const char *name) {   // ¿personaje Elysium? (lista sw_e
     const char *te = getenv("DM_TEST_ELYSIUM"); if (te && !strcmp(te, name)) return 1;
     const char *wd = dm_save_workdir(); if (!wd) return 0; char p[1100], l[128]; snprintf(p, sizeof p, "%s/sw_elysium.txt", wd); FILE *f = fopen(p, "r"); if (!f) return 0;
     int on = 0; while (!on && fgets(l, sizeof l, f)) { l[strcspn(l, "\r\n")] = 0; on = !strcmp(l, name); } fclose(f); return on; }
-static void nb_refuse(const char *why) {   // anfitrión: rechazo con motivo y corte
-    uint32_t n = (uint32_t)strlen(why); uint8_t *m = malloc(n + 2); if (!m) return; m[0] = 0xff; m[1] = 'X'; memcpy(m + 2, why, n); nb_send(m, n + 2); free(m);
-    nb_log("anfitrión: rechazo al invitado:", why); int fd = g_nb_fd; if (fd >= 0) shutdown(fd, SHUT_RDWR); }
+static void nb_refuse(int code, const char *a, const char *b) {   // anfitrión: rechazo con motivo (código, ver dm_netproto.h) y corte
+    char why[160], t[260]; dm_nx_wire(why, sizeof why, code, a, b); uint32_t n = (uint32_t)strlen(why); uint8_t m[2 + 160] = {0xff, 'X'}; memcpy(m + 2, why, n); nb_send(m, n + 2);
+    dm_nx_text(t, sizeof t, why, 1); nb_log("anfitrión: rechazo al invitado:", t); int fd = g_nb_fd; if (fd >= 0) shutdown(fd, SHUT_RDWR); }
+static void nb_rand(uint8_t *o, size_t n) {   // reto: /dev/urandom (Linux y Android); si no se puede, reloj y rand | challenge bytes
+    int fd = open("/dev/urandom", O_RDONLY); size_t k = 0; if (fd >= 0) { ssize_t r = read(fd, o, n); k = r > 0 ? (size_t)r : 0; close(fd); }
+    if (k < n) { srand((unsigned)(nb_now() * 1e6)); for (; k < n; k++) o[k] = (uint8_t)(rand() ^ (int)(nb_now() * 1e9)); } }
 static void nb_try_join(void) {   // invitado: en cuanto hay bienvenida y su .d2s tiene el nombre, pide unirse con su modo
     if (g_nb_mode != 2 || g_nb_jsent || g_nb_js != 1 || g_nb_jd2s_n < 0x12b + 16 || memcmp(g_nb_jd2s, "\x55\xaa\x55\xaa", 4)) return;
     char nm[17]; memcpy(nm, g_nb_jd2s + 0x12b, 16); nm[16] = 0; int ely = nb_char_ely(nm);
     uint32_t sd; memcpy(&sd, g_nb_jd2s + NB_D2S_SEED, 4);
     if (g_nb_host_seed && sd != g_nb_host_seed) {   // la subida pasó antes de la bienvenida y no se pudo cambiar: con otro mapa el cliente se cerraría
-        g_nb_jsent = 1; const char *why = "el personaje entró antes de recibir el mapa del anfitrión; sal y vuelve a entrar en la partida";
+        g_nb_jsent = 1; const char *why = "#13||";   // DM_NX_MAP
         g_nb_local_x = why; return; }   // se procesa como un rechazo en el bombeo (hilo principal): sigue en solitario con su mapa
-    uint8_t j[2 + 1 + 16] = {0xff, 'J', (uint8_t)ely}; memcpy(j + 3, nm, 16); nb_send(j, sizeof j); g_nb_jsent = 1;
-    char m[64]; snprintf(m, sizeof m, "%s (%s)", nm, ely ? "Elysium" : "normal"); nb_log("invitado: pido unirme con", m); }
+    uint8_t j[2 + 1 + 16 + 1] = {0xff, 'J', (uint8_t)ely}; memcpy(j + 3, nm, 16); j[19] = g_nb_jd2s[0x1b]; nb_send(j, sizeof j); g_nb_jsent = 1;   // .d2s +0x1b = nivel
+    char m[64]; snprintf(m, sizeof m, "%s (%s, nivel %d)", nm, ely ? "Elysium" : "normal", j[19]); nb_log("invitado: pido unirme con", m); }
 static void nb_send_my_pos(uint8_t *b);
 static void nb_host_ctl(uint8_t *b, const uint8_t *d, uint32_t n) {   // anfitrión: marcos de control del invitado
     if (n >= 2 && d[1] == 'R') { if (g_nb_hs == 2) nb_send_my_pos(b); return; }   // el invitado pide mi posición (al dejar su partida local)
@@ -404,34 +452,51 @@ static void nb_host_ctl(uint8_t *b, const uint8_t *d, uint32_t n) {   // anfitri
     if (d[1] == 'H' && n >= 2 + 1 + 40 + 32 + 16) {
         char build[41], port[33], plat[17], m[160]; memcpy(build, d + 3, 40); build[40] = 0; memcpy(port, d + 43, 32); port[32] = 0; memcpy(plat, d + 75, 16); plat[16] = 0;
         snprintf(m, sizeof m, "protocolo %d, %s, port %s", d[2], plat, port); nb_log("anfitrión: saludo del invitado:", m);
-        if (d[2] != NB_PROTO) { snprintf(m, sizeof m, "versión del multijugador distinta (anfitrión %d, invitado %d): actualizad los dos a la misma versión", NB_PROTO, d[2]); nb_refuse(m); return; }
-        if (strcmp(build, GAME_BUILD_ID_main)) { nb_refuse("versión del juego distinta: hace falta la misma actualización del juego en los dos"); return; }
-        if (strcmp(port, NB_PORT)) { snprintf(m, sizeof m, "versión de VorteX Inferno distinta (anfitrión %s, invitado %s): actualizad los dos a la misma versión", NB_PORT, port); nb_refuse(m); return; }
-        g_nb_hs = 1; uint8_t w[2 + 3 + 16 + 4] = {0xff, 'W', NB_PROTO, (uint8_t)ingame, (uint8_t)(ingame && dm_elysium_active())}; memcpy(w + 5, me, 16);
-        uint32_t sd = ingame ? g_nb_my_seed : 0; memcpy(w + 21, &sd, 4); nb_send(w, sizeof w); return; }
+        if (d[2] != NB_PROTO) { char a[8], g[8]; snprintf(a, sizeof a, "%d", NB_PROTO); snprintf(g, sizeof g, "%d", d[2]); nb_refuse(DM_NX_PROTO, a, g); return; }
+        if (strcmp(build, GAME_BUILD_ID_main)) { nb_refuse(DM_NX_BUILD, NULL, NULL); return; }
+        if (strcmp(port, NB_PORT)) { nb_refuse(DM_NX_PORT, NB_PORT, port); return; }
+        g_nb_hs = 1; g_nb_pass_ok = 0; nb_rand(g_nb_nonce, sizeof g_nb_nonce);
+        uint8_t w[2 + 3 + 16 + 4 + DM_NET_NONCE + 2] = {0xff, 'W', NB_PROTO, (uint8_t)ingame, (uint8_t)(ingame && dm_elysium_active())}; memcpy(w + 5, me, 16);
+        uint32_t sd = ingame ? g_nb_my_seed : 0; memcpy(w + 21, &sd, 4); memcpy(w + 25, g_nb_nonce, DM_NET_NONCE); w[41] = g_nb_pass[0] != 0; w[42] = (uint8_t)g_nb_minlvl;
+        nb_send(w, sizeof w); return; }
+    if (d[1] == 'K' && n >= 2 + 32) {   // respuesta al reto de la contraseña | password challenge answer
+        if (g_nb_hs < 1) { nb_refuse(DM_NX_NOHELLO, NULL, NULL); return; }
+        uint8_t want[32]; dm_net_pass_answer(g_nb_pass, g_nb_nonce, want);
+        if (!g_nb_pass[0] || dm_net_ct_eq(want, d + 2, 32)) { g_nb_pass_ok = 1; nb_fail_note(g_nb_peer_ip, 0); uint8_t k[2] = {0xff, 'k'}; nb_send(k, 2); nb_log("anfitrión: contraseña correcta", NULL); return; }
+        int wait = nb_fail_note(g_nb_peer_ip, 1); if (wait > 0) { char a[16]; snprintf(a, sizeof a, "%d", wait); nb_refuse(DM_NX_WAIT, a, NULL); } else nb_refuse(DM_NX_PASS, NULL, NULL); return; }
     if (d[1] == 'J' && n >= 2 + 1 + 16) {
         char nm[17]; memcpy(nm, d + 3, 16); nm[16] = 0; int ely = d[2] != 0, mine = dm_elysium_active();
-        if (g_nb_hs < 1) { nb_refuse("falta el saludo"); return; }
-        if (!ingame) { nb_refuse("el anfitrión todavía no está en una partida"); return; }
-        if (ely != mine) { nb_refuse(ely ? "tu personaje es de Elysium y la partida del anfitrión es normal: no se pueden mezclar"
-                                         : "tu personaje es normal y la partida del anfitrión es de Elysium: no se pueden mezclar"); return; }
+        int lvl = n >= 2 + 1 + 16 + 1 ? d[19] : 0;
+        if (g_nb_hs < 1) { nb_refuse(DM_NX_NOHELLO, NULL, NULL); return; }
+        if (!ingame) { nb_refuse(DM_NX_NOTINGAME, NULL, NULL); return; }
+        if (g_nb_pass[0] && !g_nb_pass_ok) { int wait = nb_fail_note(g_nb_peer_ip, 1); char a[16]; snprintf(a, sizeof a, "%d", wait); nb_refuse(wait > 0 ? DM_NX_WAIT : DM_NX_PASS, a, NULL); return; }
+        if (ely != mine) { nb_refuse(ely ? DM_NX_ELY_GUEST : DM_NX_ELY_HOST, NULL, NULL); return; }
+        if (g_nb_minlvl && lvl < g_nb_minlvl) { char a[8], c[8]; snprintf(a, sizeof a, "%d", lvl); snprintf(c, sizeof c, "%d", g_nb_minlvl); nb_refuse(DM_NX_LEVEL, a, c); return; }
+        g_nb_lvl_wait = g_nb_minlvl > 0; g_nb_lvl_t0 = nb_now(); nb_free_list(&g_nb_lv_h, &g_nb_lv_t);   // con nivel mínimo: se vuelve a mirar en su .d2s
         static int joins; if (joins++) g_nb_cid++;   // cada entrada con su propio nº de cliente de transporte
         g_nb_hs = 2; g_nb_peer_left = 0; g_nb_peer_id = -1; strcpy(g_nb_peer, nm); uint8_t a[2] = {0xff, 'A'}; nb_send(a, 2);
         char m[80]; snprintf(m, sizeof m, "%s (%s), cliente de transporte %u", nm, ely ? "Elysium" : "normal", g_nb_cid); nb_log("anfitrión: invitado aceptado:", m); return; }
     if (d[1] == 'L' && n >= 3) {   // interno: el invitado se cortó → 0x69 por él
+        if (g_nb_lvl_wait) { g_nb_lvl_wait = 0; nb_free_list(&g_nb_lv_h, &g_nb_lv_t); g_nb_peer_left = 1; return; }   // aún no había entrado nada suyo en el servidor
         uint8_t lv = 0x69; uint64_t sp[2] = {(uint64_t)(uintptr_t)&lv, (uint64_t)(uintptr_t)(&lv + 1)};
         ((void (*)(void *, uint32_t, uint64_t *))(b + 0x8418cc))(b + NP_SRV, d[2], sp); g_nb_peer_left = 1; return; }
 }
 static void nb_join_ctl(uint8_t *b, const uint8_t *d, uint32_t n) {   // invitado: marcos de control del anfitrión
     if (d[1] == 'W' && n >= 2 + 3 + 16 + 4) { char hn[17], m[96]; memcpy(hn, d + 5, 16); hn[16] = 0; g_nb_host_ely = d[4]; memcpy(&g_nb_host_seed, d + 21, 4); g_nb_js = 1;
+        if (n >= 2 + 3 + 16 + 4 + DM_NET_NONCE + 2 && d[41]) {   // partida con contraseña: respuesta al reto con la que puso el jugador (DM_NET_PASS) | password game
+            const char *pw = getenv("DM_NET_PASS"); uint8_t k[2 + 32] = {0xff, 'K'}; dm_net_pass_answer(pw ? pw : "", d + 25, k + 2); nb_send(k, sizeof k);
+            nb_log("invitado: la partida tiene contraseña; mando la respuesta al reto", pw && *pw ? NULL : "(no tengo contraseña: DM_NET_PASS vacía)"); }
         snprintf(m, sizeof m, "%s, %s%s", hn[0] ? hn : "(sin personaje)", d[3] ? "" : "aún no está en partida, ", d[4] ? "partida Elysium" : "partida normal"); nb_log("invitado: bienvenida del anfitrión:", m); nb_try_join(); return; }
     if (d[1] == 'A') { g_nb_js = 3; pthread_mutex_lock(&g_nb_svlk); memcpy(g_nb_guard, g_nb_jd2s + 0x12b, 16); g_nb_guard[16] = 0; pthread_mutex_unlock(&g_nb_svlk); int k = 0; for (np_frame *f = g_nb_hold_h; f; f = f->next, k++) nb_send(f->data, f->len);
         nb_free_list(&g_nb_hold_h, &g_nb_hold_t); nb_free_list(&g_nb_loc_h, &g_nb_loc_t); char m[48]; snprintf(m, sizeof m, "(%d paquetes retenidos enviados)", k); nb_log("invitado: aceptado en la partida", m); return; }
-    if (d[1] == 'X') { if (g_nb_js == 4) return; char why[200]; uint32_t k = n - 2 < sizeof why - 1 ? n - 2 : sizeof why - 1; memcpy(why, d + 2, k); why[k] = 0; int was = g_nb_js; g_nb_js = 4; g_nb_link = 0; nb_log("invitado: el anfitrión me rechaza:", why);
-        if (was == 3 && *(volatile uint32_t *)(b + NP_CONN + 0x14) == 1) { g_nb_exit_req = 1; g_nb_notice = strdup("Multijugador: se perdió la conexión con el anfitrión. Guardando y saliendo."); nb_log("invitado: estaba en el mundo del anfitrión; guardo y salgo", NULL); int fd = g_nb_fd; if (fd >= 0) shutdown(fd, SHUT_RDWR); return; }
+    if (d[1] == 'k') { nb_log("invitado: contraseña aceptada", NULL); return; }
+    if (d[1] == 'X') { if (g_nb_js == 4) return; char raw[200], why[260], wl[260]; uint32_t k = n - 2 < sizeof raw - 1 ? n - 2 : sizeof raw - 1; memcpy(raw, d + 2, k); raw[k] = 0;
+        dm_nx_text(why, sizeof why, raw, nb_es()); dm_nx_text(wl, sizeof wl, raw, 1); int was = g_nb_js; g_nb_js = 4; g_nb_link = 0; nb_log("invitado: el anfitrión me rechaza:", wl);
+        if (was == 3 && *(volatile uint32_t *)(b + NP_CONN + 0x14) == 1) { g_nb_exit_req = 1; g_nb_notice = strdup(nb_es() ? "Multijugador: se perdió la conexión con el anfitrión. Guardando y saliendo." : "Multiplayer: the connection to the host was lost. Saving and leaving.");
+            nb_log("invitado: estaba en el mundo del anfitrión; guardo y salgo", NULL); int fd = g_nb_fd; if (fd >= 0) shutdown(fd, SHUT_RDWR); return; }
         int rep = 0; if (*(volatile uint32_t *)(b + NP_CONN + 0x14) == 1) for (np_frame *f = g_nb_loc_h; f; f = f->next, rep++) { uint64_t pl[2] = {(uint64_t)(uintptr_t)f->data, f->len}; ((void (*)(void *, uint64_t *))(b + 0x8415e4))(b + NP_CONN, pl); }
         nb_free_list(&g_nb_loc_h, &g_nb_loc_t); nb_free_list(&g_nb_hold_h, &g_nb_hold_t);
-        char t[260]; snprintf(t, sizeof t, "Multijugador: %s. Sigues jugando solo.", why); g_nb_notice = strdup(t);
+        char t[320]; snprintf(t, sizeof t, nb_es() ? "Multijugador: %s. Sigues jugando solo." : "Multiplayer: %s. You keep playing alone.", why); g_nb_notice = strdup(t);
         char m[48]; snprintf(m, sizeof m, "(%d paquetes del servidor local reinyectados)", rep); nb_log("invitado: sigo en solitario", m);
         int fd = g_nb_fd; if (fd >= 0) shutdown(fd, SHUT_RDWR); return; }
 }
@@ -522,6 +587,14 @@ static void nb_pump(uint8_t *b) {
         np_frame *n = f->next; uint64_t span[2] = {(uint64_t)(uintptr_t)f->data, (uint64_t)(uintptr_t)(f->data + f->len)};
         if (f->len >= 2 && f->data[0] == 0xff && f->data[1] != 'S') { if (g_nb_mode == 1) nb_host_ctl(b, f->data, f->len); else nb_join_ctl(b, f->data, f->len); free(f); f = n; continue; }
         if (g_nb_mode == 1 && g_nb_hs != 2) { g_nb_drop++; free(f); f = n; continue; }   // nada del invitado entra en el servidor hasta aceptarlo
+        if (g_nb_mode == 1 && g_nb_lvl_wait) {   // nivel mínimo: se retiene todo hasta ver el .d2s del invitado (el anfitrión manda, no el número de 'J')
+            f->next = NULL; nb_push(&g_nb_lv_h, &g_nb_lv_t, f);
+            if (!nb_d2s_head(f->data, f->len)) { f = n; continue; }
+            int lvl = f->data[3 + 0x1b]; g_nb_lvl_wait = 0;
+            if (lvl < g_nb_minlvl) { char a[8], c[8]; snprintf(a, sizeof a, "%d", lvl); snprintf(c, sizeof c, "%d", g_nb_minlvl); g_nb_peer_left = 1; g_nb_hs = 1;
+                nb_free_list(&g_nb_lv_h, &g_nb_lv_t); nb_refuse(DM_NX_LEVEL, a, c); f = n; continue; }
+            char m[48]; snprintf(m, sizeof m, "nivel %d (mínimo %d)", lvl, g_nb_minlvl); nb_log("anfitrión: el personaje del invitado cumple:", m);
+            g_nb_lv_t->next = n; f = g_nb_lv_h; g_nb_lv_h = g_nb_lv_t = NULL; continue; }   // y sigue por orden, ahora sí al servidor
         if (g_nb_mode == 2 && g_nb_js != 3 && !(f->len > 2 && f->data[0] == 0xff)) { g_nb_drop++; free(f); f = n; continue; }
         if (g_nb_mode == 1) {
             if (f->len >= 3 + 0x12b + 16 && f->data[0] == 0x6c && !memcmp(f->data + 3, "\x55\xaa\x55\xaa", 4) && !g_nb_peer[0]) {   // primer trozo del personaje del invitado: su nombre
@@ -542,8 +615,9 @@ static void nb_pump(uint8_t *b) {
                 while (c && k++ < 64 && *(volatile uint32_t *)(uintptr_t)c != (uint32_t)g_nb_peer_id) c = *(volatile uint64_t *)(uintptr_t)(c + 0x660);
                 if (c && *(volatile uint32_t *)(uintptr_t)c == (uint32_t)g_nb_peer_id && *(volatile uint64_t *)(uintptr_t)(c + 0x2e0)) { nb_log("prueba: el servidor guarda al invitado", NULL); ((void (*)(uint32_t))(b + 0x5d4980))((uint32_t)g_nb_peer_id); nb_log("prueba: guardado del invitado hecho", NULL); }
                 else nb_log("prueba: no encuentro al invitado en la tabla de clientes del juego", NULL); } } }
+    if (g_nb_mode == 1 && g_nb_lvl_wait && nb_now() - g_nb_lvl_t0 > 15) { g_nb_lvl_wait = 0; g_nb_peer_left = 1; g_nb_hs = 1; nb_free_list(&g_nb_lv_h, &g_nb_lv_t); nb_refuse(DM_NX_NOCHAR, NULL, NULL); }
     if (g_nb_mode == 1 && g_np_frames % 30 == 0) { char me[17]; int ig = *(volatile uint32_t *)(b + NP_SRV + 0x20038) == 1 && nb_my_char(b, me); if (!ig) me[0] = 0;
-        pthread_mutex_lock(&g_nb_annlk); g_nb_ann_ingame = ig; g_nb_ann_ely = ig && dm_elysium_active(); strcpy(g_nb_ann_name, me); pthread_mutex_unlock(&g_nb_annlk); }
+        pthread_mutex_lock(&g_nb_annlk); g_nb_ann_ingame = ig; g_nb_ann_ely = ig && dm_elysium_active(); strcpy(g_nb_ann_name, me); if (!ig) g_nb_diff = -1; pthread_mutex_unlock(&g_nb_annlk); }
     if (g_nb_mode == 1 && *(volatile uint32_t *)(b + NP_SRV + 0x20038) == 1) {   // autoguardado al recoger objetos (como mucho uno cada 5 s por jugador)
         struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); double now = ts.tv_sec + ts.tv_nsec / 1e9;
         for (int k = 0; k < 2; k++) if (g_nb_pick_due[k] && now >= g_nb_pick_due[k] && now - g_nb_pick_last[k] >= NB_PICK_MIN) {
@@ -630,6 +704,9 @@ static void nb_on_c2s(uint64_t *r) {   // punto 25: entrada al buzón del servid
 }
 static void nb_on_s2c(uint64_t *r) {   // punto 26: S.vt5(S, cliente, {ini, fin})
     uint32_t cli = (uint32_t)r[1];
+    if (g_nb_mode == 1 && cli == 0) {   // «flags de la partida» que el servidor manda a mi cliente al entrar: 01 dificultad u32 u8 u8 (8 bytes)
+        const uint64_t *sp = (const uint64_t *)(uintptr_t)r[2]; const uint8_t *p = (const uint8_t *)(uintptr_t)sp[0];
+        if (sp[1] - sp[0] == 8 && p[0] == 0x01 && p[1] <= 2 && g_nb_diff != p[1]) { g_nb_diff = p[1]; static const char *dn[3] = {"normal", "pesadilla", "infierno"}; nb_log("anfitrión: dificultad de mi partida:", dn[p[1]]); } }
     if (g_nb_mode == 1 && cli == g_nb_cid && g_nb_hs == 2) { const uint64_t *sp = (const uint64_t *)(uintptr_t)r[2]; if (sp[1] > sp[0] && sp[1] - sp[0] < 0x10000) nb_send((const uint8_t *)(uintptr_t)sp[0], (uint32_t)(sp[1] - sp[0])); }
     else if (g_nb_mode == 2 && cli == 0 && g_nb_link && g_nb_js != 4) {   // el servidor local ya no habla con este cliente, salvo el saludo 0xaf;
         const uint64_t *sp = (const uint64_t *)(uintptr_t)r[2]; uint8_t op = sp[1] > sp[0] ? *(const uint8_t *)(uintptr_t)sp[0] : 0;   // hasta la aceptación se guarda copia por si rechazan

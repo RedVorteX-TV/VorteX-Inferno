@@ -5,17 +5,46 @@ el servidor de partida que ya corre dentro del juego del anfitrión con el clien
 
 ## Uso (lanzador de Linux)
 
-- **Multijugador → Crear partida**: el juego escucha en TCP 4000 y anuncia la partida en la red local (UDP 4001).
-  La ayuda del lanzador muestra tu IP local para quien quiera unirse a mano.
-- **Multijugador → Unirse**: al pulsar Jugar aparece la lista de partidas de la red local, o una dirección manual
-  (editor con la cruceta; se recuerda en `launcher.cfg` como `net_addr=`). Sirve para Tailscale/VPN.
-- La opción no se recuerda entre arranques: siempre empieza en «No».
+El lanzador tiene dos pestañas: **Juego** (las opciones de siempre) y **Multijugador**. Se cambia con **R1 / L1** (RB / LB con iconos
+de Xbox, R / L con los de Switch; sigue la opción «Iconos de botones»), con **Tab** / Mayús+Tab en el teclado o tocando la pestaña.
+Lo elegido en una pestaña se conserva al pasar a la otra. Con el multijugador activo, la pestaña lleva un punto dorado.
+(La tecla para mover la instalación, que antes era Tab, pasa a ser **F2**; en el mando sigue siendo Select.)
 
-Variables equivalentes (para otras plataformas o pruebas): `DM_NET_HOST=<puerto>`, `DM_NET_JOIN=<ip:puerto>`,
-`DM_NET_ANNOUNCE=0` (no anunciar), `DM_NETPROBE=<archivo>` (registro de tráfico).
+**Modo** (no se recuerda: siempre empieza en «Jugar solo»):
+- **Crear partida**: el juego escucha en TCP 4000 y anuncia la partida en la red local (UDP 4001). La ayuda muestra tu IP local.
+  - **Nombre de la partida** (hasta 24 caracteres; teclado en pantalla). Vacío: los demás ven «Partida de <personaje>».
+  - **Nivel mínimo del personaje** (sin mínimo, 2, 5, 10 … 99). Lo comprueba el anfitrión con el `.d2s` que sube el invitado.
+  - **Máximo de jugadores**: de momento **2** (el puente lleva un invitado cada vez); el anuncio ya lleva `jugadores|máximo`.
+  - **Contraseña** (opcional) y **Recordar la contraseña** (por defecto no; si sí, va a `launcher.cfg` como `net_pass=`).
+  - Se recuerdan en `launcher.cfg`: `net_name=`, `net_minlvl=`, `net_max=`, `net_keeppass=`.
+- **Unirse a una partida**: la lista de la red local aparece en la misma pestaña y se actualiza sola.
+  - **Dificultad**: Todas (por defecto) / Normal / Pesadilla / Infierno. Las partidas cuyo anfitrión aún no ha entrado («eligiendo…»)
+    pasan siempre el filtro. No se recuerda.
+  - **Buscar por nombre**: teclado en pantalla; filtra mientras se escribe (sin mayúsculas ni tildes) por nombre de partida o de personaje.
+  - Cada fila: nombre, dificultad, `jugadores/máximo`, `nivel N+` y un candado si tiene contraseña. En gris: otra versión, llena o
+    anfitrión aún fuera de partida.
+  - **A** sobre una partida: si tiene candado se pide la contraseña; luego el lanzador **comprueba con el anfitrión** (conexión corta con
+    el mismo saludo que el juego) y solo arranca el juego si vale. Un rechazo (contraseña, versión…) se enseña ahí mismo. Si el anfitrión
+    no responde (su juego aún carga), se puede unir igualmente: el juego reintenta 10 minutos.
+  - **Dirección manual** (editor con la cruceta; se recuerda como `net_addr=`). Sirve para Tailscale/VPN.
+- **Teclado en pantalla**: cruceta/stick para moverse, A tecla, B borrar, X mayúsculas, Y espacio, Start aceptar, Select cancelar;
+  también táctil y teclado físico (Enter acepta, Esc cancela). Sin `|` ni caracteres de control (van en el anuncio).
+
+### Variables `DM_NET_*` (todo lo que el juego necesita entra por aquí; Android las pasa igual)
+
+| Variable | Quién | Qué |
+|---|---|---|
+| `DM_NET_HOST=<puerto>` | anfitrión | crear partida (4000) |
+| `DM_NET_NAME=<texto>` | anfitrión | nombre de la partida (UTF-8; se limpia: sin `\|` ni controles, máx. 24 caracteres). Vacía = sin nombre |
+| `DM_NET_MINLVL=<0-99>` | anfitrión | nivel mínimo (0 = ninguno) |
+| `DM_NET_MAX=<n>` | anfitrión | máximo de jugadores contándose a sí mismo; se limita a 2..`DM_NET_MAX_PLAYERS` (hoy 2) |
+| `DM_NET_PASS=<texto>` | los dos | anfitrión: contraseña de su partida (vacía = sin contraseña). Invitado: la que escribió el jugador |
+| `DM_NET_JOIN=<ip:puerto>` | invitado | unirse |
+| `DM_NET_ANNOUNCE=0` | anfitrión | no anunciar en la red local |
+| `DM_NETPROBE=<archivo>` | los dos | registro de tráfico (pruebas) |
 
 Requisitos: misma versión del juego (`GAME_BUILD_ID`), del protocolo del puente (`DM_NET_PROTO`) y de **VorteX Inferno**
-(`DM_VORTEX_VERSION`). Un invitado cada vez.
+(`DM_VORTEX_VERSION`). Un invitado cada vez (`DM_NET_MAX_PLAYERS` = 2 en `dm/host/dm_netproto.h`).
 
 ### Versión de VorteX Inferno
 
@@ -27,16 +56,22 @@ mezclen copias con reglas, objetos o arreglos distintos. No es la versión del p
 ni el `versionName` de Android, que son de cada plataforma.
 Personajes de Elysium y normales no se mezclan (el anfitrión lo rechaza).
 
-## Protocolo (v3)
+## Protocolo (v4)
 
 TCP, tramas `u32 LE longitud + bytes` (máx. 0x10000). Primer byte de control:
 
 | Trama | Sentido | Contenido |
 |---|---|---|
-| `H` | invitado → anfitrión | u8 proto, build[40] @3, versión Vortex[32] @43, plataforma[16] @75 |
-| `W` | anfitrión → invitado | u8 proto, en_partida, elysium, nombre[16], u32 LE semilla del mapa @21 (0 = no se sabe; desde v3) |
-| `J` | invitado → anfitrión | u8 elysium, nombre[16] (cuando ya conoce su personaje) |
-| `A` / `X`+motivo | anfitrión → invitado | aceptado / rechazado |
+Todas las tramas de control empiezan por `0xff` y una letra; los desplazamientos (@) cuentan desde el `0xff`.
+
+| Trama | Sentido | Contenido |
+|---|---|---|
+| `H` | invitado → anfitrión | u8 proto @2, build[40] @3, versión Vortex[32] @43, plataforma[16] @75 (91 bytes) |
+| `W` | anfitrión → invitado | u8 proto @2, en_partida @3, elysium @4, nombre[16] @5, u32 LE semilla del mapa @21 (0 = no se sabe), **reto[16] @25, con_contraseña @41, nivel_mínimo @42** (43 bytes; v4) |
+| `K` | invitado → anfitrión | **v4**: HMAC-SHA256(clave = contraseña UTF-8, mensaje = los 16 bytes del reto) @2 (34 bytes). Solo si `W` dice con contraseña |
+| `k` | anfitrión → invitado | **v4**: contraseña correcta (sin datos) |
+| `J` | invitado → anfitrión | u8 elysium @2, nombre[16] @3, **u8 nivel @19** (20 bytes; el nivel es `.d2s +0x1b`) |
+| `A` / `X`+motivo | anfitrión → invitado | aceptado / rechazado (motivo con código, ver abajo) |
 | `0xff 'S'`+d2s | anfitrión → invitado | copia del personaje del invitado (el anfitrión es la autoridad) |
 | `0xff 'R'` | invitado → anfitrión | pide la posición del jugador del anfitrión; respuesta: un `0x15` normal |
 | `0xff 'P'` | los dos sentidos | ping: u8 respuesta (0 pregunta, 1 respuesta), u64 LE marca de tiempo en ns del que pregunta. Se contesta al momento desde el hilo de recepción (sin pasar por la cola del juego) devolviendo la misma marca con respuesta = 1. Cada lado manda uno por segundo y registra cada 5 s `[netbridge] red: ping mín/media/máx` y el estado de la cola. Un lado que no lo conozca lo ignora (no hace falta subir `DM_NET_PROTO`). |
@@ -54,6 +89,44 @@ ese), y el anfitrión ya no se queda con la semilla del invitado (antes el servi
 ella al personaje del anfitrión). Si la subida pasó antes de la bienvenida y la semilla no coincide, el invitado no pide unirse:
 sigue en solitario con un aviso («sal y vuelve a entrar»).
 
+**Contraseña (v4).** Nunca viaja: el anfitrión manda un reto aleatorio de 16 bytes (`/dev/urandom`) en cada `W` y el invitado
+contesta `K` con el HMAC-SHA256 del reto con la contraseña como clave; el anfitrión compara en tiempo constante. Hasta que `K` vale,
+`J` se rechaza. **Fallos seguidos desde la misma IP:** al 3.º, espera de 5 s; luego 10, 20, 40 y 60 s (motivo 9, también al conectar);
+un acierto pone la cuenta a cero. El lanzador usa el mismo saludo (`H` → `W` → `K` → `k`/`X`) en una conexión corta para comprobar la
+contraseña antes de arrancar el juego; el anfitrión la trata como una conexión más.
+
+**Nivel mínimo (v4).** `J` trae el nivel, pero manda el anfitrión: si hay nivel mínimo, tras aceptar **retiene** todo lo del invitado
+(sin meterlo en su servidor) hasta ver el primer trozo de su personaje (`0x6c`, `.d2s +0x1b`). Si no llega, se rechaza y el servidor
+no se entera de nada; si no llega en 15 s, motivo 14.
+
+**Motivos de rechazo (v4).** `X` lleva `#<código>|<a>|<b>` y cada lado lo traduce (es/en; tablas en `dm/host/dm_netproto.h`).
+Un `X` sin `#` es texto libre (versiones anteriores) y se enseña tal cual.
+
+| Código | es | en |
+|---|---|---|
+| 1 | versión del multijugador distinta (anfitrión a, tú b): actualizad los dos a la misma versión | different multiplayer version (host a, you b): update both to the same version |
+| 2 | versión del juego distinta: hace falta la misma actualización del juego en los dos | different game version: both need the same game update |
+| 3 | versión de VorteX Inferno distinta (anfitrión a, tú b): actualizad los dos a la misma versión | different VorteX Inferno version (host a, you b): update both to the same version |
+| 4 | el anfitrión todavía no está en una partida | the host is not in a game yet |
+| 5 | tu personaje es de Elysium y la partida del anfitrión es normal: no se pueden mezclar | your character is Elysium and the host's game is normal: they can't be mixed |
+| 6 | tu personaje es normal y la partida del anfitrión es de Elysium: no se pueden mezclar | your character is normal and the host's game is Elysium: they can't be mixed |
+| 7 | la partida está llena | the game is full |
+| 8 | contraseña incorrecta | wrong password |
+| 9 | demasiados intentos fallidos; espera a s y vuelve a probar | too many failed attempts; wait a s and try again |
+| 10 | tu personaje es nivel a; esta partida pide nivel b o más | your character is level a; this game requires level b or higher |
+| 11 | falta el saludo | missing greeting |
+| 12 | se perdió la conexión con el anfitrión (lo genera el invitado) | the connection to the host was lost |
+| 13 | el personaje entró antes de recibir el mapa del anfitrión; sal y vuelve a entrar en la partida (lo genera el invitado) | the character entered before the host's map arrived; leave and enter the game again |
+| 14 | el anfitrión no recibió tu personaje | the host did not receive your character |
+
+En el juego del invitado salen como «Multijugador: <motivo>. Sigues jugando solo.» / «Multiplayer: <reason>. You keep playing alone.»
+(o «… se perdió la conexión con el anfitrión. Guardando y saliendo.» / «… the connection to the host was lost. Saving and leaving.»),
+según el idioma del juego (español de España o de Latinoamérica → español; el resto → inglés).
+
+**Dificultad.** El anfitrión la saca del paquete «flags de la partida» que su servidor manda a su propio cliente al entrar
+(S2C `0x01`, 8 bytes: `01 dificultad u32 u8 u8`, como en el juego clásico; 0 normal, 1 pesadilla, 2 infierno). Comprobado con
+Normal; Pesadilla e Infierno siguen el mismo formato, pero no se han podido probar (los personajes de prueba no las tienen).
+
 El resto son paquetes del juego tal cual (C2S hacia el anfitrión, S2C hacia el invitado). Cada trama sale con **una sola**
 llamada (`sendmsg` con cabecera y datos; antes eran dos `send()`, y con `TCP_NODELAY` cada mensaje salía en dos paquetes).
 
@@ -61,7 +134,11 @@ llamada (`sendmsg` con cabecera y datos; antes eran dos `send()`, y con `TCP_NOD
 
 **Anuncio** (anfitrión, cada segundo): a 255.255.255.255:4001, a la difusión de **cada** interfaz IPv4 activa (`getifaddrs`) y a
 127.0.0.1:4001. Texto ASCII sin fin de línea:
-`VXIN|proto|puerto|en_partida|elysium|lleno|personaje|plataforma|versión` (el personaje puede ir vacío).
+`VXIN|proto|puerto|en_partida|elysium|lleno|personaje|plataforma|versión|nombre_partida|dificultad|nivel_mín|jugadores|máximo|contraseña`
+(el personaje y el nombre pueden ir vacíos). Los campos 10-15 son de la v4: dificultad `-1` = aún eligiendo (fuera de partida), 0/1/2;
+nivel mínimo 0 = ninguno; `jugadores` = 0 fuera de partida, 1 + invitado dentro; `lleno` = 1 si ya hay un invitado conectado o se
+llegó al máximo; contraseña `0`/`1` (nunca la contraseña). Ejemplo: `VXIN|4|4000|1|0|0|Lucia|linux|1.1.1|Sala de Lucía|0|10|1|2|1`.
+Ocupa como mucho ~200 bytes: el que escucha debe leer al menos 400. Un lanzador de antes ignora los campos de más.
 Desde la 1.1.0 la etiqueta es `VXIN` (antes era otra; las versiones tienen que coincidir igualmente para jugar juntos).
 
 **Pregunta y respuesta** (desde la 1.1.0 de VorteX Inferno con esta tanda): el que busca partidas manda cada segundo el texto

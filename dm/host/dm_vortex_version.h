@@ -20,6 +20,8 @@
 
 // Versión del protocolo del puente (formato de los mensajes 0xff 'H'/'W'/'J'/'A'/'X'/'S' y del anuncio UDP).
 // Bridge protocol version (format of the 0xff messages and of the UDP announce). 2 = el saludo exige DM_VORTEX_VERSION.
-#define DM_NET_PROTO 3
+// 4 = partidas con nombre, nivel mínimo, máximo y contraseña (reto 'W' → 'K'), motivos de rechazo con código, anuncio con 15 campos.
+// 4 = named games, minimum level, max players and password (challenge 'W' -> 'K'), coded refusal reasons, 15-field announce.
+#define DM_NET_PROTO 4
 
 #endif
