@@ -2,11 +2,13 @@
 
 **Diablo II: Resurrected (the Nintendo Switch release with the Reign of the Warlock expansion) running natively on Linux ARM64 handhelds — such as the AYN Odin 3 with ArmadaOS — and on Android ARM64, using your own game files.**
 
-VorteX Inferno is a fork of the mobile port by [jhaizhou-ops](https://github.com/jhaizhou-ops) (MIT license), the "original project" below. It keeps its compatibility layer and adds Linux ARM64 support, game update 1.0.35, experimental multiplayer over a local network or VPN, and several gameplay features.
+VorteX Inferno is a fork of the mobile port by [jhaizhou-ops](https://github.com/jhaizhou-ops) (MIT license), the "original project" below. It keeps its compatibility layer and adds Linux ARM64 support, game update 1.0.35, experimental multiplayer for up to 8 players (local network, VPN or Internet, with no servers), a controller-friendly launcher and several gameplay features.
 
-Español: [README.es.md](README.es.md) · Project YouTube channel: [RedVorteX-TV](https://youtube.com/@redvortex-tv)
+Español: [README.es.md](README.es.md) · Project YouTube channel: [RedVorteX-TV](https://youtube.com/@redvortex-tv) (Android consoles, handhelds and game ports)
 
 > **This is not an official product and it contains nothing from the game.** You need your own copy of the Switch release (base game + update 1.0.35) and your own keys (`prod.keys`) dumped from your console. See [Legal](#legal).
+
+<p align="center"><img src="docs/images/launcher_game_en.png" width="720" alt="VorteX Inferno launcher, Game tab"></p>
 
 ---
 
@@ -16,18 +18,20 @@ Español: [README.es.md](README.es.md) · Project YouTube channel: [RedVorteX-TV
 - **The services the game expects** (file system, graphics, audio, controllers) come from a small *host*. The Switch graphics API (NVN) is reimplemented on top of **Vulkan**.
 - **Nothing from the game is in this repository, the AppImage or the APK.** On your device, from your files, you generate an *import pack* (the rewritten game program, translated shaders, the interface overlay). That pack is game content: it is for you only.
 
+<p align="center"><img src="docs/images/how_it_works_en.svg" width="900" alt="How it works: your files, Prepare the game on your device, import pack, play"></p>
+
 ## What VorteX Inferno adds on top of the original project
 
 | Feature | Details |
 |---|---|
-| **Linux ARM64 (AppImage)** | A port for glibc-based ARM64 distros, aimed at ArmadaOS on the AYN Odin 3 / Thor. Its own controller-friendly launcher: game and voice language, resolution, 3D quality, frame cap, dead zone, button glyphs and multiplayer. |
+| **Linux ARM64 (AppImage)** | A port for glibc-based ARM64 distros, aimed at ArmadaOS on the AYN Odin 3 / Thor. Its own launcher, usable with a controller, keyboard or touch, with two tabs: **Game** (game and voice language, resolution, 3D quality, frame cap, dead zone, button glyphs, window, updates) and **Multiplayer**. Switch tabs with R1 / L1. On-screen keyboard for names and passwords, and a notice when a new version is out. |
 | **No-terminal install** | On Linux from the launcher ("Prepare the game") or with `run_1035.sh`, and on Android from the app itself: pick your `.nsp` files (base game, 1.0.35 update and Reign of the Warlock DLC) and your `prod.keys`, and it extracts, builds the pack, verifies it and installs it. |
 | **Game 1.0.35 (3.4.95035)** | The whole port has been migrated to the latest update. If you already extracted 1.0.34, the 1.0.35 update NSP is enough (no base game needed). |
-| **Multiplayer (experimental)** | One device hosts and another joins, over the local network or a VPN such as Tailscale or ZeroTier. Automatic list of games on the local network, plus a manual address. Linux ↔ Linux and Linux ↔ Android. Details: [docs/MULTIJUGADOR.md](docs/MULTIJUGADOR.md) (Spanish). |
+| **Multiplayer (experimental)** | From **2 to 8 players** (4 by default). Games with a name, minimum character level and optional password. Join from the local network list (difficulty filter and search by name), with an address (Tailscale, ZeroTier) or over the Internet with a **game code**, with no servers. Linux and Android play together. Details: [docs/MULTIJUGADOR.md](docs/MULTIJUGADOR.md) and [docs/ONLINE.md](docs/ONLINE.md) (Spanish). |
 | **Transmog with dyes** | An *Appearance* tab at Charsi: change how an equipped item looks and dye it with a gem. Unlocked in each difficulty with the Horadric Malus quest. |
 | **Unsocketing** | Ral + Town Portal scroll in the cube with the item empties its sockets without destroying what was in them. |
 | **Item comparison** | The tooltip shows how your stats change (FCR, FHR, IAS, resistances, life, mana, skills, requirements…) if you equip that item. On a controller, **X** in the inventory locks the comparison. |
-| **Android with its own launcher** | Prepares the game on the phone itself from your files (no PC), the same options as Linux (resolution, 3D quality, FPS limit, deadzone, button icons and voices), game language, multiplayer (host / join / game list), new-version notice and a link to the channel. Installs next to VorteX Inferno without replacing it. |
+| **Android with its own launcher** | The same two tabs and options as on Linux, including the whole multiplayer. Prepares the game on the phone itself from your files (no PC), with a button to turn the screens off while it works and a sound when it is done. In the system language (English, Spanish, Portuguese, French, German, Italian, Russian, Polish, Korean, Japanese, Chinese). Choice of **graphics driver** on Adreno GPUs (for example Mesa Turnip), diagnostics sharing and bug reports on GitHub, and new-version notice. |
 
 Transmog, unsocketing and item comparison come from [Rakanishu](#credits) (N1v0k, MIT). They are adapted to 1.0.35, without the combat simulator or the gear advice, and their texts follow the language picked in the launcher.
 
@@ -35,23 +39,37 @@ Transmog, unsocketing and item comparison come from [Rakanishu](#credits) (N1v0k
 
 Full touch controls and controller support, the 100-level Greater Rift, Boss Rush, Elysium mode and the Kill Board, the Chronicle stash, Trove and Pouch, auto-pickup, the loot filter, the runeword helper, auto-potions, save export / import and six languages (English, Spanish, Chinese, Russian, Korean and Portuguese).
 
+## The launcher
+
+The same launcher on Linux and Android (on Android with the system's own controls). These screenshots are from Linux:
+
+| Multiplayer: host a game | Multiplayer: join a game |
+|---|---|
+| <img src="docs/images/launcher_host_en.png" alt="Host a game: name, minimum level, maximum players, password, open to the Internet"> | <img src="docs/images/launcher_join_en.png" alt="Join a game: difficulty filter, search, local network list, manual address and game code"> |
+
+- **Host a game:** name (empty: "&lt;your character&gt;'s game"), minimum character level, maximum players (2 to 8), password and "Open to the Internet".
+- **Join a game:** the games on your network appear by themselves with their difficulty, players, minimum level and a padlock if they have a password. Games from another version are greyed out. Below: manual address and game code.
+- Names and passwords are typed with the on-screen keyboard (controller, touch or keyboard):
+
+<p align="center"><img src="docs/images/launcher_osk_en.png" width="560" alt="On-screen keyboard"></p>
+
 ## Supported versions
 
 | | Status | Requirements |
 |---|---|---|
 | **Linux ARM64** (ArmadaOS and other glibc distros) | Main target; tested on the AYN Odin 3 | Vulkan GPU (Mesa / Turnip), ~20 GB free to install (~9 GB once installed) |
-| **Android ARM64** | Experimental | Android 12 or newer, Vulkan 1.1, ~10 GB free |
+| **Android ARM64** | Experimental; tested on the AYN Thor | Android 12 or newer, Vulkan 1.1, ~10 GB free. On Adreno GPUs you can optionally use your own Vulkan driver |
 | **Game** | Required | Switch release **1.0.35** (`v2293760`, game 3.4.95035) + base game + **Reign of the Warlock** DLC |
 
 - **1.0.34** only works with the previous Linux port release, which stays as it is and **is no longer maintained**. Everything new targets 1.0.35.
-- For **multiplayer**, every player must run **the same VorteX Inferno version** (Linux and Android from the same release). The host refuses the connection when the game version or the multiplayer protocol version differ; other differences between releases are not detected and can cause problems.
+- For **multiplayer**, every player must run **the same VorteX Inferno version** (Linux and Android from the same release; the launcher shows yours). The host refuses the connection when the game version or the multiplayer protocol version differ.
 - The original project's other systems (iOS, macOS, HarmonyOS) are **not supported** in this fork.
 
 ## Installing on Linux (Odin 3 with ArmadaOS)
 
 1. From *Releases*, download `run_1035.sh` and `vortex-inferno-…-aarch64.AppImage` and put them in the same folder.
 2. Put your files on the device: the base game (`.nsp`), the 1.0.35 update (`.nsp`), the Reign of the Warlock DLC (`.nsp`) and your `prod.keys`.
-3. Run:
+3. Run (with the exact name of the AppImage you downloaded):
    ```sh
    bash run_1035.sh --appimage=vortex-inferno-3.4.95035-r46-aarch64.AppImage
    ```
@@ -69,21 +87,39 @@ The APK prepares the game by itself on the phone, like "Prepare the game" on Lin
 1. Copy to the phone your files dumped from your Switch: the base game (`.nsp`), the 1.0.35 update (`.nsp`, `v2293760`), the Reign of the Warlock DLC (`.nsp`) and your `prod.keys`.
 2. Install `VorteX-Inferno-android.apk` (from *Releases*) and open it.
 3. Tap **"Prepare the game"** and follow the steps: **1) your prod.keys** (first: without it the `.nsp` files cannot be recognised), 2) base game, 3) 1.0.35 update and 4) DLC. Each file is checked when picked; there is also a shortcut to pick all four at once.
-4. Tap **"Prepare the game"**. It extracts the game from your `.nsp` files checking every file, adapts the program for Android, generates the interface and translates the shaders. It takes 10 to 30 minutes depending on the phone and keeps going if you leave the app.
+4. Tap **"Prepare the game"**. It extracts the game from your `.nsp` files checking every file, adapts the program for Android, generates the interface and translates the shaders. It takes 10 to 30 minutes depending on the phone and keeps going if you leave the app. Meanwhile you can **turn the screens off** with a button (a touch or a controller button wakes them up); a sound tells you when it is done.
 5. When it is done, go back to the launcher and tap **Play**.
 
-- About **10 GB of free space** is needed. Before starting you choose **where to install it**: internal storage or SD card (the app's private folder, no special permissions) or another folder (asks for "all files" access). The pack (~0.7 GB) always goes on internal storage. Afterwards you can delete your `.nsp` files from the phone.
+- About **10 GB of free space** is needed. Before starting you choose **where to install it**: internal storage or SD card (the app's private folder, no special permissions) or another folder (asks for "all files" access). The pack (~0.7 GB) always goes on internal storage.
 - **Free space:** when it finishes (and from the launcher) you can delete the `.nsp` files you used; the game no longer needs them, not even to update the app.
 - **Uninstall the game:** button in the launcher. It deletes the prepared game and the extracted data; your saves are kept unless you tick the option.
 - When you **update the app** you do not pick the `.nsp` files again: if needed, it only rebuilds the pack in a few minutes.
 - If it stops (out of space, cancelled…), retrying continues where it stopped.
 - **Advanced alternative:** you can still make the pack on Linux with `bash ~/vortex-inferno-build/src/dm/linux/tools/android_pack.sh` (or on a PC with `dm/tools/vortex_android.py`), copy the `VorteX Inferno` folder into `Download/` and use "play anyway" in the launcher.
 
+### Graphics driver (Adreno GPUs only)
+
+In the **Game** tab, **"Graphics driver (Vulkan)"** chooses which Vulkan driver the game uses:
+
+- **System (recommended):** the one your console or phone comes with.
+- **Your own driver:** "Add driver (.zip)" installs an AdrenoTools driver package (for example **Mesa Turnip**), the same `.zip` files emulators such as Eden use. They are kept inside the app and can be removed with "Remove".
+
+If the game does not start or looks wrong with a driver, go back to "System". If the driver cannot be loaded, the game falls back to the system one by itself and notes it in the log. The option only appears on devices with an Adreno GPU (Snapdragon).
+
+### Problems and bug reports
+
+- **"Share diagnostics (game log)"** sends the log (this run and the previous one) with whatever app you like. If the game crashed, do it before opening it again.
+- **"Report a bug on GitHub"** saves the diagnostics to `Download/VorteX Inferno/diagnostico` and opens a prefilled issue: attach the file and submit it with your account.
+
 ## Multiplayer
 
-- **Host:** your game listens on TCP port **4000** and announces itself on the local network (UDP 4001).
-- **Join:** pick the game from the local network list, or type `IP:port`. It also works over Tailscale or ZeroTier, with no ports to open on the router.
-- For now **one guest joins at a time**. The host saves the guest's character and sends it back, so what you get in their game stays on your character.
+<p align="center"><img src="docs/images/multiplayer_en.svg" width="900" alt="Multiplayer: host and guests over the local network, VPN or the Internet with a game code"></p>
+
+- **Host:** in the **Multiplayer** tab, "Host a game". Your game listens on TCP port **4000** and announces itself on the local network (UDP 4001). From **2 to 8 players** counting you (4 by default; more than 4 may run slowly if your device is not powerful). Optional: name, minimum character level and password (it never travels over the network: it is checked with a challenge).
+- **Join:** pick the game from the local network list (filter by difficulty, search by name) or type `IP:port`. It also works over **Tailscale or ZeroTier**, with no ports to open on the router.
+- **Over the Internet, with no servers:** the host turns on **"Open to the Internet"**; the launcher opens the port on the router itself (PCP, NAT-PMP or UPnP) and shows a **game code** (`VX-…`) to send to your friend privately. The code carries your public IP: do not post it. It does not work behind CGNAT (common on mobile data); in that case use a VPN. Details: [docs/ONLINE.md](docs/ONLINE.md).
+- Before starting, the launcher **checks with the host** (password, version, whether it is full…) and tells you why if you cannot get in.
+- The host saves each guest's character and sends it back to them, so what you get in their game stays on your character.
 - On Android, while hosting, do not leave the app or turn the screen off: Android suspends it and the others get disconnected.
 
 Protocol and technical details: [docs/MULTIJUGADOR.md](docs/MULTIJUGADOR.md).
@@ -91,7 +127,7 @@ Protocol and technical details: [docs/MULTIJUGADOR.md](docs/MULTIJUGADOR.md).
 ## Building from source
 
 - **Linux (AppImage):** `dm/linux/tools/build_appimage.sh` (see [dm/linux/README.md](dm/linux/README.md)). The all-in-one installer is made with `dm/linux/tools/make_installer.sh`.
-- **Android (APK):** `gradle -p dm/android :app:assembleDebug` with SDK 36 and NDK 29 (see [dm/android/README.md](dm/android/README.md)). For the APK to prepare the game on the phone, add `-PdmPythonRuntime=<folder>` (Python 3.14 for Android and its packages, from `dm/android/python/build_runtime.sh`) and `-PdmShaderXlate=<folder>` (shader translator, from `dm/android/shaders/build_xlate.sh android`).
+- **Android (APK):** `gradle -p dm/android :app:assembleDebug` with SDK 36 and NDK 29 (see [dm/android/README.md](dm/android/README.md)). For the APK to prepare the game on the phone, add `-PdmPythonRuntime=<folder>` (Python 3.14 for Android and its packages, from `dm/android/python/build_runtime.sh`) and `-PdmShaderXlate=<folder>` (shader translator, from `dm/android/shaders/build_xlate.sh android`). Without Gradle: `dm/android/tools/manual_build/` (`native.sh` and `apk.sh`, with an external kit).
 
 Some tools shared by Linux and Android (the overlay generator, the touch controls) still live in `dm/ios/`, a name inherited from the original project. The folder no longer contains any iOS app code.
 
@@ -99,9 +135,9 @@ Some tools shared by Linux and Android (the overlay generator, the touch control
 
 - **The original mobile port by [jhaizhou-ops](https://github.com/jhaizhou-ops)** and its contributors (MIT): the compatibility layer, the host, the controls, the game modes and almost everything that makes this project work. Among them, **@yyan160** (the Android port), **@biglawine** (the NVN→Vulkan engine) and **@vickwv**.
 - **Rakanishu** by **N1v0k** (MIT): transmog with dyes, unsocketing, item comparison and the on-phone game builder for Android (reader of `.nsp` files, Python runtime and step runner).
-- Third-party software bundled or used: Ryujinx (shader translator, MIT), deko3d (zlib), nvn.h (MIT), libdeflate (MIT), bcdec (MIT/Unlicense), FLIP (BSD-3), Capstone, Unicorn, hactool and the rest listed in [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
+- Third-party software bundled or used: Ryujinx (shader translator, MIT), deko3d (zlib), nvn.h (MIT), libdeflate (MIT), bcdec (MIT/Unlicense), FLIP (BSD-3), volk (MIT) and libadrenotools (BSD-2) for the Android graphics driver choice, font8x8 (public domain) for the Linux launcher, Capstone, Unicorn, hactool and the rest listed in [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
 - The icon is based on the original project's, with its text set in the Cinzel typeface (SIL Open Font License).
-- Linux port, 1.0.35 migration, multiplayer and Android launcher: **RedVorteX-TV** ([YouTube channel](https://youtube.com/@redvortex-tv)).
+- Linux port, 1.0.35 migration, multiplayer, Android launcher and graphics driver choice: **RedVorteX-TV** ([YouTube channel](https://youtube.com/@redvortex-tv)).
 
 ## Legal
 
