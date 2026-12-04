@@ -7,5 +7,5 @@ B=${OUT:-$KIT/out}/native; mkdir -p "$B"
 "$CM/cmake" -S "$SRC/dm/android" -B "$B" -G Ninja -DCMAKE_MAKE_PROGRAM="$CM/ninja" -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
   -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-31 -DANDROID_STL=c++_static -DCMAKE_BUILD_TYPE=RelWithDebInfo -DDM_GEN_DIR="$KIT/build-gen" \
   -DPython3_EXECUTABLE="$(command -v python3)" > "$B/configure.log" 2>&1 || { tail -20 "$B/configure.log"; exit 1; }
-"$CM/ninja" -C "$B" dm packbuild deswizzle dmsh_shaders > "$B/build.log" 2>&1 || { grep -E 'error|undefined' "$B/build.log" | head -30; exit 1; }
+"$CM/ninja" -C "$B" dm packbuild deswizzle dmsh_shaders hook_impl main_hook file_redirect_hook gsl_alloc_hook > "$B/build.log" 2>&1 || { grep -E 'error|undefined' "$B/build.log" | head -30; exit 1; }
 ls -la "$B"/*.so

@@ -123,6 +123,10 @@ public class LauncherActivity extends Activity {
     private static final int[] LEVELS = {0, 2, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 99};
     private EditText nameEdit, passEdit, searchEdit, codeEdit;
     private Spinner lvlSpin, maxSpin, diffSpin;
+    // Driver gráfico (Vulkan) | graphics driver
+    private static final int REQ_DRIVER = 41;
+    private Spinner drvSpin; private Button drvDel; private TextView drvInfo; private LinearLayout drvPanel;
+    private List<VkDrivers.Driver> drvList = new ArrayList<>();
     private CheckBox keepPass, publicBox;
     private TextView publicInfo;
     private Button copyCode;
@@ -339,6 +343,40 @@ public class LauncherActivity extends Activity {
             if (o.key.equals("glyph")) sp.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
                 @Override public void onItemSelected(AdapterView<?> pa, View v, int pos, long id) { updateTabHint(); }
                 @Override public void onNothingSelected(AdapterView<?> pa) { } });
+        }
+
+        // Driver gráfico (Vulkan), solo con GPU Adreno | graphics driver, Adreno GPUs only
+        if (VkDrivers.supported()) {
+            drvPanel = panel(); gameTab.addView(drvPanel, gap(dp(12)));
+            drvPanel.addView(label(t("Driver gráfico (Vulkan)", "Graphics driver (Vulkan)"), 18, TEXT, true));
+            drvSpin = spinner(new String[]{""}, 17); drvPanel.addView(drvSpin);
+            drvInfo = label("", 12, DIM, false); drvPanel.addView(drvInfo);
+            drvSpin.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+                @Override public void onItemSelected(AdapterView<?> pa, View v, int pos, long id) { updateDriverInfo(); }
+                @Override public void onNothingSelected(AdapterView<?> pa) { } });
+            LinearLayout dr = new LinearLayout(this); dr.setOrientation(LinearLayout.HORIZONTAL);
+            Button add = button(t("Añadir driver (.zip)", "Add driver (.zip)"), false);
+            add.setOnClickListener(v -> {
+                Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                        .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/zip", "application/x-zip-compressed", "application/octet-stream"});
+                try { startActivityForResult(pick, REQ_DRIVER); }
+                catch (android.content.ActivityNotFoundException e) { android.widget.Toast.makeText(this, t("No hay selector de archivos.", "No file picker available."), android.widget.Toast.LENGTH_LONG).show(); }
+            });
+            dr.addView(add, new LinearLayout.LayoutParams(0, -2, 1));
+            drvDel = button(t("Quitar", "Remove"), false);
+            drvDel.setOnClickListener(v -> {
+                VkDrivers.Driver d = selectedDriver(); if (d == null) return;
+                new android.app.AlertDialog.Builder(this).setTitle(d.title())
+                        .setMessage(t("¿Quitar este driver?", "Remove this driver?"))
+                        .setPositiveButton(t("Quitar", "Remove"), (dlg, w) -> { VkDrivers.remove(this, d.dir); prefs.edit().putString("vk_driver", "").apply(); fillDrivers(""); })
+                        .setNegativeButton(t("Cancelar", "Cancel"), null).show();
+            });
+            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-2, -2); dl.leftMargin = dp(8);
+            dr.addView(drvDel, dl);
+            drvPanel.addView(dr, gap(dp(8)));
+            drvPanel.addView(label(t("Paquetes de AdrenoTools (por ejemplo Mesa Turnip), los mismos que usan los emuladores. Solo GPU Adreno. Si el juego no arranca o se ve mal, vuelve a «Del sistema».",
+                                     "AdrenoTools packages (for example Mesa Turnip), the same ones emulators use. Adreno GPUs only. If the game does not start or looks wrong, go back to \"System\"."), 12, DIM, false), gap(dp(6)));
+            fillDrivers(prefs.getString("vk_driver", ""));
         }
 
         // Multijugador | Multiplayer
@@ -794,6 +832,52 @@ public class LauncherActivity extends Activity {
         }
     }
 
+    // ---- Driver gráfico | graphics driver ----
+    private void fillDrivers(String keep) {
+        if (drvSpin == null) return;
+        drvList = VkDrivers.list(this);
+        String[] items = new String[drvList.size() + 1]; items[0] = t("Del sistema (recomendado)", "System (recommended)");
+        int sel = 0;
+        for (int k = 0; k < drvList.size(); k++) { items[k + 1] = drvList.get(k).title(); if (drvList.get(k).dir.equals(keep)) sel = k + 1; }
+        Spinner fresh = spinner(items, 17);
+        ArrayAdapter<?> a = (ArrayAdapter<?>) fresh.getAdapter(); drvSpin.setAdapter(a); drvSpin.setSelection(sel);
+        updateDriverInfo();
+    }
+    private VkDrivers.Driver selectedDriver() {
+        if (drvSpin == null) return null; int p = drvSpin.getSelectedItemPosition();
+        return p > 0 && p <= drvList.size() ? drvList.get(p - 1) : null;
+    }
+    private void updateDriverInfo() {
+        VkDrivers.Driver d = selectedDriver();
+        if (drvDel != null) { drvDel.setEnabled(d != null); drvDel.setAlpha(d != null ? 1f : 0.5f); }
+        if (drvInfo != null) drvInfo.setText(d == null ? t("El que trae tu consola o móvil.", "The one your console or phone comes with.")
+                : (d.description.isEmpty() ? d.lib : d.description));
+    }
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != REQ_DRIVER || res != RESULT_OK || data == null || data.getData() == null) return;
+        android.net.Uri uri = data.getData();
+        android.widget.Toast.makeText(this, t("Instalando el driver…", "Installing the driver…"), android.widget.Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            VkDrivers.Driver d = null; String err = null;
+            try { d = VkDrivers.install(this, uri); } catch (Exception e) { err = String.valueOf(e.getMessage()); }
+            final VkDrivers.Driver dd = d; final String ee = err;
+            ui.post(() -> {
+                if (isFinishing()) return;
+                if (dd == null) {
+                    new android.app.AlertDialog.Builder(this).setTitle(t("No se pudo instalar", "Could not install"))
+                            .setMessage(t("No parece un paquete de driver de AdrenoTools (falta meta.json o la biblioteca que indica).",
+                                          "It does not look like an AdrenoTools driver package (meta.json or the library it names is missing).") + "\n\n" + ee)
+                            .setPositiveButton("OK", null).show();
+                    return;
+                }
+                prefs.edit().putString("vk_driver", dd.dir).apply();
+                fillDrivers(dd.dir);
+                android.widget.Toast.makeText(this, Lang.tf("Driver instalado: %s", "Driver installed: %s", dd.title()), android.widget.Toast.LENGTH_LONG).show();
+            });
+        }, "vxi-driver").start();
+    }
+
     private void play(String host, String join, List<String> netEnv) {
         int li = langSpinner.getSelectedItemPosition();
         SharedPreferences.Editor ed = prefs.edit().putInt("lang", li);
@@ -807,6 +891,7 @@ public class LauncherActivity extends Activity {
             else if (!val.isEmpty() && o.key.equals("res")) env.add("DM_GAME_RES=" + resolution(Integer.parseInt(val)));
             else if (!val.isEmpty() && o.env != null) env.add(o.env + "=" + val);
         }
+        if (drvSpin != null) { VkDrivers.Driver d = selectedDriver(); ed.putString("vk_driver", d == null ? "" : d.dir); env.addAll(VkDrivers.env(this, d == null ? "" : d.dir)); }
         ed.apply();
         if (netEnv != null) env.addAll(netEnv);
         stopListening();

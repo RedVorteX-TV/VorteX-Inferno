@@ -36,8 +36,8 @@ J
 javac -encoding UTF-8 -source 17 -target 17 -nowarn -classpath $AJ -d $W/classes $(find $A/src/main/java $W/gen -name '*.java') 2>&1 | grep -v '^Picked up' | grep -v 'warning: \[options\]' || true
 [ -n "$(find $W/classes -name 'LauncherActivity.class')" ] || { echo "javac failed"; exit 1; }
 $BT/d8 --min-api 31 --lib $AJ --output $W/dex $(find $W/classes -name '*.class')
-cp $LIB $NB/libpackbuild.so $NB/libdeswizzle.so $NB/libdmsh_shaders.so $PYRT/jni/arm64-v8a/*.so $XL/jni/arm64-v8a/*.so $W/stage/lib/arm64-v8a/
-for f in libdm.so libpackbuild.so libdeswizzle.so libdmsh_shaders.so; do $SDK/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip --strip-debug $W/stage/lib/arm64-v8a/$f; done
+cp $LIB $NB/libpackbuild.so $NB/libdeswizzle.so $NB/libdmsh_shaders.so $NB/libhook_impl.so $NB/libmain_hook.so $NB/libfile_redirect_hook.so $NB/libgsl_alloc_hook.so $PYRT/jni/arm64-v8a/*.so $XL/jni/arm64-v8a/*.so $W/stage/lib/arm64-v8a/
+for f in libdm.so libpackbuild.so libdeswizzle.so libdmsh_shaders.so libhook_impl.so libmain_hook.so libfile_redirect_hook.so libgsl_alloc_hook.so; do $SDK/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip --strip-debug $W/stage/lib/arm64-v8a/$f; done
 cp $W/base.apk $W/unsigned.apk
 (cd $W/dex && zip -q -X ../unsigned.apk classes.dex)
 (cd $W/stage && zip -q -X -9 ../unsigned.apk lib/arm64-v8a/*.so)

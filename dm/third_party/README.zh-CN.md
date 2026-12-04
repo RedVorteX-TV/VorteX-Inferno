@@ -10,6 +10,8 @@ English: [README.md](README.md)
 | `flip/` | NVIDIA FLIP：模拟人眼观看的图像差异度量。`FLIP.h` 加命令行工具的源码 `tool/` | 目录里没有记录 | 验证：`dm/verify/gfxq/` 的画质度量，先 `make -C dm/third_party/flip` 编出 `flip` | `flip/LICENSE`（BSD 3-Clause） |
 | `libdeflate/` | 解压库 | 上游提交 `92e6a0d`，未改动 | 宿主：游戏资源块的 zlib 解码（`dm/host/hle_tact.c`）。只编解压相关的五个源文件，名单在 `dm/host/Makefile` | `libdeflate/COPYING`（MIT） |
 | `spirv-tools/` | SPIRV-Tools 的优化器库，带它引用的 SPIR-V 头文件 | 标签 `vulkan-sdk-1.4.357.0`（v2026.3），未改动；只放库源码，另有预生成的表 `generated/` 和我们写的 `CMakeLists.txt` | 安卓图形层：Adreno 750 这一族上载入着色器时内联辅助函数（`gfx-inline`） | `spirv-tools/LICENSE`（Apache 2.0）、`spirv-tools/spirv-headers/LICENSE` |
+| `volk/` | Vulkan 元加载器：所有 `vk*` 调用都经运行时加载的函数指针 | 上游提交 `653b2bf`，未改动（`volk.h`、`volk.c`） | 仅安卓：让游戏可用自定义 GPU 驱动（`dm/android/vk_driver.c`）；引擎以 `VK_NO_PROTOTYPES` 编译并强制包含 `volk.h` | `volk/LICENSE.md`（MIT） |
+| `adrenotools/` | libadrenotools（含 `lib/linkernsbypass`）：在 Adreno GPU 上加载自定义 Vulkan 驱动（如 Mesa Turnip） | 上游提交 `8fae8ce`，未改动；未带 `tools/` 目录 | 仅安卓：启动器的“图形驱动”选项（`dm/android/vk_driver.c`）；编出 `libadrenotools` 与钩子库 `libmain_hook.so`、`libfile_redirect_hook.so`、`libgsl_alloc_hook.so`、`libhook_impl.so` | `adrenotools/LICENSE`、`adrenotools/lib/linkernsbypass/LICENSE`（BSD 2-Clause） |
 | `ryujinx/` | Ryujinx 的着色器翻译库，三个项目：`Ryujinx.Graphics.Shader`、`Ryujinx.Common`、`Spv.Generator` | Ryujinx 1.3.2，未改动 | 着色器翻译工具 `dm/gfx/tools/dmsh_xlate` 引用它，把 Switch 原版着色器翻译成 SPIR-V | `ryujinx/LICENSE.txt`（MIT）；`ryujinx/src/Spv.Generator/LICENSE` 是该子项目自带的许可证文本 |
 
 几点补充：
