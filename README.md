@@ -25,7 +25,7 @@ Español: [README.es.md](README.es.md) · Project YouTube channel: [RedVorteX-TV
 | Feature | Details |
 |---|---|
 | **Linux ARM64 (AppImage)** | A port for glibc-based ARM64 distros, aimed at ArmadaOS on the AYN Odin 3 / Thor. Its own launcher, usable with a controller, keyboard or touch, with two tabs: **Game** (game and voice language, resolution, 3D quality, frame cap, dead zone, button glyphs, window, updates) and **Multiplayer**. Switch tabs with R1 / L1. On-screen keyboard for names and passwords, and a notice when a new version is out. |
-| **No-terminal install** | On Linux from the launcher ("Prepare the game") or with `run_1035.sh`, and on Android from the app itself: pick your `.nsp` files (base game, 1.0.35 update and Reign of the Warlock DLC) and your `prod.keys`, and it extracts, builds the pack, verifies it and installs it. |
+| **No-terminal install** | On Linux from the AppImage itself ("Prepare the game" in the launcher, the installer is inside it), and on Android from the app itself: pick your `.nsp` files (base game, 1.0.35 update and Reign of the Warlock DLC) and your `prod.keys`, and it extracts, builds the pack, verifies it and installs it. |
 | **Game 1.0.35 (3.4.95035)** | The whole port has been migrated to the latest update. If you already extracted 1.0.34, the 1.0.35 update NSP is enough (no base game needed). |
 | **Multiplayer (experimental)** | From **2 to 8 players** (4 by default). Games with a name, minimum character level and optional password. Join from the local network list (difficulty filter and search by name), with an address (Tailscale, ZeroTier) or over the Internet with a **game code**, with no servers. Linux and Android play together. Details: [docs/MULTIJUGADOR.md](docs/MULTIJUGADOR.md) and [docs/ONLINE.md](docs/ONLINE.md) (Spanish). |
 | **Transmog with dyes** | An *Appearance* tab at Charsi: change how an equipped item looks and dye it with a gem. Unlocked in each difficulty with the Horadric Malus quest. |
@@ -67,16 +67,16 @@ The same launcher on Linux and Android (on Android with the system's own control
 
 ## Installing on Linux (Odin 3 with ArmadaOS)
 
-1. From *Releases*, download `run_1035.sh` and `vortex-inferno-…-aarch64.AppImage` and put them in the same folder.
-2. Put your files on the device: the base game (`.nsp`), the 1.0.35 update (`.nsp`), the Reign of the Warlock DLC (`.nsp`) and your `prod.keys`.
-3. Run (with the exact name of the AppImage you downloaded):
-   ```sh
-   bash run_1035.sh --appimage=vortex-inferno-3.4.95035-r46-aarch64.AppImage
-   ```
-   Or just open the AppImage: if the game is not prepared yet, the launcher shows **"Prepare the game"** and does everything while you pick the files with the controller.
-4. It ends up installed at `~/Games/VorteX-Inferno/vortex-inferno.AppImage`, with an entry in the application menu (also usable to add it to Steam).
+The AppImage carries its own installer: you only need the AppImage and your files, no terminal.
+
+1. From *Releases*, download `vortex-inferno-…-aarch64.AppImage`.
+2. Put your files on the device (home folder or SD card): the base game (`.nsp`), the 1.0.35 update (`.nsp`), the Reign of the Warlock DLC (`.nsp`) and your `prod.keys`.
+3. Open the AppImage (in desktop mode: make it executable in its properties or with `chmod +x`, then double-click). As the game is not prepared yet, the launcher shows **"Prepare the game"**: pick the files and where to install with the controller, and it does everything (extraction, pack, check), showing its progress.
+4. It ends up installed at `~/Games/VorteX-Inferno/vortex-inferno.AppImage`, with an entry in the application menu (also usable to add it to Steam or to Game Mode).
 
 **Coming from 1.0.34:** the installer finds your previous extraction and only asks for the 1.0.35 update.
+
+**Updates:** the launcher tells you when a new version is out and updates itself from there.
 
 More about the Linux port (how it works, building it yourself, known issues): [dm/linux/README.md](dm/linux/README.md).
 

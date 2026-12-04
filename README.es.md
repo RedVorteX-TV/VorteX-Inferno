@@ -25,7 +25,7 @@ English: [README.md](README.md) · Canal de YouTube del proyecto: [RedVorteX-TV]
 | Novedad | Detalle |
 |---|---|
 | **Linux ARM64 (AppImage)** | Port para distros ARM64 con glibc, pensado para ArmadaOS en la AYN Odin 3 / Thor. Launcher propio para mando, teclado o pantalla táctil, con dos pestañas: **Juego** (idioma del juego y de las voces, resolución, calidad 3D, límite de FPS, zona muerta, iconos de botones, ventana, actualizaciones) y **Multijugador**. Se cambia de pestaña con R1 / L1. Teclado en pantalla para nombres y contraseñas, y aviso cuando sale una versión nueva. |
-| **Instalación sin terminal** | En Linux desde el launcher («Preparar el juego») o con `run_1035.sh`, y en Android desde la propia app: eliges tus `.nsp` (juego base, actualización 1.0.35 y DLC Reign of the Warlock) y tu `prod.keys`, y se encarga de extraer, generar el paquete, verificarlo e instalarlo. |
+| **Instalación sin terminal** | En Linux desde la propia AppImage («Preparar el juego» en el launcher, el instalador va dentro), y en Android desde la propia app: eliges tus `.nsp` (juego base, actualización 1.0.35 y DLC Reign of the Warlock) y tu `prod.keys`, y se encarga de extraer, generar el paquete, verificarlo e instalarlo. |
 | **Juego 1.0.35 (3.4.95035)** | Todo el port se ha migrado a la última actualización. Si ya tenías extraída la 1.0.34, basta con el NSP de la actualización 1.0.35 (no hace falta el base). |
 | **Multijugador (experimental)** | De **2 a 8 jugadores** (4 por defecto). Partidas con nombre, nivel mínimo del personaje y contraseña opcional. Te unes desde la lista de la red local (filtro de dificultad y búsqueda por nombre), con una dirección (Tailscale, ZeroTier) o por Internet con un **código de partida**, sin servidores. Linux y Android juegan juntos. Detalles: [docs/MULTIJUGADOR.md](docs/MULTIJUGADOR.md) y [docs/ONLINE.md](docs/ONLINE.md). |
 | **Transfiguración con tintes** | Pestaña *Apariencia* en Charsi: cambia el aspecto de un objeto equipado y lo tiñe con una gema. Se desbloquea en cada dificultad con la misión del Martillo Horádrico. |
@@ -67,16 +67,16 @@ El mismo launcher en Linux y en Android (en Android, con los controles del propi
 
 ## Instalación en Linux (Odin 3 con ArmadaOS)
 
-1. Descarga de *Releases* `run_1035.sh` y `vortex-inferno-…-aarch64.AppImage`, y déjalos en la misma carpeta.
-2. Pon en la consola tus archivos: el juego base (`.nsp`), la actualización 1.0.35 (`.nsp`), el DLC Reign of the Warlock (`.nsp`) y tu `prod.keys`.
-3. Ejecuta (con el nombre exacto de la AppImage que descargaste):
-   ```sh
-   bash run_1035.sh --appimage=vortex-inferno-3.4.95035-r46-aarch64.AppImage
-   ```
-   O abre directamente la AppImage: si el juego no está preparado, el launcher muestra **«Preparar el juego»** y lo hace todo eligiendo los archivos con el mando.
-4. Al acabar queda instalada en `~/Games/VorteX-Inferno/vortex-inferno.AppImage` (con acceso en el menú de aplicaciones; sirve para añadirla a Steam).
+La AppImage lleva dentro su propio instalador: solo hace falta la AppImage y tus archivos, sin terminal.
+
+1. Descarga de *Releases* `vortex-inferno-…-aarch64.AppImage`.
+2. Pon en la consola tus archivos (en tu carpeta personal o en la SD): el juego base (`.nsp`), la actualización 1.0.35 (`.nsp`), el DLC Reign of the Warlock (`.nsp`) y tu `prod.keys`.
+3. Abre la AppImage (en modo escritorio: hazla ejecutable en sus propiedades o con `chmod +x` y dale doble clic). Como el juego aún no está preparado, el launcher muestra **«Preparar el juego»**: eliges con el mando los archivos y dónde instalarlo, y lo hace todo él (extracción, paquete, comprobación) enseñando el progreso.
+4. Al acabar queda instalada en `~/Games/VorteX-Inferno/vortex-inferno.AppImage` (con acceso en el menú de aplicaciones; sirve para añadirla a Steam o al modo Gaming).
 
 **Si vienes de la 1.0.34:** el instalador detecta tu extracción anterior y solo te pide la actualización 1.0.35.
+
+**Actualizaciones:** el launcher te avisa cuando sale una versión nueva y se actualiza desde ahí.
 
 Más detalles del port de Linux (cómo funciona, compilarlo tú, problemas conocidos): [dm/linux/README.es.md](dm/linux/README.es.md).
 
