@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 // Linux Vulkan 呈现（DM_LINUX）：由 dm/android/vulkan_present.cpp 派生，交换链、帧重叠、钉核、留边 blit 逐字相同；
 // 窗口换成 SDL_Window（X11 / Wayland / gamescope 都由 SDL 处理），表面用 SDL_Vulkan_CreateSurface。
 // 下面几行把安卓的 ANativeWindow 接口映射到 SDL，其余代码不改，便于与安卓版对照合并。

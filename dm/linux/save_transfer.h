@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 // Exportar / importar partidas (mismas reglas que SaveTransfer.java de Android; ver save_transfer.c)
 // Save export / import (same rules as Android's SaveTransfer.java; see save_transfer.c)
 #pragma once

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 package tv.redvortex.inferno;
 
 // Launcher de VorteX Inferno en Android: idioma del juego, multijugador (crear / unirse) y Jugar. Equivale al launcher de Linux

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 package tv.redvortex.inferno;
 
 // Comprobación de actualizaciones: mira la última release de GitHub de VorteX Inferno (como mucho una vez cada 6 horas, en segundo plano)

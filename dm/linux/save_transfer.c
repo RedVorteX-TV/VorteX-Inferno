@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 // Exportar / importar partidas en Linux: las mismas reglas que SaveTransfer.java del port de Android (dm/android/.../SaveTransfer.java),
 // para que una copia hecha en Android se importe aquí y al revés (útil con arranque dual Android + Linux).
 //  · Exportar: la carpeta de partidas entera a <destino>/save-export/<fecha-hora>/ (primero en .part, luego se renombra), con export-source.txt

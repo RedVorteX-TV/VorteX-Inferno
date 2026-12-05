@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 // Multijugador: piezas comunes del protocolo del puente (dm_netprobe.c) y del launcher de Linux (launcher_linux.c).
 // Solo cabecera (funciones static) para no tocar las listas de fuentes de Linux ni de Android. Ver docs/MULTIJUGADOR.md.
 //  - HMAC-SHA256 para la contraseña de la partida (reto y respuesta: la contraseña nunca viaja).

@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 # 在容器里出 AppImage：build.sh <build-gen 目录> [<输出目录>]
 #   <build-gen 目录> = vortex_android.py --target linux 写的 <输出>/linux/build-gen；输出缺省 ./dist
 #   第一次会建镜像（下载约 400 MB），之后直接用。产物：<输出目录>/vortex-inferno-<代号>-aarch64.AppImage

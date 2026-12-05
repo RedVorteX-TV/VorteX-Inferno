@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 // VorteX Inferno — idioma del launcher y de «Preparar el juego»: el del sistema (o el que se elija para la app en los ajustes de
 // Android 13+). El español va en el código, junto al inglés, con t("español", "English"); los demás idiomas salen de la tabla
 // dm/android/i18n/launcher_text.tsv (la copia gen_strings.py a res/raw), buscando por el texto en inglés. Lo que falte sale en inglés.

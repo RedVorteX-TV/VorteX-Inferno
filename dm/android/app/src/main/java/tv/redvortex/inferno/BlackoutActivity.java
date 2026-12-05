@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 // VorteX Inferno — «Apagar las pantallas» mientras se prepara el juego.
 // Pone en negro la pantalla (y la segunda pantalla si la hay, como en la AYN Thor) con el brillo al mínimo, sin dejar que el
 // sistema la apague de verdad: así sigue recibiendo toques y botones del mando. Cualquier toque, botón o movimiento claro de un

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 // ============================================================================================================================
 // ONLINE POR INTERNET SIN SERVIDORES (VX_ONLINE) — todo lo hacen los propios jugadores. Ver docs/ONLINE.md.
 // INTERNET PLAY WITHOUT SERVERS (VX_ONLINE) — the players' own devices do everything. See docs/ONLINE.md.

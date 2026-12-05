@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 // VorteX Inferno — «Informar de un fallo en GitHub» desde el launcher.
 // 1) Guarda el diagnóstico completo (ShareLog: esta vez y la anterior, también tras un cierre) en Download/VorteX Inferno/diagnostico/
 //    con MediaStore (sin permisos), para poder adjuntarlo en GitHub desde el selector de archivos.

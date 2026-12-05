@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 // Linux 启动器（DM_LINUX）：进游戏前的一屏设置，手柄 / 键盘 / 触屏都能操作，西班牙语或英语（按系统语言）。
 // 选项写进 <DM_HOME>/launcher.cfg，下次照用；每项变成一个环境变量交给宿主（启动环境里已设的变量优先，不覆盖：Steam 启动参数照样管用）。
 // 「启动时显示」关掉后：开机时按住 Select / Back（键盘 Shift）或设 DM_LAUNCHER=1 仍能叫出来。DM_NO_LAUNCHER=1 直接跳过。

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 # Linux 宿主构建（ARM64，glibc，DM_LINUX）：同安卓 dm/android/CMakeLists.txt——源文件清单从 dm/host/Makefile 取，汇编经 asm_elf.py 转 ELF，
 # 安卓的 compat/（苹果 libc 扩展的薄实现）在 glibc 上同样适用；平台层换成 SDL2（窗口、手柄、音频）+ Vulkan（呈现端由安卓的派生）。
 # 必需：-DDM_GEN_DIR=<目录>，内含 dm_vault_tab.h / dm_hud_exp.h / dm_bright_levels.inc / dm_touch_native_art.c（壳：替身，见 dm/linux/tools/build_appimage.sh）。

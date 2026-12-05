@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 # Icono de VorteX Inferno: el de VorteX Inferno (proyecto original MIT, con «VORTEX») + «INFERNO» debajo, con el mismo acabado de metal y brillo.
 import sys, cv2, numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter

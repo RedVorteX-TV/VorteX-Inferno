@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 # =====================================================================================
 #  VorteX Inferno — paquete del juego para Android, hecho en la Odin (ArmadaOS) desde tu instalación de Linux
 #

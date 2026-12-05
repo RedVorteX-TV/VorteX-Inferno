@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 // Sonda de red (solo diagnóstico, solo lectura): DM_NETPROBE=<archivo>.
 // El cliente envía sus paquetes a través de un objeto de conexión global en main+0x2da6438 (método virtual +0x30 = enviar,
 // ver main+0x2cfc00). El objeto vive en .bss y su vtable se pone en tiempo de ejecución según el modo (un jugador / online).

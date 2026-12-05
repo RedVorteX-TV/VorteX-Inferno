@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 // VorteX Inferno — driver gráfico (Vulkan) a elegir en Android.
 // Sin nada elegido, el del sistema: volk abre libvulkan.so como siempre. Con un driver propio (p. ej. Mesa Turnip en formato AdrenoTools,
 // copiado por el launcher a files/vk_drivers/<carpeta>/), libadrenotools abre otra copia del cargador de Vulkan del sistema que, en vez del

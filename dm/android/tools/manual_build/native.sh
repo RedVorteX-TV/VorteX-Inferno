@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 # libdm.so, libpackbuild.so, libdeswizzle.so y libdmsh_shaders.so (arm64-v8a) con el NDK, como haría Gradle | native libraries, as Gradle would
 set -e
 : "${ANDROID_HOME:?}" "${KIT:?}"

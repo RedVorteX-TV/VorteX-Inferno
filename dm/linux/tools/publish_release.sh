@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 # Publica una release de VorteX Inferno en GitHub: la que la AppImage (y el APK de Android) buscan al abrirse para avisar de la versión nueva.
 # Publishes a VorteX Inferno release on GitHub: the one the AppImage (and the Android APK) look for on start to announce a new version.
 #   publish_release.sh <AppImage> [más archivos, p. ej. el .apk de Android]        (notas: NOTES="…")

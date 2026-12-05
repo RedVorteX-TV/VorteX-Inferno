@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 // VorteX Inferno — drivers gráficos (Vulkan) propios para GPU Adreno, en el formato de AdrenoTools (el mismo que usan Eden, Yuzu-forks,
 // Winlator…): un .zip con meta.json (name, description, driverVersion, libraryName…) y la biblioteca del driver (p. ej. Mesa Turnip).
 // Se descomprime en files/vk_drivers/<carpeta>/ y el juego lo carga con libadrenotools (dm/android/vk_driver.c).

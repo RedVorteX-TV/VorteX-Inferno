@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 # AppImage 入口：系统有 SDL2（Fedora / ArmadaOS 的 sdl2-compat、Debian、Arch……）就用系统的；没有才用包里的备用库。
 # DM_BUNDLED_SDL=1 强制用包里的。其余环境变量（DM_HOME、DM_GAME_DATA、DM_WINDOWED…）原样传给程序，见 README。
 # AppImage entry: use the system SDL2 when there is one (sdl2-compat on Fedora / ArmadaOS, Debian, Arch...); fall back to the bundled copy only

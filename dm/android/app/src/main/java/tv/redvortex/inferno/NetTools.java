@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 // VorteX Inferno — multijugador del launcher: lo que hace en C el launcher de Linux, desde libpackbuild (dm/android/vxnet_jni.c).
 // Todas son bloqueantes: llamarlas desde un hilo propio. | Launcher multiplayer helpers (native, blocking: call from a worker thread).
 package tv.redvortex.inferno;

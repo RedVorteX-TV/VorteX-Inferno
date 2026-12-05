@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 # 交叉编译用的 ARM64 sysroot：从 deb.debian.org 下 Debian 12（bookworm，glibc 2.36）的 arm64 开发包，解开到 <目录>。
 # 不装进系统、不要 root 以外的权限，也不要 binfmt / qemu；只要 apt-get 与 dpkg-deb（Debian / Ubuntu 主机或 dm/linux/docker 的容器里都有）。
 # 选 bookworm 是为了旧 glibc：编出来的程序在 glibc ≥ 2.36 的发行版上都能跑（Fedora 37+、Debian 12+、Ubuntu 23.04+、ArmadaOS）。

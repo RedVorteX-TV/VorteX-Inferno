@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 // Linux 前端（front.h 的 Linux 实现，DM_LINUX）：由 front_android.c 派生——真全屏、出图尺寸、窗口纹理上限、视图矩形的规则逐字相同，
 // 只是窗口来自 SDL（main_linux.c），没有安卓的 Java 触屏覆盖层：掌机自带手柄，游戏本来就是手柄游戏（Switch 版），所以 front_run 切到手柄布局。
 // 函数名保留 front_android_*：呈现端（vulkan_present_linux.cpp）与安卓同一套调用。

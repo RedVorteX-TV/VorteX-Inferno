@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 // Linux 入口（DM_LINUX，ARM64 掌机 / 桌面；AppImage 见 dm/linux/README.md）：对应安卓的 jni_android.c + DmActivity.java。
 //   主线程：SDL 窗口与事件（手柄、键盘、触屏、窗口尺寸），宿主线程：Vulkan 初始化后跑 dm_main（客体在它上面跑，同安卓）。
 //   目录（DM_HOME，缺省按下面的顺序找）：

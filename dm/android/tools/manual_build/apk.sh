@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 # Empaqueta el APK sin Gradle (Maven Central no es accesible desde aquí): aapt2 + javac + d8 + apksigner, como :app:assembleDebug
 set -e
 : "${ANDROID_HOME:?}" "${KIT:?}"

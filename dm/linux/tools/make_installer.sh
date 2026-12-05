@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 # Genera el instalador todo en uno (run_1035.sh): installer_head.sh + el código de este commit empaquetado al final.
 # Uso: dm/linux/tools/make_installer.sh [salida]       (por defecto ./run_1035.sh; requiere un árbol git sin cambios)
 # Builds the all-in-one installer: installer_head.sh + this commit's source appended as a payload.

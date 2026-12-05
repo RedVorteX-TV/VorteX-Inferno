@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 # =====================================================================================
 #  Migración de nombres: D2R Mobile / D2R Vortex → VorteX Inferno (Linux)
 #

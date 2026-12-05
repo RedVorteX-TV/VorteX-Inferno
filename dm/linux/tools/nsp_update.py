@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 """Build the game files of a newer update from an older extraction plus the newer update .nsp — no base game needed.
 
 Nintendo updates store only what changed; the rest of the RomFS points into the base game (BKTR relocation table).

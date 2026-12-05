@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 """Regenerate addrmap.tsv from the two decompressed main images (nso.py output): 3.3.94012 and 3.4.95035.
 
   gen_addrmap.py <main 3.3.94012 image> <main 3.4.95035 image> > addrmap.tsv

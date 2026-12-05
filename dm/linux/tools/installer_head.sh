@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 # =====================================================================================
 #  VorteX Inferno para Linux ARM64 (ArmadaOS / AYN Odin 3) — instalador todo en uno
 #

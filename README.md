@@ -148,3 +148,5 @@ This repository, the AppImage and the APK contain no game files or keys and link
 ## License
 
 MIT, like the original project. See [LICENSE](LICENSE).
+
+**Reusing this code?** If you take code from VorteX Inferno (for example the multiplayer, the Internet mode or the launchers), the license requires you to keep its copyright notices, which include the link to the channel. We also ask you, as a favour, to credit VorteX Inferno in your README or credits with a link to [RedVorteX-TV](https://youtube.com/@redvortex-tv). Thank you!

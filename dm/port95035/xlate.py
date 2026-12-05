@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 """3.3.94012 -> 3.4.95035 address translation for the main module (see addrmap.tsv)."""
 import bisect, os
 _T=[]; _D=[]

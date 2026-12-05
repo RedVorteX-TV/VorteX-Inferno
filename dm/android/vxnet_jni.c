@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 // VorteX Inferno — multijugador desde el launcher de Android (clase NetTools): lo mismo que hace el launcher de Linux en C.
 //  - nativeCheck: comprueba con el anfitrión, en una conexión corta y con el mismo saludo que el juego (H → W → K → k/X), que se puede
 //    entrar (versión, partida llena, contraseña, esperas...). Acepta lo mismo que DM_NET_JOIN: código de partida, IPv4:puerto,

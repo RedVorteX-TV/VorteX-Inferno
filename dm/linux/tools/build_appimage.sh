@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
 # 出 Linux ARM64 的 AppImage（不含任何游戏内容）：玩家用自己的游戏文件做导入包（dm/tools/vortex_android.py --target linux），AppImage 运行时读它。
 #   build_appimage.sh --gen <输出目录>/linux/build-gen [--out <目录>] [--sysroot <目录>] [--runtime <runtime-aarch64>] [--appdir-only] [--jobs N]
 #   --gen       vortex_android.py --target linux 写出的 build-gen/（三份替身表 + 亮度表 + PRODUCT）；替身只有表的条数，内容在导入包的 derived.tsv
