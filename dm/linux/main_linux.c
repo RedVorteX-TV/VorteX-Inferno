@@ -211,6 +211,9 @@ static int prepare(char *why, size_t wn) {
         {"DM_GFX_FORWARD_TEMPS", "1"}, {"DM_GFX_NAN_MINMAX", "1"}, {"DM_GFX_DEFER_EVENTS", "2"}, {"DM_GFX_READ_PREFLIGHT", "0"},
         {"DM_GFX_XVIEW_GUARD", "1"}, {"DM_GFX_UPLOAD_PROLOGUE", "1"}, {"DM_GFX_SHADER_REUSE", "1"}, {"DM_GFX_VCACHE", "1"},
         {"DM_GFX_TEX_DIRTY", "1"}, {"DM_GFX_ASYNC_POOL_RESET", "1"}, {"DM_GFX_PERF_SAMPLE", "0"}, {"DM_HLE_SPIN_US", "30"},
+        // Como el original en Android desde dic 2026: los dibujos de mezcla/partículas compilan los pipelines nuevos en segundo plano (sin tirones de 18-50 ms la primera vez)
+        // As upstream on Android since Dec 2026: blended/particle draws compile new pipelines in the background (no 18-50 ms first-seen hitches)
+        {"DM_GFX_ASYNC_PIPELINES", "1"},
     };
     for (unsigned i = 0; i < sizeof defaults / sizeof defaults[0]; i++) setenv(defaults[i][0], defaults[i][1], 0);
     // 开机就用手柄版布局（dm_padmode.c 在游戏建面板前定布局，front_run 的切换请求来得太晚会被盖掉）；DM_LINUX_TOUCH=1 留在触屏版
