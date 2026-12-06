@@ -501,9 +501,12 @@ static void push_line(const char *s) {
     if (g_rn == RING) { memmove(g_ring[0], g_ring[1], sizeof g_ring[0] * (RING - 1)); g_rn--; }
     snprintf(g_ring[g_rn++], sizeof g_ring[0], "%s", o);
 }
+static int g_refresh;   // prepare_ui modo 2: rehaciendo el paquete por cambio de versión | refreshing the pack
 static void draw_run(SDL_Renderer *r, int state, Uint32 t0, int cancel_armed) {   // state 0 en marcha, 1 listo, 2 error | 0 running, 1 done, 2 failed
     frame(r, state == 1 ? (g_es ? "¡Hecho!" : "Done!") : state == 2 ? (g_es ? "Algo ha fallado" : "Something failed") : (g_es ? "Trabajando..." : "Working..."),
-          g_es ? "No apagues la consola ni cierres esta ventana" : "Do not turn off the device or close this window");
+          g_refresh && state == 0 ? (g_es ? "Versión nueva: se rehace el paquete del juego, sin pedir tus archivos"
+                                       : "New version: rebuilding the game pack, no need to pick your files")
+                    : g_es ? "No apagues la consola ni cierres esta ventana" : "Do not turn off the device or close this window");
     unsigned s = (SDL_GetTicks() - t0) / 1000; char tm[64]; snprintf(tm, sizeof tm, "%u:%02u", s / 60, s % 60);
     char st[200]; trunc_to(st, sizeof st, *g_step ? g_step : (g_es ? "Empezando" : "Starting"), 39);
     text(r, st, 64, 136, 3, state == 2 ? C_RED : state == 1 ? C_OK : C_WHITE); text(r, tm, LW - 64 - text_w(tm, 3), 136, 3, C_GOLD);
@@ -707,6 +710,7 @@ static int prepare_ui(SDL_Renderer *r, SDL_Window *w, const char *runsh, int mov
     }
     const char *dest = move == 2 ? cfgd : g_dst[dcur].path;
     if (move == 1 && !strcmp(dest, cfgd)) return 0;   // mismo sitio: nada que hacer | same place: nothing to do
+    g_refresh = move == 2;
     if ((g_upd && !need_dlc) || move == 2) goto run;   // ya se confirmó en el aviso / rehacer el paquete | already confirmed / pack refresh
     for (int c = 0;;) {   // confirmar | confirm
         draw_confirm(r, sel, dest, move, c);
@@ -718,7 +722,7 @@ static int prepare_ui(SDL_Renderer *r, SDL_Window *w, const char *runsh, int mov
         else if (a == 5 || a == 7) break;
     }
 run:
-    LOG("launcher: %s — %s | %s | %s | %s → %s", move ? "mover" : g_upd ? "actualizar" : "preparar", sel[0] ? sel[0] : "-", sel[1] ? sel[1] : "-", sel[2] ? sel[2] : "-", sel[3] ? sel[3] : "-", dest);
+    LOG("launcher: %s — %s | %s | %s | %s → %s", move == 2 ? "rehacer el paquete" : move ? "mover" : g_upd ? "actualizar" : "preparar", sel[0] ? sel[0] : "-", sel[1] ? sel[1] : "-", sel[2] ? sel[2] : "-", sel[3] ? sel[3] : "-", dest);
     char darg[1100]; snprintf(darg, sizeof darg, "--destino=%s", dest);
     int pfd[2]; if (pipe(pfd)) { LOG("launcher: pipe falló"); return 0; }
     pid_t pid = fork();
