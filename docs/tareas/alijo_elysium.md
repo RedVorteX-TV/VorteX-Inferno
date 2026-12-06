@@ -20,19 +20,19 @@ Que los personajes **Elysium** y los **normales** no compartan el alijo comparti
 ## Plan propuesto
 
 1. **Averiguar cuándo se lee el `.d2i`.** Registrar en `hle_fs.c` cada apertura y lectura de `*SharedStash*.d2i` y `*.swvault`, con la hora y en qué pantalla está el juego (menú, selección de personaje, entrando en partida). Probar: arrancar → personaje normal → salir al menú → personaje Elysium. ¿Se vuelve a leer al entrar en cada partida, o solo una vez al arrancar?
-2. **Separar por nombre.** Para un personaje Elysium, usar otro nombre de alijo, por ejemplo `ElysiumModernSharedStashSoftCoreV2` (uno por cada una de las 4 combinaciones):
-   - redirigir en la capa de archivos (`hle_fs.c`) la ruta que pide el juego, según si el personaje **elegido** es Elysium (hace falta saberlo antes de que el juego lea: en la selección de personaje, no al entrar en partida);
+2. **Separar por nombre.** Un personaje **normal** usa otro nombre de alijo, por ejemplo `NormalModernSharedStashSoftCoreV2` (uno por cada una de las 4 combinaciones); los Elysium siguen con los nombres de siempre (ver decisiones):
+   - redirigir en la capa de archivos (`hle_fs.c`) la ruta que pide el juego, según si el personaje **elegido** es normal (no está en `sw_elysium.txt`) (hace falta saberlo antes de que el juego lea: en la selección de personaje, no al entrar en partida);
    - que `vault_name()` / `dm_stash_name()` devuelvan ese mismo nombre, para que las Crónicas (`.swvault`) y `dm_pages.c` también se separen;
    - si el juego solo lee el alijo al arrancar (paso 1), hará falta forzar una relectura al cambiar entre un personaje normal y uno Elysium, o cambiar el contenido en memoria: es la parte difícil y lo que hay que investigar con el juego en marcha.
-3. **Regalo de bienvenida:** que se aplique solo al alijo Elysium.
+3. **Regalo de bienvenida:** que se aplique solo al alijo Elysium (y nunca al nuevo de los normales).
 4. **Guardado:** el alijo compartido solo se escribe en el guardado automático del juego (ver `dm_elysium.c`). Comprobar que cada alijo se guarda en su archivo y que, al cambiar de personaje, nunca se escribe el contenido de uno en el archivo del otro.
 5. **Copia de seguridad** de los cuatro `.d2i` y los `.swvault` antes de la primera separación (como ya hace `stash_backup/`).
 
 ## Decisiones que hay que preguntar a Adrián antes de programar
 
-- **¿Para qué lado se queda el alijo compartido que hay ahora?** Adrián tiene ahí cosas guardadas (por ejemplo, runas). Al separar no se borra nada: el archivo actual se queda entero para **un** lado (normales o Elysium) y el otro lado empieza con uno nuevo. **No copiarlo a los dos** (duplicaría todo). Preguntarle cuál prefiere; la propuesta inicial es que se quede para los personajes normales.
-- **Con qué empieza el alijo nuevo** (el del lado que no se quede el actual): vacío, más el regalo de bienvenida si es el de Elysium (propuesta).
-- **Personajes Elysium que ya existen:** al separar se quedan sin acceso a lo que hay ahora en el alijo común, que sigue siendo de los normales. ¿Le parece bien, o hay que repartir algo?
+- ~~¿Para qué lado se queda el alijo actual?~~ **Decidido por Adrián (6 dic): el alijo actual se queda para los personajes Elysium** (todos sus personajes son Elysium; ahí tiene sus runas y demás). **Los normales empiezan con un alijo nuevo vacío.** No se copia nada a los dos lados.
+  - Recomendación para hacerlo sin tocar sus archivos: los Elysium siguen usando los nombres actuales (`ModernSharedStashSoftCoreV2`…, y sus `.swvault`), y lo **nuevo** son los nombres para los normales (por ejemplo `NormalModernSharedStashSoftCoreV2`…). Así no hay que mover ni renombrar nada de lo que ya existe. Si eliges otro esquema, explícale por qué.
+  - Ojo con `stash_seed` (`hle_fs.c`, preajuste de 2,5 M de oro cuando falta el archivo) y con el regalo de bienvenida: no deben llenar el alijo nuevo de los normales. Los normales empiezan vacíos, como en el juego original.
 - **Multijugador:** comprobar qué alijo ve un invitado Elysium en la partida de un anfitrión normal y al revés (el anfitrión crea la partida con sus tablas).
 
 ## Pruebas imprescindibles
