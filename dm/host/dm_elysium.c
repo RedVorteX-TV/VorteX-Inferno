@@ -200,6 +200,67 @@ static int list_set(const char *file, const char *name, int on) { char p[1200], 
 
 // 诊断：DM_ELYSIUM_TCDUMP=<路径>——进局时把宝藏表运行时结构整份打到文件（每个版本：记录数组 [数据表+0xdb0]、条数 +0xdb8、每条 0x50 字节；掉落项数组 [记录+0x38]、项数 +0x40、每项 0x1c 字节）
 // Diagnostic: DM_ELYSIUM_TCDUMP=<path> -- on run entry dump the whole runtime structure of the treasure class tables to a file (for each version: record array [data table+0xdb0], count +0xdb8, 0x50 bytes per record; drop entry array [record+0x38], entry count +0x40, 0x1c bytes per entry)
+// ---- Alijo compartido aparte para los personajes normales (docs/tareas/alijo_elysium.md, 2026-12-06) ----
+// El juego elige el alijo compartido solo por tipo de partida + extremo, con cuatro cadenas fijas (Modern = Reign of the Warlock, sin Modern =
+// Lord of Destruction), y las usa en dos sitios nada más: la subida del personaje al entrar en partida (main+0x2cef10: primero los trozos 0x6c
+// del .d2s, después lee el nombre del alijo en 0x2cf338 y sube el .d2i) y la escritura del guardado que vuelve del servidor (main+0x2e4820,
+// mismo nombre en 0x2e4d30). Al arrancar carga en memoria todos los archivos de todas las carpetas del guardado (también carpetas que no conoce,
+// comprobado con DM_FSLOG) y no vuelve a leerlos.
+// Por eso, sin tocar código del juego: cuando el cliente sube el .d2s (punto de observación 25 = buzón del servidor, cliente 0), se lee el nombre
+// del personaje (+0x12b) y, si NO es Elysium, se cambian esas cuatro cadenas (datos de solo lectura, que en este cargador están en páginas
+// escribibles) por nombres del mismo largo; si es Elysium se dejan las originales. El juego lee el nombre justo después, en la misma llamada.
+// Los Elysium siguen con el alijo de siempre (decisión de Adrián: ahí están sus runas); los normales empiezan con uno vacío (no existe el
+// archivo = el juego crea uno nuevo, como en el original). Las Crónicas (.swvault) siguen el mismo nombre (dm_vault.c vault_name lee la cadena viva).
+// Shared stash split: the game names the shared stash with four fixed strings used only by the upload on game entry (after the .d2s chunks) and by
+// the save write-back. When the client uploads its .d2s (observation point 25, client 0) we read the character name and, for a non-Elysium
+// character, overwrite those strings (same length) with the "...Normal" names; Elysium characters keep the original names and stash.
+static const struct { uint32_t off; char ely[28], nor[28]; } k_split[4] = {
+    { 0x1d74eaa, "ModernSharedStashSoftCoreV2", "ModernSharedStashSoftNormal" },
+    { 0x1d0777d, "ModernSharedStashHardCoreV2", "ModernSharedStashHardNormal" },
+    { 0x1d24d02, "SharedStashSoftCoreV2", "SharedStashSoftNormal" },
+    { 0x1d54573, "SharedStashHardCoreV2", "SharedStashHardNormal" } };
+static int g_split_ok = -1;   // -1 = sin comprobar; 0 = no se puede (cadenas o páginas no son las esperadas: no se separa nada); 1 = listo
+static int split_check(uint8_t *b) {
+    if (g_split_ok >= 0) return g_split_ok;
+    module_t *m = NULL; for (int i = 0; i < g_nmod; i++) if (!strcmp(g_mod[i].name, "main")) m = &g_mod[i];
+    uint64_t lo = m ? (m->text_end + 0x3fff) & ~0x3fffull : 0, hi = m ? m->patch_off & ~0x3fffull : 0; g_split_ok = m != NULL;
+    for (int i = 0; i < 4 && g_split_ok; i++) { const char *c = (const char *)(b + k_split[i].off);
+        if (k_split[i].off < lo || k_split[i].off + 28 > hi || strlen(k_split[i].ely) != strlen(k_split[i].nor) || (strcmp(c, k_split[i].ely) && strcmp(c, k_split[i].nor))) g_split_ok = 0; }
+    if (!g_split_ok) LOG("【红】alijo compartido: las cadenas del nombre del alijo no son las esperadas; Elysium y normales siguen compartiendo alijo");
+    return g_split_ok;
+}
+static void split_set(uint8_t *b, int normal, const char *who) {
+    if (!split_check(b)) return; int ch = 0;
+    for (int i = 0; i < 4; i++) { char *c = (char *)(b + k_split[i].off); const char *w = normal ? k_split[i].nor : k_split[i].ely; if (strcmp(c, w)) { memcpy(c, w, strlen(w) + 1); ch = 1; } }
+    LOG("alijo compartido: personaje «%s» %s → %s%s", who, normal ? "normal" : "Elysium", normal ? "alijo de los normales (…Normal)" : "alijo Elysium (el de siempre)", ch ? "" : " (ya estaba)");
+}
+int dm_stash_split_normal(void) { uint8_t *b = main_base(); return b && g_split_ok == 1 && !strcmp((const char *)(b + k_split[0].off), k_split[0].nor); }
+static int is_elysium_char(const char *name) {
+    const char *te = getenv("DM_TEST_ELYSIUM"); if (te && !strcmp(te, name)) return 1;
+    if (list_has(LIST_ELY, name)) return 1;
+    return atomic_load(&g_created) && atomic_load(&g_arm);   // recién creado con la casilla Elysium: aún no está en la lista (se apunta al entrar al servidor) | just created with the Elysium box: not in the list yet
+}
+// Punto 25 (x0 = servidor, w1 = nº de cliente, x2 -> {inicio, fin}); también lo llama el puente multijugador si es él quien tiene el punto.
+// Trozos 0x6c: [0x6c, largo, 1 = empieza archivo, datos]. El .d2s empieza por 55aa55aa + versión (0x60..0xff); el .d2i por 55aa55aa + 2.
+void dm_stash_split_c2s(const uint64_t *r) {
+    static uint8_t acc[0x13c]; static int accn = -1;
+    if ((uint32_t)r[1] != 0) return;
+    const uint64_t *sp = (const uint64_t *)(uintptr_t)r[2]; if (!sp || sp[1] <= sp[0] || sp[1] - sp[0] > 0x10000) return;
+    const uint8_t *p = (const uint8_t *)(uintptr_t)sp[0]; uint32_t n = (uint32_t)(sp[1] - sp[0]);
+    if (n < 3 || p[0] != 0x6c) return;
+    if (p[2] == 1) { uint32_t v = 0; if (n >= 11) memcpy(&v, p + 7, 4); accn = n >= 11 && !memcmp(p + 3, "\x55\xaa\x55\xaa", 4) && v >= 0x60 && v < 0x100 ? 0 : -1; }
+    if (accn < 0) return;
+    uint32_t k = n - 3; if (k > sizeof acc - (uint32_t)accn) k = sizeof acc - (uint32_t)accn; memcpy(acc + accn, p + 3, k); accn += (int)k;
+    if (accn < (int)sizeof acc) return;
+    accn = -1; char name[17]; memcpy(name, acc + 0x12b, 16); name[16] = 0; if (!name[0]) return;
+    uint8_t *b = main_base(); if (b) split_set(b, !is_elysium_char(name), name);
+}
+static void split_install(void) {
+    static int done; if (done) return; done = 1;
+    if (!gate_obs_present(25)) { LOG("【红】alijo compartido: el paquete no tiene el punto de observación 25; Elysium y normales siguen compartiendo alijo"); return; }
+    if (!gate_obs_get(25)) gate_obs_set(25, dm_stash_split_c2s);   // si ya lo tiene el puente multijugador, él llama a dm_stash_split_c2s | if the multiplayer bridge already owns it, it calls us
+}
+
 static void tc_dump(uint8_t *b) {
     const char *path = getenv("DM_ELYSIUM_TCDUMP"); if (!path) return; FILE *f = fopen(path, "w"); if (!f) return;
     for (int v = 1; v <= 3; v++) { uint64_t t = *(uint64_t *)(b + 0x2d6ba18 + (uint64_t)v * 16); if (!t) continue; uint64_t arr = *(uint64_t *)(t + 0xdb0), n = *(uint64_t *)(t + 0xdb8), items = *(uint64_t *)(t + 0x15c0); uint32_t nitems = *(uint32_t *)(t + 0x15c8);
@@ -216,6 +277,7 @@ static void tc_dump(uint8_t *b) {
 
 void dm_elysium_pump(void) {
     static int sub, in_game; if (!sub) { sub = 1; uimsg_subscribe(on_uimsg); if (getenv("DM_TEST_ELYSIUM_ARM")) dm_elysium_arm(1); }
+    split_install();
     uint8_t *b = main_base(); if (!b || !snapshot(b)) return;
     uint64_t pl = ((uint64_t (*)(uint32_t))(b + 0x4609a0))(*(uint32_t *)(b + 0x2d27e4c)), pd = pl ? *(uint64_t *)(pl + 0x10) : 0;
     if (!pd) { if (in_game) { in_game = 0; restore(b); if (atomic_exchange(&g_active, 0)) LOG("极乐世界：退局，品质比例表与宝藏表已写回原值（校验和 %s）", tables_sum(b) == g_orig_sum ? "相符" : "【红】不符"); } return; }

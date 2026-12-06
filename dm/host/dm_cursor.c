@@ -3122,8 +3122,19 @@ static void sel_keep(const char *cat, const char *act) {
     ((void (*)(int))(b + 0x8007cc))((int)at); fe_send("MainMenuHD", "UpdateCharacterInfo", "");
     LOG("选角：确认的是「%s」，原版重排后当前成了「%s」（被选者没排到第一行）→ 已按名字设回第 %lld 行", want, nm ? nm : "", (long long)at);
 }
+// Prueba: DM_TEST_PICK_CHARS=<nombre>[,<nombre>…]: cada vez que aparece el menú principal se selecciona el siguiente personaje de la lista
+// (misma vía que sel_keep), para probar cambios de personaje en una sola sesión sin mando (alijo Elysium / normal)
+// Test: DM_TEST_PICK_CHARS=<name>[,<name>...]: each time the main menu appears, select the next character of the list (same path as sel_keep)
+static void test_pick_char(const char *cat, const char *act, const char *arg) {
+    static int k; const char *e = getenv("DM_TEST_PICK_CHARS"); if (!e || strcmp(cat, "PanelManager") || strcmp(act, "OpenPanel") || !arg || strcmp(arg, "MainMenuButtonRibbon")) return;
+    const char *q = e; for (int i = 0; i < k && q; i++) { q = strchr(q, ','); if (q) q++; } if (!q || !*q) return; k++;
+    char want[17]; size_t L = strcspn(q, ","); if (L > 16) L = 16; memcpy(want, q, L); want[L] = 0;
+    module_t *m = main_module(); if (!m) return; uint8_t *b = (uint8_t *)m->base; int64_t at; const char *nm = sel_cur(b, want, &at);
+    if (at < 0) { LOG("【红】DM_TEST_PICK_CHARS: «%s» no está en la lista", want); return; }
+    ((void (*)(int))(b + 0x8007cc))((int)at); fe_send("MainMenuHD", "UpdateCharacterInfo", ""); LOG("DM_TEST_PICK_CHARS: selecciono «%s» (fila %lld, antes «%s»)", want, (long long)at, nm ? nm : "");
+}
 void dm_ui_on_uimsg(const char *cat, const char *act, const char *arg) {
-    sel_keep(cat, act);
+    sel_keep(cat, act); test_pick_char(cat, act, arg);
     // 位置守卫自检的四条路：关面板 / 切页签 / 退出到前端（切后台由前端 dm_ui_lifecycle 报）
     // The four paths of the position guard self-check: closing a panel / switching tabs / exiting to the front end (going to the background is reported by the front end's dm_ui_lifecycle)
     if (!strcmp(cat, "PanelManager") && !strcmp(act, "ClosePanel") && arg && strncmp(arg, "Touch", 5)) mv_audit_arm("关面板");

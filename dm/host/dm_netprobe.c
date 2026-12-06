@@ -54,7 +54,8 @@ static void np_span_line(int id, const char *what, uint64_t self, int has_client
 }
 static void nb_seed_release(uint8_t *b); static void nb_on_c2s(uint64_t *r); static void nb_on_s2c(uint64_t *r); static void nb_on_vt4(uint64_t *r); static void nb_start(void); static void nb_pump(uint8_t *b);
 static void np_g24(const uint64_t *r) { np_span_line(24, "s2c_inbox", r[0], 0, 0, r[1]); }
-static void np_g25(const uint64_t *r) { np_span_line(25, "c2s_inbox", r[0], 1, (uint32_t)r[1], r[2]); nb_on_c2s((uint64_t *)(uintptr_t)r); }
+void dm_stash_split_c2s(const uint64_t *regs);   // dm_elysium.c: alijo compartido aparte para los normales (también necesita este punto)
+static void np_g25(const uint64_t *r) { dm_stash_split_c2s(r); np_span_line(25, "c2s_inbox", r[0], 1, (uint32_t)r[1], r[2]); nb_on_c2s((uint64_t *)(uintptr_t)r); }
 static void np_g26(const uint64_t *r) { np_span_line(26, "S.vt5", r[0], 1, (uint32_t)r[1], r[2]); nb_on_s2c((uint64_t *)(uintptr_t)r); }
 static void np_g27(const uint64_t *r) { np_span_line(27, "S.vt6", r[0], 1, (uint32_t)r[1], 0); }
 static void nb_on_save(const uint64_t *r);

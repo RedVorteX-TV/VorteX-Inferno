@@ -93,8 +93,9 @@ void *dm_memfind(const uint8_t *h, size_t hn, const uint8_t *n, size_t nn);
 
 static const char *vault_name(uint8_t *b) {   // 同游戏选共享仓库名：DLC 类型（3）= ModernSharedStash*、毁灭之王类型（2）= SharedStash*；状态位 2 = 专家 | Same as the game's choice of shared stash name: DLC type (3) = ModernSharedStash*, Lord of Destruction type (2) = SharedStash*; status bit 2 = hardcore
     uint8_t mode = *(uint8_t *)(b + 0x212ec48); int hc = (*(uint16_t *)(b + 0x212e8d5) >> 2) & 1;
-    if (mode == 3) return hc ? "ModernSharedStashHardCoreV2" : "ModernSharedStashSoftCoreV2";
-    if (mode == 2) return hc ? "SharedStashHardCoreV2" : "SharedStashSoftCoreV2";
+    // La cadena viva del juego: para los personajes normales dm_elysium.c la cambia por «…Normal» (alijo y Crónicas aparte) | the game's live string: dm_elysium.c switches it to "...Normal" for normal characters
+    static const uint32_t off[2][2] = { { 0x1d24d02, 0x1d54573 }, { 0x1d74eaa, 0x1d0777d } };   // [LoD / RotW][blando / extremo], mismas que main+0x2cf36c
+    if (mode == 3 || mode == 2) { const char *s = (const char *)(b + off[mode == 3][hc]); return !strncmp(s, mode == 3 ? "ModernSharedStash" : "SharedStash", mode == 3 ? 17 : 11) ? s : NULL; }
     return NULL;   // 经典类型：没有共享仓库，也不开编年史仓库 | Classic type: no shared stash, and no chronicle vault either
 }
 const char *dm_stash_name(uint8_t *b) { return vault_name(b); }   // 个人仓库多页（dm_pages.c）核对时也要认共享仓库档 | Personal stash multi-page (dm_pages.c) verification also needs to recognize the shared stash save

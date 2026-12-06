@@ -6,3 +6,5 @@ void dm_elysium_arm(int on);     // 建角页的勾选项调：1 = 这次建出�
 int dm_elysium_active(void);     // 当前这一局是不是极乐世界角色的局（表已改） | Whether the current run is the run of an Elysium character (tables changed)
 void dm_elysium_pump(void);      // 游戏主线程每帧调（dm_actions_pump） | Called every frame on the game main thread (dm_actions_pump)
 void dm_elysium_stash_step(uint64_t game, uint64_t player, uint8_t *main_base);   // 游戏服务端那一侧每拍调（diag.c 读玩家状态处）：新建极乐世界角色后补齐共享仓库 | Called every tick on the game server side (where diag.c reads the player state): tops up the shared stash after a new Elysium character is created
+void dm_stash_split_c2s(const uint64_t *regs);   // punto de observación 25: alijo compartido aparte para los normales (lo llama también el puente multijugador) | observation point 25: separate shared stash for normal characters (also called by the multiplayer bridge)
+int dm_stash_split_normal(void);   // 1 = el alijo en uso ahora es el de los normales | 1 = the stash in use now is the normal characters' one

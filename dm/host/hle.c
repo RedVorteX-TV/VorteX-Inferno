@@ -62,6 +62,7 @@ enum { G_SVC, G_CNTPCT, G_CNTVCT, G_OBS };
 static void (*g_obs_fn[OBS_MAX])(const uint64_t *regs); static int g_obs_have[OBS_MAX];
 void gate_obs_set(int id, void (*fn)(const uint64_t *regs)) { if (id <= 0 || id >= OBS_MAX) die("观测门编号越界 %d", id); g_obs_fn[id] = fn; }
 int gate_obs_present(int id) { return id > 0 && id < OBS_MAX && g_obs_have[id]; }
+void (*gate_obs_get(int id))(const uint64_t *regs) { return id > 0 && id < OBS_MAX ? g_obs_fn[id] : NULL; }   // quién escucha ahora el punto (para encadenar) | current callback of the gate (for chaining)
 static uint8_t g_svc_have[256];   // 产物里登记过的 svc 号（剪口引入的宿主调用号 0x80 起靠它判在不在） | svc numbers registered in the build output (used to tell whether the host call numbers from 0x80 up, introduced by cuts, are present)
 int gate_svc_present(int num) { return num >= 0 && num < 256 && g_svc_have[num]; }
 typedef struct { uint64_t ret; int kind, arg; uint64_t orig; } gate_t;
