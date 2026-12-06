@@ -30,11 +30,19 @@ Que los personajes **Elysium** y los **normales** no compartan el alijo comparti
 
 ## Decisiones que hay que preguntar a Adrián antes de programar
 
-- **Con qué empieza el alijo Elysium la primera vez:** vacío con el regalo de bienvenida (propuesta), o una copia del actual. Copiar duplicaría todos los objetos que haya ahora.
+- **¿Para qué lado se queda el alijo compartido que hay ahora?** Adrián tiene ahí cosas guardadas (por ejemplo, runas). Al separar no se borra nada: el archivo actual se queda entero para **un** lado (normales o Elysium) y el otro lado empieza con uno nuevo. **No copiarlo a los dos** (duplicaría todo). Preguntarle cuál prefiere; la propuesta inicial es que se quede para los personajes normales.
+- **Con qué empieza el alijo nuevo** (el del lado que no se quede el actual): vacío, más el regalo de bienvenida si es el de Elysium (propuesta).
 - **Personajes Elysium que ya existen:** al separar se quedan sin acceso a lo que hay ahora en el alijo común, que sigue siendo de los normales. ¿Le parece bien, o hay que repartir algo?
 - **Multijugador:** comprobar qué alijo ve un invitado Elysium en la partida de un anfitrión normal y al revés (el anfitrión crea la partida con sus tablas).
 
 ## Pruebas imprescindibles
+
+**Proteger los guardados de Adrián:**
+- Antes de nada, **copia de seguridad completa** de su carpeta de guardados (los personajes, los cuatro `.d2i`, los `.swvault`, `sw_elysium.txt`, etc.), con fecha, fuera de la carpeta del juego. Comprobarla con `sha256sum` y decirle dónde está.
+- **Las pruebas, con personajes que crees tú** (por ejemplo `PruebaNormal`, `PruebaElysium`, y uno extremo de cada), no con los de Adrián. Mejor aún si se puede usar un directorio de guardado aparte solo para las pruebas. No mover, editar ni borrar sus personajes.
+- Para comprobar el reparto, guarda objetos reconocibles en el alijo de cada personaje de prueba (oro, una gema o una runa baja) y comprueba que el otro no los ve.
+- Al terminar, borrar los personajes de prueba y sus archivos (o decirle a Adrián cuáles son para que los borre él), y comprobar que sus guardados siguen exactamente igual que en la copia, salvo el cambio pactado.
+- Solo cuando todo funcione con los de prueba, y con su permiso, aplicarlo a sus guardados de verdad.
 
 - Normal → menú → Elysium → menú → normal: cada uno ve **solo** su alijo y sus Crónicas, y no se pierde ni se duplica nada (comparar los `.d2i` / `.swvault` antes y después con `sha256sum`).
 - Cerrar el juego en mitad de la partida (o con un cierre forzado) y volver a entrar: nada perdido.
