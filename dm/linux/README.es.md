@@ -158,7 +158,9 @@ Si la AppImage lleva dentro su `run.sh` (`build_appimage.sh --runsh`) y no encue
 `0100726014353001`; el contenido ya viene en el juego base), pero hace falta tenerlo: `run.sh` lo pide junto al juego y lo comprueba
 por dentro con `dm/tools/nsp_ident.py` (lee las cabeceras con tu `header_key`), así que los `.nsp` pueden ir en cualquier orden
 (`bash run.sh base.nsp update.nsp dlc.nsp prod.keys`). Queda apuntado en `~/dm-work/data/switch/3.4.95035/dlc-warlock.ok`; si el
-juego ya estaba extraído de antes, solo se pide el DLC.
+juego ya estaba extraído de antes, no se vuelve a pedir (sin tus `.nsp` no se habría podido extraer) y se apunta como `PREVIA=1`.
+
+**Al actualizar la AppImage** no se piden otra vez los archivos. Si el paquete del juego es de otra versión (cambia la huella del overlay, `DM_OVERLAY_SOURCE_SHA256`), el launcher lo detecta y rehace solo el paquete a partir del juego ya extraído (`prepare_ui` en modo 2), con el aviso «Versión nueva: se rehace el paquete del juego, sin pedir tus archivos».
 
 El script de `run.sh` está en `dm/linux/tools/installer_head.sh`; `dm/linux/tools/make_installer.sh` lo arma con el código del
 commit dentro, y `build_appimage.sh … --runsh <ese run.sh>` lo mete en la AppImage.

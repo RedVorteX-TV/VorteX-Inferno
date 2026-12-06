@@ -30,6 +30,7 @@ Español: [README.es.md](README.es.md) · Project YouTube channel: [RedVorteX-TV
 | **Multiplayer (experimental)** | From **2 to 8 players** (4 by default). Games with a name, minimum character level and optional password. Join from the local network list (difficulty filter and search by name), with an address (Tailscale, ZeroTier) or over the Internet with a **game code**, with no servers. Linux and Android play together. Details: [docs/MULTIJUGADOR.md](docs/MULTIJUGADOR.md) and [docs/ONLINE.md](docs/ONLINE.md) (Spanish). |
 | **Controller rumble and FPS counter** | The game's own rumble (spells, hits, damage taken), as on console, on Linux and Android (on Android the controller vibrates if it has motors, otherwise the console or phone); and an on-screen counter of the real FPS. Both can be turned on or off in the launcher. |
 | **Chronicle: keep the best copy** | When you deposit a unique or set item you already have in the Chronicle, the two are compared first: by hand you get a notice with how many rolls are better and worse, and depositing it again swaps them; the Deposit button only swaps when the new one is better in everything and leaves the doubtful ones for you to choose. |
+| **Shared stash per character type** | Elysium and normal characters each have their own shared stash (and their own Chronicle), so Elysium loot does not reach normal characters. Nobody loses what they had: the usual stash stays with the character type already in your save (any Elysium character → theirs; only normal characters → the normals') and the other type starts with an empty one. It is decided once and never changes. |
 | **Transmog with dyes** | An *Appearance* tab at Charsi: change how an equipped item looks and dye it with a gem. Unlocked in each difficulty with the Horadric Malus quest. |
 | **Unsocketing** | Ral + Town Portal scroll in the cube with the item empties its sockets without destroying what was in them. |
 | **Item comparison** | The tooltip shows how your stats change (FCR, FHR, IAS, resistances, life, mana, skills, requirements…) if you equip that item. On a controller, **X** in the inventory locks the comparison. |
@@ -78,7 +79,7 @@ The AppImage carries its own installer: you only need the AppImage and your file
 
 **Coming from 1.0.34:** the installer finds your previous extraction and only asks for the 1.0.35 update.
 
-**Updates:** the launcher tells you when a new version is out and updates itself from there.
+**Updates:** the launcher tells you when a new version is out and updates itself from there. It does not ask for your files again: if the new version needs it, it rebuilds the game pack on its own in a few minutes (shown on screen).
 
 More about the Linux port (how it works, building it yourself, known issues): [dm/linux/README.md](dm/linux/README.md).
 
@@ -121,6 +122,7 @@ If the game does not start or looks wrong with a driver, go back to "System". If
 - **Join:** pick the game from the local network list (filter by difficulty, search by name) or type `IP:port`. It also works over **Tailscale or ZeroTier**, with no ports to open on the router.
 - **Over the Internet, with no servers:** the host turns on **"Open to the Internet"**; the launcher opens the port on the router itself (PCP, NAT-PMP or UPnP) and shows a **game code** (`VX-…`) to send to your friend privately. The code carries your public IP: do not post it. It does not work behind CGNAT (common on mobile data); in that case use a VPN. Details: [docs/ONLINE.md](docs/ONLINE.md).
 - Before starting, the launcher **checks with the host** (password, version, whether it is full…) and tells you why if you cannot get in.
+- **Elysium and normal characters do not mix:** an Elysium game only accepts Elysium characters, and a normal game only normal ones (otherwise the launcher tells you why). Each player uses the shared stash of their own character type.
 - The host saves each guest's character and sends it back to them, so what you get in their game stays on your character.
 - On Android, while hosting, do not leave the app or turn the screen off: Android suspends it and the others get disconnected.
 

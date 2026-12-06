@@ -30,6 +30,7 @@ English: [README.md](README.md) · Canal de YouTube del proyecto: [RedVorteX-TV]
 | **Multijugador (experimental)** | De **2 a 8 jugadores** (4 por defecto). Partidas con nombre, nivel mínimo del personaje y contraseña opcional. Te unes desde la lista de la red local (filtro de dificultad y búsqueda por nombre), con una dirección (Tailscale, ZeroTier) o por Internet con un **código de partida**, sin servidores. Linux y Android juegan juntos. Detalles: [docs/MULTIJUGADOR.md](docs/MULTIJUGADOR.md) y [docs/ONLINE.md](docs/ONLINE.md). |
 | **Vibración y contador de FPS** | La vibración del propio juego (hechizos, golpes, daño recibido), como en consola, en Linux y Android (en Android vibra el mando si tiene motores; si no, la consola o el móvil); y un contador en pantalla de los FPS reales. Las dos se activan o desactivan en el launcher. |
 | **Crónicas: quedarse con la mejor** | Al guardar un único o un objeto de conjunto que ya tienes en las Crónicas, primero se comparan: a mano te sale un aviso con cuántas tiradas son mejores y peores, y si lo vuelves a guardar se cambian; el botón Depositar solo cambia los que son mejores en todo y te deja los dudosos para que elijas tú. |
+| **Alijo compartido por tipo de personaje** | Los personajes Elysium y los normales tienen cada uno su propio alijo compartido (y sus Crónicas), para que el botín de Elysium no pase a los normales. Nadie pierde lo que tenía: el alijo de siempre se queda para el tipo de personaje que ya había en tu partida (si tienes algún Elysium, para ellos; si solo tienes normales, para los normales) y el otro tipo empieza con uno vacío. Se decide una sola vez y ya no cambia. |
 | **Transfiguración con tintes** | Pestaña *Apariencia* en Charsi: cambia el aspecto de un objeto equipado y lo tiñe con una gema. Se desbloquea en cada dificultad con la misión del Martillo Horádrico. |
 | **Desengarzar** | Ral + pergamino de portal en el cubo, junto al objeto, vacía sus engarces sin destruir lo que tenían. |
 | **Comparación de objetos** | El tooltip muestra cómo cambian tus estadísticas (FCR, FHR, IAS, resistencias, vida, maná, habilidades, requisitos…) si te pones ese objeto. Con mando, **X** en el inventario fija la comparación. |
@@ -78,7 +79,7 @@ La AppImage lleva dentro su propio instalador: solo hace falta la AppImage y tus
 
 **Si vienes de la 1.0.34:** el instalador detecta tu extracción anterior y solo te pide la actualización 1.0.35.
 
-**Actualizaciones:** el launcher te avisa cuando sale una versión nueva y se actualiza desde ahí.
+**Actualizaciones:** el launcher te avisa cuando sale una versión nueva y se actualiza desde ahí. No vuelve a pedirte tus archivos: si la versión nueva lo necesita, rehace el paquete del juego él solo en unos minutos (te lo indica en pantalla).
 
 Más detalles del port de Linux (cómo funciona, compilarlo tú, problemas conocidos): [dm/linux/README.es.md](dm/linux/README.es.md).
 
@@ -121,6 +122,7 @@ Si con un driver el juego no arranca o se ve mal, vuelve a «Del sistema». Si e
 - **Unirse:** eliges la partida de la lista de la red local (filtro de dificultad, búsqueda por nombre) o escribes `IP:puerto`. Funciona también por **Tailscale o ZeroTier**, sin abrir puertos en el router.
 - **Por Internet, sin servidores:** el anfitrión activa **«Abrir a Internet»**; el launcher abre el puerto en el propio router (PCP, NAT-PMP o UPnP) y enseña un **código de partida** (`VX-…`) para pasárselo a tu amigo por privado. El código lleva tu IP pública: no lo publiques. No funciona detrás de CGNAT (habitual con datos móviles); en ese caso, usa una VPN. Detalles: [docs/ONLINE.md](docs/ONLINE.md).
 - Antes de arrancar, el launcher **lo comprueba con el anfitrión** (contraseña, versión, si está llena…) y te dice por qué si no puedes entrar.
+- **Elysium y normales no se mezclan:** a una partida Elysium solo se entra con un personaje Elysium, y a una normal con uno normal (si no, el launcher te dice por qué). Cada jugador usa el alijo compartido de su tipo de personaje.
 - El anfitrión guarda el personaje de cada invitado y se lo devuelve, así que lo que consigas en su partida se queda en tu personaje.
 - En Android, mientras hospedas, no salgas de la app ni apagues la pantalla: Android la suspende y los demás se desconectan.
 

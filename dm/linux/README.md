@@ -84,7 +84,11 @@ Changes outside this folder: `tools/patch_nso.py` (`linux` target), `tools/vorte
 
 ## Preparing the game from the AppImage
 
-When the AppImage carries its `run.sh` (`build_appimage.sh --runsh`) and finds no import pack, the launcher opens a **Prepare game** screen: pick the base `.nsp`, the update `.nsp` and your `prod.keys` with the controller (it looks in your home folder and on the SD card), and it runs that `run.sh` without a terminal, showing its progress. When done it opens the AppImage installed in `~/Games/VorteX-Inferno`. `DM_RUNSH=<path>` uses another `run.sh` (testing).
+When the AppImage carries its `run.sh` (`build_appimage.sh --runsh`) and finds no import pack, the launcher opens a **Prepare game** screen: pick the base `.nsp`, the update `.nsp`, the **Reign of the Warlock DLC** `.nsp` and your `prod.keys` with the controller (it looks in your home folder and on the SD card), and it runs that `run.sh` without a terminal, showing its progress. When done it opens the AppImage installed in `~/Games/VorteX-Inferno`. `DM_RUNSH=<path>` uses another `run.sh` (testing).
+
+**The Reign of the Warlock DLC is required.** On Switch it is only the expansion pass (a small `.nsp`, title `0100726014353001`; the content already ships in the base game), but you need it: `run.sh` asks for it with the game and checks it from the inside with `dm/tools/nsp_ident.py` (it reads the headers with your `header_key`), so the `.nsp` files can come in any order (`bash run.sh base.nsp update.nsp dlc.nsp prod.keys`). It is recorded in `~/dm-work/data/switch/3.4.95035/dlc-warlock.ok`; if the game was already extracted before this check, it is not asked again (it could not have been extracted without your `.nsp` files) and it is recorded as `PREVIA=1`.
+
+**When the AppImage is updated** your files are not asked for again. If the game pack is from another version (the overlay fingerprint, `DM_OVERLAY_SOURCE_SHA256`, changed), the launcher notices and rebuilds just the pack from the already-extracted game (`prepare_ui` mode 2), showing "New version: rebuilding the game pack, no need to pick your files".
 
 ## Install location
 
