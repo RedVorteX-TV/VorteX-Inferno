@@ -541,6 +541,17 @@ static int ui_action(SDL_Event *e, int *stick, Uint32 *stick_t) {
     return 0;
 }
 static int pack_ok(const char *home) { char p[1300]; snprintf(p, sizeof p, "%s/dm/pack_info.txt", home); return access(p, R_OK) == 0; }
+// ¿El overlay del paquete es el que espera esta versión? Si se cambia la AppImage a mano (sin pasar por «Actualizar») y el código nuevo
+// trae cambios de interfaz o textos, el juego lo rechazaría («Overlay no válido»): el launcher lo detecta y rehace solo el paquete
+// (el instalador que va dentro reutiliza la extracción; no pide los .nsp). | Does the pack overlay match this build? If not, refresh the pack.
+#include "../android/overlay_validate.h"
+#include "dm_overlay_contract.h"
+static int overlay_ok(const char *home) {
+    char p[1300], why[256]; snprintf(p, sizeof p, "%s/dm/overlay", home);
+    dm_overlay_result ov = dm_overlay_validate(p, DM_OVERLAY_SOURCE_SHA256, why, sizeof why);
+    if (ov != DM_OVERLAY_OK) LOG("launcher: el overlay del paquete no es el de esta versión (%d: %s): hay que rehacer el paquete", ov, why);
+    return ov == DM_OVERLAY_OK;
+}
 static const char *bundled_runsh(void) {
     static char p[1100]; const char *e = getenv("DM_RUNSH"); if (e && *e) return access(e, R_OK) ? NULL : e;
     const char *ad = getenv("APPDIR"); if (!ad || !*ad) return NULL;
@@ -671,7 +682,7 @@ static int prepare_ui(SDL_Renderer *r, SDL_Window *w, const char *runsh, int mov
     else if (!move) stage_list(ST_BASE, sel);
     int dcur = 0; for (int i = 0; i < g_nd; i++) if (!strcmp(g_dst[i].path, cfgd)) dcur = i;
     for (;;) {   // elegir los cuatro archivos y el destino | pick the four files and the destination
-        if (stage == ST_DEST && g_upd) break;   // actualizar: el mismo sitio de siempre | update: same place as now
+        if (stage == ST_DEST && (g_upd || move == 2)) break;   // actualizar / rehacer el paquete: el mismo sitio de siempre | update / pack refresh: same place as now
         if (stage == ST_DEST) {
             draw_dest(r, dcur, move);
             { const char *ms = getenv("DM_PREP_SHOT"); if (ms && *ms && move) { shot(r, ms); return 0; } }   // pruebas | tests
@@ -694,9 +705,9 @@ static int prepare_ui(SDL_Renderer *r, SDL_Window *w, const char *runsh, int mov
         else if (a == 5 && g_nix) { sel[stage] = g_fl[g_ix[cur]].path; stage++; cur = top = 0; if (stage < ST_DEST) stage_list(stage, sel); }
         else if (a == 6) { if (stage == ST_BASE || (stage == ST_UPD && g_skipbase) || (stage == ST_DLC && g_upd)) return 0; stage--; stage_list(stage, sel); cur = top = 0; }
     }
-    const char *dest = g_dst[dcur].path;
-    if (move && !strcmp(dest, cfgd)) return 0;   // mismo sitio: nada que hacer | same place: nothing to do
-    if (g_upd && !need_dlc) goto run;   // ya se confirmó en el aviso | already confirmed in the notice
+    const char *dest = move == 2 ? cfgd : g_dst[dcur].path;
+    if (move == 1 && !strcmp(dest, cfgd)) return 0;   // mismo sitio: nada que hacer | same place: nothing to do
+    if ((g_upd && !need_dlc) || move == 2) goto run;   // ya se confirmó en el aviso / rehacer el paquete | already confirmed / pack refresh
     for (int c = 0;;) {   // confirmar | confirm
         draw_confirm(r, sel, dest, move, c);
         int a = autot ? 5 : 0;
@@ -1357,13 +1368,14 @@ int dm_launcher(const char *home) {
     const char *force = getenv("DM_LAUNCHER"), *skip = getenv("DM_NO_LAUNCHER");
     int only_upd = 0;   // el lanzador estaba oculto y solo se abre para el aviso | the launcher was hidden and only opens for the notice
     const char *runsh = bundled_runsh(); int need_prep = runsh && !pack_ok(home);   // no hay juego preparado y sabemos prepararlo
+    int need_refresh = runsh && !need_prep && !overlay_ok(home);   // paquete de otra versión: rehacerlo (sin pedir archivos) | pack from another build
     if (!need_prep && runsh) LOG("launcher: preparador incluido (%s)", runsh);
-    if (skip && *skip == '1' && !need_prep) { apply(); return 1; }
+    if (skip && *skip == '1' && !need_prep && !need_refresh) { apply(); return 1; }
     { const char *nu = getenv("DM_NO_UPDATE"); int ui = opt_index("update");   // buscar actualizaciones mientras tanto | check for updates meanwhile
       if (runsh && !need_prep && g_sel[ui] == 0 && !(nu && *nu == '1')) SDL_DetachThread(SDL_CreateThread(upd_thread, "dm-update", NULL));
       else SDL_AtomicSet(&g_upd_done, 1); }
     SDL_Delay(150); SDL_PumpEvents();
-    if (!need_prep && !(force && *force == '1') && g_sel[li] == 1 && !held_select()) {
+    if (!need_prep && !need_refresh && !(force && *force == '1') && g_sel[li] == 1 && !held_select()) {
         // oculto: espera la respuesta como mucho 3 s; si hay versión nueva se enseña el aviso | hidden: wait up to 3 s; a new version shows the notice
         for (int t = 0; t < 60 && !SDL_AtomicGet(&g_upd_done); t++) SDL_Delay(50);
         if (!g_upd_tag[0]) { LOG("launcher: oculto (mantén Select para verlo)"); apply(); return 1; }
@@ -1379,9 +1391,10 @@ int dm_launcher(const char *home) {
     SDL_RenderSetLogicalSize(r, LW, LH);
     SDL_GameController *pads[8] = {0};
     for (int i = 0, k = 0; i < SDL_NumJoysticks() && k < 8; i++) if (SDL_IsGameController(i)) pads[k++] = SDL_GameControllerOpen(i);
-    if (need_prep) {   // solo vuelve si se sale o falla | only returns on quit or failure
-        LOG("launcher: no hay paquete en %s/dm: pantalla Preparar juego (%s)", home, runsh);
-        prepare_ui(r, w, runsh, 0);
+    if (need_prep || need_refresh) {   // solo vuelve si se sale o falla | only returns on quit or failure
+        if (need_prep) LOG("launcher: no hay paquete en %s/dm: pantalla Preparar juego (%s)", home, runsh);
+        else LOG("launcher: el paquete es de otra versión: se rehace (%s)", runsh);
+        prepare_ui(r, w, runsh, need_prep ? 0 : 2);
         for (int k = 0; k < 8; k++) if (pads[k]) SDL_GameControllerClose(pads[k]);
         if (g_font) { SDL_DestroyTexture(g_font); g_font = NULL; }
         SDL_DestroyRenderer(r); SDL_DestroyWindow(w); return 0;
