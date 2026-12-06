@@ -47,10 +47,14 @@ static int light_tier(uint8_t *b, uint64_t u) {
     if (q == 5 || is(u, T_RING) || is(u, T_AMUL) || is(u, T_SCHA) || is(u, T_MCHA) || is(u, T_LCHA) || code_in(code, quest)) return 2;
     return 0;
 }
+// x18 va en la lista de machacados: el código del juego lo usa como registro libre, y sin declararlo el compilador guardaba ahí main_base
+// a través de la llamada → al volver b = basura (0x30) y light_tier saltaba a 0x571230 (crash al usar el teletransportador, 2026-12-06).
+// x18 is in the clobber list: game code uses it as a scratch register, and without declaring it the compiler kept main_base there across the
+// call → on return b = garbage (0x30) and light_tier jumped to 0x571230 (crash when using the waypoint, 2026-12-06).
 void svc_ground_asset(uint64_t *regs) {   // svc #0x87（剪口 0x8fa590：bl 0xa14dc4 → svc）：原样代调，地上物品按规则改指带光变体 | svc #0x87 (cut 0x8fa590: bl 0xa14dc4 -> svc): called through unchanged, and items on the ground are redirected by rule to the lit variant
     uint8_t *b = main_base(); uint64_t u = regs[1]; uint8_t *out = (uint8_t *)(uintptr_t)regs[8];
     {   register uint64_t x0 __asm__("x0") = regs[0], x1 __asm__("x1") = u; register uint64_t x8 __asm__("x8") = regs[8]; register uint64_t x16 __asm__("x16") = (uint64_t)(uintptr_t)(b + 0xa1a194);
-        __asm__ volatile("blr x16" : "+r"(x0), "+r"(x1), "+r"(x8), "+r"(x16) : : "x2", "x3", "x4", "x5", "x6", "x7", "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x17", "x30",
+        __asm__ volatile("blr x16" : "+r"(x0), "+r"(x1), "+r"(x8), "+r"(x16) : : "x2", "x3", "x4", "x5", "x6", "x7", "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x17", "x18", "x30",
             "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29", "v30", "v31", "cc", "memory"); }
     if (!u || *(uint32_t *)u != 4 || (*(uint32_t *)(u + 0xc) != 3 && *(uint32_t *)(u + 0xc) != 5)) return;
     int tier = light_tier(b, u); if (!tier) return;

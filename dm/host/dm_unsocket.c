@@ -190,7 +190,7 @@ static uint64_t call_body(uint64_t entry, uint64_t a0, uint64_t a1, uint64_t a2,
     register uint64_t x0 __asm__("x0") = a0, x1 __asm__("x1") = a1, x2 __asm__("x2") = a2, x3 __asm__("x3") = a3, x16 __asm__("x16") = entry,
         x17 __asm__("x17") = (uint64_t)(uintptr_t)dm_unsocket_body;
     __asm__ volatile("blr x17" : "+r"(x0), "+r"(x1), "+r"(x2), "+r"(x3), "+r"(x16), "+r"(x17) : : "x4", "x5", "x6", "x7", "x8", "x9", "x10", "x11",
-        "x12", "x13", "x14", "x15", "x30", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23",
+        "x12", "x13", "x14", "x15", "x18", "x30", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23",
         "v24", "v25", "v26", "v27", "v28", "v29", "v30", "v31", "cc", "memory");
     return x0;
 }
