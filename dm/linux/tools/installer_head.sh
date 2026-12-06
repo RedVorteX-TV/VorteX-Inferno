@@ -275,6 +275,12 @@ OLDUPD=$DM_ROOT/data/switch/3.3.94012/Update   # extracción de la 1.0.34.0 (ver
 DLCOK=$DM_ROOT/data/switch/3.4.95035/dlc-warlock.ok
 NEED_X=1; [ -f "$UPD/ExeFS/main" ] && [ -f "$UPD/RomFS/data/build_manifest.psv" ] && NEED_X=0
 NEED_D=1; [ -f "$DLCOK" ] && NEED_D=0
+# Instalaciones de antes de esta comprobación: el juego ya está extraído de TUS .nsp (no se puede extraer sin ellos), así que
+# no se vuelve a pedir el DLC (al rehacer el paquete desde el launcher no hay terminal y fallaba). Se apunta como «previa».
+# Installs older than this check: the game was already extracted from YOUR .nsp, so the DLC is not asked again.
+if [ $NEED_X = 0 ] && [ $NEED_D = 1 ]; then
+  mkdir -p "$(dirname "$DLCOK")" && printf 'TITULO=0100726014353001\nPREVIA=1 (juego ya extraído antes de la comprobación)\nFECHA=%s\n' "$(date -Iseconds)" > "$DLCOK" && NEED_D=0
+fi
 if [ $NEED_X = 0 ] && [ $NEED_D = 0 ]; then
   say "Paso E — los archivos del juego ya estaban extraídos ($UPD) y el DLC Reign of the Warlock comprobado"
 else

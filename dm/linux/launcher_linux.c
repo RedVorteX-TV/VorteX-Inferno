@@ -638,7 +638,9 @@ static void open_url(const char *u) {   // navegador del sistema; doble fork par
                   _exit(0); }
     if (p > 0) waitpid(p, NULL, 0);
 }
-static int dlc_ok(void) { const char *h = getenv("HOME"); char p[1100]; snprintf(p, sizeof p, "%s/dm-work/data/switch/3.4.95035/dlc-warlock.ok", h ? h : ""); return !access(p, R_OK); }
+// DLC comprobado, o juego ya extraído (instalación de antes de la comprobación: run.sh lo da por bueno) | DLC checked, or game already extracted
+static int dlc_ok(void) { const char *h = getenv("HOME"); char p[1100]; snprintf(p, sizeof p, "%s/dm-work/data/switch/3.4.95035/dlc-warlock.ok", h ? h : ""); if (!access(p, R_OK)) return 1;
+    snprintf(p, sizeof p, "%s/dm-work/data/switch/3.4.95035/Update/ExeFS/main", h ? h : ""); return !access(p, R_OK); }
 static int prepare_ui(SDL_Renderer *r, SDL_Window *w, const char *runsh, int move);
 // 1 = instalar la actualización aquí; 0 = ahora no (o se abrió la página de la release) | 1 = install here; 0 = not now (or page opened)
 static int upd_dialog(SDL_Renderer *r) {
