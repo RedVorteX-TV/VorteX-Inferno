@@ -54,6 +54,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <dirent.h>
+#include <unistd.h>
 
 #define RATIO_REC 0x44
 #define UNIQUE_MUL 5
@@ -214,27 +216,60 @@ static int list_set(const char *file, const char *name, int on) { char p[1200], 
 // Shared stash split: the game names the shared stash with four fixed strings used only by the upload on game entry (after the .d2s chunks) and by
 // the save write-back. When the client uploads its .d2s (observation point 25, client 0) we read the character name and, for a non-Elysium
 // character, overwrite those strings (same length) with the "...Normal" names; Elysium characters keep the original names and stash.
-static const struct { uint32_t off; char ely[28], nor[28]; } k_split[4] = {
-    { 0x1d74eaa, "ModernSharedStashSoftCoreV2", "ModernSharedStashSoftNormal" },
-    { 0x1d0777d, "ModernSharedStashHardCoreV2", "ModernSharedStashHardNormal" },
-    { 0x1d24d02, "SharedStashSoftCoreV2", "SharedStashSoftNormal" },
-    { 0x1d54573, "SharedStashHardCoreV2", "SharedStashHardNormal" } };
+// Quién se queda el alijo de siempre (VorteX Inferno, 2026-12-07): se decide UNA vez, la primera vez que se separa, y se apunta en el guardado
+// (sw_stash_owner.txt, en el directorio de trabajo para que se confirme con la partida, como sw_elysium.txt). Así nadie ve su alijo vacío al
+// actualizar: si en esa instalación solo hay personajes normales (lo normal viniendo del proyecto original), el alijo de siempre es de los normales
+// y los Elysium estrenan uno aparte (…ElysV2); si hay algún Elysium (caso de Adrián: todos lo son), es de los Elysium y los normales estrenan
+// …Normal. Instalación nueva sin personajes: según el primero que entre. Con el dueño apuntado ya no cambia aunque luego se creen del otro tipo.
+// Who keeps the usual stash: decided ONCE, on the first split, and recorded in the save (sw_stash_owner.txt). Only normal characters → normals keep
+// it and Elysium ones get a separate one (...ElysV2); any Elysium character → Elysium keep it and normals get ...Normal. Never changes afterwards.
+static const struct { uint32_t off; char ely[28], nor[28], ely2[28]; } k_split[4] = {
+    { 0x1d74eaa, "ModernSharedStashSoftCoreV2", "ModernSharedStashSoftNormal", "ModernSharedStashSoftElysV2" },
+    { 0x1d0777d, "ModernSharedStashHardCoreV2", "ModernSharedStashHardNormal", "ModernSharedStashHardElysV2" },
+    { 0x1d24d02, "SharedStashSoftCoreV2", "SharedStashSoftNormal", "SharedStashSoftElysV2" },
+    { 0x1d54573, "SharedStashHardCoreV2", "SharedStashHardNormal", "SharedStashHardElysV2" } };
+#define STASH_OWNER "sw_stash_owner.txt"
+static int g_owner = -1;   // -1 = sin leer; 0 = el alijo de siempre es de los Elysium; 1 = es de los normales | -1 unread; 0 Elysium own it; 1 normals own it
 static int g_split_ok = -1;   // -1 = sin comprobar; 0 = no se puede (cadenas o páginas no son las esperadas: no se separa nada); 1 = listo
 static int split_check(uint8_t *b) {
     if (g_split_ok >= 0) return g_split_ok;
     module_t *m = NULL; for (int i = 0; i < g_nmod; i++) if (!strcmp(g_mod[i].name, "main")) m = &g_mod[i];
     uint64_t lo = m ? (m->text_end + 0x3fff) & ~0x3fffull : 0, hi = m ? m->patch_off & ~0x3fffull : 0; g_split_ok = m != NULL;
     for (int i = 0; i < 4 && g_split_ok; i++) { const char *c = (const char *)(b + k_split[i].off);
-        if (k_split[i].off < lo || k_split[i].off + 28 > hi || strlen(k_split[i].ely) != strlen(k_split[i].nor) || (strcmp(c, k_split[i].ely) && strcmp(c, k_split[i].nor))) g_split_ok = 0; }
+        if (k_split[i].off < lo || k_split[i].off + 28 > hi || strlen(k_split[i].ely) != strlen(k_split[i].nor) || (strcmp(c, k_split[i].ely) && strcmp(c, k_split[i].nor) && strcmp(c, k_split[i].ely2)) || strlen(k_split[i].ely2) != strlen(k_split[i].ely)) g_split_ok = 0; }
     if (!g_split_ok) LOG("【红】alijo compartido: las cadenas del nombre del alijo no son las esperadas; Elysium y normales siguen compartiendo alijo");
     return g_split_ok;
 }
-static void split_set(uint8_t *b, int normal, const char *who) {
-    if (!split_check(b)) return; int ch = 0;
-    for (int i = 0; i < 4; i++) { char *c = (char *)(b + k_split[i].off); const char *w = normal ? k_split[i].nor : k_split[i].ely; if (strcmp(c, w)) { memcpy(c, w, strlen(w) + 1); ch = 1; } }
-    LOG("alijo compartido: personaje «%s» %s → %s%s", who, normal ? "normal" : "Elysium", normal ? "alijo de los normales (…Normal)" : "alijo Elysium (el de siempre)", ch ? "" : " (ya estaba)");
+static int is_elysium_char(const char *name);
+// ¿Hay un .d2s de este nombre en el guardado? (<nombre>.d2s o <nombre>/<nombre>.d2s) | is there a .d2s with this name in the save?
+static int save_has(const char *wd, const char *n) { char p[1300]; snprintf(p, sizeof p, "%s/%s.d2s", wd, n); if (!access(p, R_OK)) return 1;
+    snprintf(p, sizeof p, "%s/%s/%s.d2s", wd, n, n); return !access(p, R_OK); }
+// Dueño del alijo de siempre: lo apuntado; si no hay nada apuntado, se decide ahora con los personajes del guardado (y el que entra) y se apunta
+static int stash_owner(const char *cur, int cur_ely) {
+    if (g_owner >= 0) return g_owner;
+    char p[1200], ln[64]; if (!list_path(STASH_OWNER, p, sizeof p)) return 0;
+    FILE *f = fopen(p, "r"); if (f) { if (fgets(ln, sizeof ln, f)) { ln[strcspn(ln, "\r\n")] = 0; if (!strcmp(ln, "normal")) g_owner = 1; else if (!strcmp(ln, "elysium")) g_owner = 0; } fclose(f); }
+    if (g_owner >= 0) { LOG("alijo compartido: el alijo de siempre es de los %s (%s)", g_owner ? "normales" : "Elysium", STASH_OWNER); return g_owner; }
+    int ne = cur_ely, nn = !cur_ely; const char *wd = dm_save_workdir(); DIR *d = wd ? opendir(wd) : NULL; struct dirent *e;
+    while (d && (e = readdir(d))) { char n[64]; const char *nm = e->d_name; size_t L = strlen(nm);
+        if (nm[0] == '.' || L >= sizeof n) continue;
+        if (L > 4 && !strcmp(nm + L - 4, ".d2s")) { memcpy(n, nm, L - 4); n[L - 4] = 0; } else { memcpy(n, nm, L + 1); char q[1300]; snprintf(q, sizeof q, "%s/%s/%s.d2s", wd, n, n); if (access(q, R_OK)) continue; }
+        if (!n[0] || !strcmp(n, cur) || !save_has(wd, n)) continue;
+        const char *te = getenv("DM_TEST_ELYSIUM"); if (list_has(LIST_ELY, n) || (te && !strcmp(te, n))) ne++; else nn++; }
+    if (d) closedir(d);
+    g_owner = ne == 0 && nn > 0 ? 1 : 0;   // solo normales → de los normales; algún Elysium → de los Elysium | only normals → theirs; any Elysium → Elysium's
+    char t[1210]; snprintf(t, sizeof t, "%s.tmp", p); FILE *o = fopen(t, "w"); int ok = o && fprintf(o, "%s\n", g_owner ? "normal" : "elysium") > 0; if (o && fclose(o)) ok = 0;
+    if (!(ok && !rename(t, p))) { remove(t); LOG("【红】alijo compartido: no puedo apuntar el dueño en %s (se decidirá otra vez la próxima)", p); }
+    LOG("alijo compartido: primera separación — %d personajes Elysium, %d normales → el alijo de siempre se queda para los %s", ne, nn, g_owner ? "normales" : "Elysium");
+    return g_owner;
 }
-int dm_stash_split_normal(void) { uint8_t *b = main_base(); return b && g_split_ok == 1 && !strcmp((const char *)(b + k_split[0].off), k_split[0].nor); }
+static void split_set(uint8_t *b, int normal, const char *who) {
+    if (!split_check(b)) return; int ch = 0, own = stash_owner(who, !normal), usual = normal == own;   // usual: este personaje usa el alijo de siempre
+    for (int i = 0; i < 4; i++) { char *c = (char *)(b + k_split[i].off); const char *w = usual ? k_split[i].ely : normal ? k_split[i].nor : k_split[i].ely2; if (strcmp(c, w)) { memcpy(c, w, strlen(w) + 1); ch = 1; } }
+    LOG("alijo compartido: personaje «%s» %s → %s%s", who, normal ? "normal" : "Elysium", usual ? "el alijo de siempre" : normal ? "alijo de los normales (…Normal)" : "alijo de los Elysium (…ElysV2)", ch ? "" : " (ya estaba)");
+}
+int dm_stash_split_normal(void) { uint8_t *b = main_base(); if (!b || g_split_ok != 1) return 0; const char *c = (const char *)(b + k_split[0].off);
+    return !strcmp(c, k_split[0].nor) || (g_owner == 1 && strcmp(c, k_split[0].ely2) != 0); }   // 1 = el alijo en uso es el de los normales
 static int is_elysium_char(const char *name) {
     const char *te = getenv("DM_TEST_ELYSIUM"); if (te && !strcmp(te, name)) return 1;
     if (list_has(LIST_ELY, name)) return 1;
@@ -364,8 +399,9 @@ const char *dm_save_commitdir(void);
 #define STASH_TOA 2
 static void stash_backup(void) {
     const char *c = dm_save_commitdir(); if (!c) return; char dir[1100]; snprintf(dir, sizeof dir, "%s/../stash_backup", c); mkdir(dir, 0755);
-    static const char *nm[2] = { "ModernSharedStashSoftCoreV2", "ModernSharedStashHardCoreV2" }; char stamp[32]; time_t t = time(NULL); struct tm tm; localtime_r(&t, &tm); strftime(stamp, sizeof stamp, "%Y%m%d_%H%M%S", &tm);
-    for (int k = 0; k < 2; k++) { char src[1300], dst[1300]; snprintf(src, sizeof src, "%s/%s/%s.d2i", c, nm[k], nm[k]); snprintf(dst, sizeof dst, "%s/%s.%s.d2i", dir, nm[k], stamp);
+    // Todas las variantes del alijo (de siempre, …Normal, …ElysV2): se copian las que existan | every stash variant; those that exist are copied
+    static const char *nm[6] = { "ModernSharedStashSoftCoreV2", "ModernSharedStashHardCoreV2", "ModernSharedStashSoftElysV2", "ModernSharedStashHardElysV2", "ModernSharedStashSoftNormal", "ModernSharedStashHardNormal" }; char stamp[32]; time_t t = time(NULL); struct tm tm; localtime_r(&t, &tm); strftime(stamp, sizeof stamp, "%Y%m%d_%H%M%S", &tm);
+    for (int k = 0; k < 6; k++) { char src[1300], dst[1300]; snprintf(src, sizeof src, "%s/%s/%s.d2i", c, nm[k], nm[k]); snprintf(dst, sizeof dst, "%s/%s.%s.d2i", dir, nm[k], stamp);
         FILE *f = fopen(src, "rb"); if (!f) continue; FILE *o = fopen(dst, "wb"); char buf[4096]; size_t n, tot = 0; int ok = o != NULL;
         while (ok && (n = fread(buf, 1, sizeof buf, f)) > 0) { ok = fwrite(buf, 1, n, o) == n; tot += n; } fclose(f); if (o) ok = fclose(o) == 0 && ok;
         LOG("极乐世界：共享仓库补齐前备份 %s → %s（%zu 字节）%s", src, dst, tot, ok ? "" : "【红】备份写失败");
