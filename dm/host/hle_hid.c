@@ -1,7 +1,7 @@
 // nn::hid（手柄 / 触屏）：真机经 hid 服务读共享内存；宿主从 dm_input 当前状态取，由前端（Mac 键盘 / iOS 触屏）写入。
-// 连接的手柄跟运行模式走：DM_OPMODE=1（主机，默认）→ 1P 全键手柄；0（掌机）→ 掌机手柄。震动不支持（设备数 0）。
+// 连接的手柄跟运行模式走：DM_OPMODE=1（主机，默认）→ 1P 全键手柄；0（掌机）→ 掌机手柄。震动见下文（DM_RUMBLE）。
 // nn::hid (controller / touchscreen): on the real device shared memory is read through the hid service; the host takes it from the current dm_input state, written by the front end (Mac keyboard / iOS touchscreen).
-// The connected controller follows the operation mode: DM_OPMODE=1 (console, default) → 1P full-key controller; 0 (handheld) → handheld controller. Vibration is not supported (device count 0).
+// The connected controller follows the operation mode: DM_OPMODE=1 (console, default) → 1P full-key controller; 0 (handheld) → handheld controller. Vibration: see the vibration section below (DM_RUMBLE).
 #include "hle.h"
 #include "dm_prof.h"
 #include "dm_uiscreen.h"
@@ -445,13 +445,44 @@ HLE_FORCE("_ZN2nn3hid15GetNpadStyleSetERKj", "手柄样式查询；跟 DM_OPMODE
 HLE_FORCE("_ZN2nn3hid12GetNpadStateEPNS0_16NpadFullKeyStateERKj", "全键手柄状态；取 dm_input", void, h_hid_GetFullKey, NpadState *s, const uint32_t *id) { fill(s, *id, STYLE_FULLKEY); }
 HLE_FORCE("_ZN2nn3hid12GetNpadStateEPNS0_17NpadHandheldStateERKj", "掌机手柄状态；取 dm_input", void, h_hid_GetHandheld, NpadState *s, const uint32_t *id) { fill(s, *id, STYLE_HANDHELD); }
 
-// 震动：设备数 0，游戏不会再初始化 / 发送
-// Vibration: device count 0, the game will not initialize / send any further
-HLE_FORCE("_ZN2nn3hid20IsVibrationPermittedEv", "震动许可；宿主不支持（返回 bool）", unsigned, h_hid_VibPermit, void) { return 0; }
+// Vibración (VorteX Inferno): el juego ya manda la suya (lanzar hechizos, golpear, recibir daño… como en Switch); antes el host decía «0 motores»
+// y no mandaba nada. Ahora, con DM_RUMBLE distinto de 0 (el launcher lo pone; por defecto encendida), hay 2 motores (izquierdo / derecho) y los
+// valores HD Rumble de Switch (amplitud banda baja / alta, 0..1) se reducen a dos motores clásicos: fuerte = máx. de las bandas bajas, débil =
+// máx. de las altas. La interfaz recoge el estado con dm_rumble_poll (Android, cada fotograma) o la avisa dm_rumble_notify (Linux: evento SDL).
+// Con DM_RUMBLE=0 todo queda como antes (0 motores: el juego no inicializa ni manda nada).
+// Vibration: the game already sends its own (casting, hitting, taking damage, as on Switch); the host used to report 0 motors. With DM_RUMBLE != 0
+// (set by the launcher; on by default) there are 2 motors and Switch HD Rumble values are folded into two classic motors: strong = max low-band
+// amplitude, weak = max high-band amplitude. Front ends read it with dm_rumble_poll (Android, every frame) or get dm_rumble_notify (Linux: SDL event).
+// DM_RUMBLE=0 keeps the old behaviour (0 motors).
+typedef struct { float amp_lo, freq_lo, amp_hi, freq_hi; } VibValue;   // nn::hid::VibrationValue
+static int rumble_on(void) { static int on = -1; if (on < 0) { const char *e = getenv("DM_RUMBLE"); on = e ? atoi(e) != 0 : 1; LOG("vibración del mando / controller rumble: %s", on ? "sí" : "no"); } return on; }
+static float g_rb_amp[2][2];                 // [motor izq./der.][banda baja/alta]
+static _Atomic uint32_t g_rb_val, g_rb_seq;  // fuerte << 16 | débil (0..65535); número de cambio
+void (*dm_rumble_notify)(void);              // Linux: avisa al hilo principal (evento SDL); NULL = solo sondeo
+uint32_t dm_rumble_poll(uint16_t *strong, uint16_t *weak) {
+    uint32_t v = atomic_load(&g_rb_val); if (strong) *strong = (uint16_t)(v >> 16); if (weak) *weak = (uint16_t)(v & 0xffff); return atomic_load(&g_rb_seq); }
+static uint16_t rb_u16(float f) { if (!(f > 0)) return 0; if (f >= 1) return 65535; return (uint16_t)(f * 65535.0f + 0.5f); }
+HLE_FORCE("_ZN2nn3hid20IsVibrationPermittedEv", "震动许可：DM_RUMBLE（缺省开）| vibration permitted: DM_RUMBLE (on by default)", unsigned, h_hid_VibPermit, void) { return rumble_on(); }
+// VibrationDeviceHandle = 4 bytes; ours: byte 0 = style bit, byte 1 = npad id (low byte), byte 2 = motor (0 left / 1 right)
 HLE_FORCE("_ZN2nn3hid25GetVibrationDeviceHandlesEPNS0_21VibrationDeviceHandleEiRKjNS_4util10BitFlagSetILi32ENS0_12NpadStyleTagEEE",
-          "震动设备；宿主 0 个", int, h_hid_GetVibHandles, void *out, int max, const uint32_t *id, uint32_t style) { (void)out; (void)max; (void)id; (void)style; return 0; }
-HLE_FORCE("_ZN2nn3hid25InitializeVibrationDeviceERKNS0_21VibrationDeviceHandleE", "震动；宿主不支持", void, h_hid_InitVib, const void *h) { (void)h; }
-HLE_FORCE("_ZN2nn3hid18SendVibrationValueERKNS0_21VibrationDeviceHandleERKNS0_14VibrationValueE", "震动；宿主不支持", void, h_hid_SendVib, const void *h, const void *v) { (void)h; (void)v; }
+          "震动设备：DM_RUMBLE 开时 2 个（左 / 右）| vibration devices: 2 (left / right) when DM_RUMBLE is on", int, h_hid_GetVibHandles, uint32_t *out, int max, const uint32_t *id, uint32_t style) {
+    if (!rumble_on() || !out || max < 1 || !id || !(style_of(*id) & style)) return 0;
+    int n = max < 2 ? max : 2;
+    for (int i = 0; i < n; i++) out[i] = (style & 0xff) | (*id & 0xff) << 8 | (uint32_t)i << 16;
+    static int logged; if (!logged++) LOG("vibración: %d motores para el mando %#x (estilo %#x)", n, *id, style);
+    return n;
+}
+HLE_FORCE("_ZN2nn3hid25InitializeVibrationDeviceERKNS0_21VibrationDeviceHandleE", "震动设备初始化：无事可做 | nothing to do", void, h_hid_InitVib, const void *h) { (void)h; }
+HLE_FORCE("_ZN2nn3hid18SendVibrationValueERKNS0_21VibrationDeviceHandleERKNS0_14VibrationValueE", "震动值 → 前端 | vibration value → front end", void, h_hid_SendVib, const uint32_t *h, const VibValue *v) {
+    if (!rumble_on() || !h || !v) return;
+    int m = (*h >> 16) & 1;
+    g_rb_amp[m][0] = v->amp_lo; g_rb_amp[m][1] = v->amp_hi;
+    float lo = fmaxf(g_rb_amp[0][0], g_rb_amp[1][0]), hi = fmaxf(g_rb_amp[0][1], g_rb_amp[1][1]);
+    uint32_t nv = (uint32_t)rb_u16(lo) << 16 | rb_u16(hi);
+    if ((nv & 0xff00ff00u) == (atomic_load(&g_rb_val) & 0xff00ff00u) && ((nv == 0) == (atomic_load(&g_rb_val) == 0))) return;   // sin cambio apreciable | no noticeable change
+    atomic_store(&g_rb_val, nv); atomic_fetch_add(&g_rb_seq, 1);
+    if (dm_rumble_notify) dm_rumble_notify();
+}
 
 // 触屏：nn::hid::TouchScreenState<16> = { int64 sampling; int32 count; int32 _r; TouchState touches[16]（各 0x28） }
 // 内容由 hle_touch.c 按前端推来的触点填（布局与短按锁存见该文件）；游戏只看第 0 份，返回写入的状态份数 1

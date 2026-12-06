@@ -10,6 +10,7 @@
 #include "vulkan_present_linux.h"
 #include "../android/front_android.h"
 #include "../gfx/vulkan/nvn_vk.h"
+#include "../gfx/vulkan/dm_fps_overlay.h"
 #include "../gfx/xtrace.h"
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_vulkan.h>
@@ -292,6 +293,7 @@ int present(void*,void*,VkImage source,VkFormat source_format,uint32_t width,uin
     if((dw!=w||dh!=h)&&(sp.optimalTilingFeatures&VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT))filter=VK_FILTER_LINEAR;
 #endif
     vkCmdBlitImage(cmd,source,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,images[index],VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&blit,filter);
+    {static dm_fps::Overlay fps_overlay;dm_fps::record(fps_overlay,physical,device,cmd,images[index],swap_format,extent,dx,dy,dh);}   // contador de FPS (DM_FPS_COUNTER) | FPS counter
     // 同队列后续写入必须等源图读取完成；即使下一次图像布局未改变也建立 WAR 执行依赖。
     // Order subsequent same-queue writes after the source read, including reuse without a layout change.
     VkMemoryBarrier source_read{VK_STRUCTURE_TYPE_MEMORY_BARRIER};source_read.srcAccessMask=VK_ACCESS_TRANSFER_READ_BIT;source_read.dstAccessMask=VK_ACCESS_MEMORY_READ_BIT|VK_ACCESS_MEMORY_WRITE_BIT;

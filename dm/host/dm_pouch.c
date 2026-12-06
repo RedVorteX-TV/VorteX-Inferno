@@ -57,7 +57,7 @@ int dm_ui_panel_state(void);
 void dm_game_notice(uint8_t *main_base, const char *text);
 const char *dm_save_workdir(void); uint64_t dm_fs_commit_count(void); uint64_t dm_diag_srv_item(uint32_t id); void *dm_memfind(const uint8_t *h, size_t hn, const uint8_t *n, size_t nn);
 int dm_item_write(uint8_t *b, uint64_t it, uint8_t *buf); uint64_t dm_item_make(uint8_t *b, uint64_t G, uint64_t room, const uint8_t *buf, int len, int *socks_out);
-int dm_request_save(void); void dm_vault_request_deposit(uint32_t item_id); int dm_vault_put_pending(void); int dm_vault_ready(void); int dm_vault_has(int kind, int idx); int dm_item_quest(uint8_t *b, uint64_t it);
+int dm_request_save(void); void dm_vault_request_deposit(uint32_t item_id); void dm_vault_request_deposit_auto(uint32_t item_id); int dm_vault_put_result(uint32_t item_id); int dm_vault_put_pending(void); int dm_vault_ready(void); int dm_vault_has(int kind, int idx); int dm_item_quest(uint8_t *b, uint64_t it);
 #define PICK_R 3          // 格（同药水自动拾取） | Tiles (same as potion auto pickup)
 #define T_RUNE 75         // 原版物品类型号：rune（0x574bc0(物品, 类型) 含父类型；宿主逐号探：一号符文认 0 52 53 75） | Original game item type number: rune (0x574bc0(item, type) includes parent types; probed number by number on the host: the No. 1 rune matches 0 52 53 75)
 #define T_GEM 20          // gem：各色宝石与骷髅的父类型（宿主实测：红宝石 gsr、碎紫 gcv、碎骷髅 skc 都认 20） | gem: the parent type of gems of every color and skulls (measured on the host: ruby gsr, chipped amethyst gcv, chipped skull skc all match 20)
@@ -355,9 +355,9 @@ static void auto_pick(uint64_t pl, uint64_t fr) {
 // ---- 存放：一件一件做
 // ---- Deposit: done one item at a time
 typedef struct { uint32_t id, code; uint8_t to_vault, page; } sitem;   // page：这件原来在哪一页（0 背包 / 3 魔盒） | page: which page this item was originally on (0 inventory / 3 Horadric Cube)
-static sitem g_st[128]; static int g_nst, g_ist = -1, g_sv, g_sg, g_sp, g_sleft, g_snear; static uint64_t g_sfr;
+static sitem g_st[128]; static int g_nst, g_ist = -1, g_sv, g_sg, g_sp, g_sleft, g_snear, g_sdoubt; static uint64_t g_sfr;   // g_sdoubt: repetidos dudosos (Crónicas) | doubtful duplicates
 static _Atomic int g_store_req, g_pouch_tap;
-static char g_notice[160]; static _Atomic int g_notice_req;
+static char g_notice[320]; static _Atomic int g_notice_req;
 // 这件还在不在原来那一页（客户端物品栏；方式 0 = 在容器里）
 // Whether this item is still on its original page (client inventory; mode 0 = in a container)
 static uint64_t page_item(uint64_t pl, uint32_t id, int page) {
@@ -367,7 +367,7 @@ static uint64_t page_item(uint64_t pl, uint32_t id, int page) {
 }
 static void store_begin(uint64_t pl) {
     int ncube = 0;
-    g_nst = 0; g_sv = g_sg = g_sp = g_sleft = 0; int vault = dm_vault_ready(), adv = adv_stash_unit(pl) != 0; g_snear = atomic_load(&g_near_pub);
+    g_nst = 0; g_sv = g_sg = g_sp = g_sleft = g_sdoubt = 0; int vault = dm_vault_ready(), adv = adv_stash_unit(pl) != 0; g_snear = atomic_load(&g_near_pub);
     uint64_t inv = *(uint64_t *)(pl + 0x90), it = inv && *(uint32_t *)inv == 0x01020304 ? *(uint64_t *)(inv + 0x10) : 0;
     for (int k = 0; it && k < 2048 && g_nst < 128; k++) { uint64_t d = *(uint64_t *)(it + 0x10); if (!d) break;
         // 来源页：背包（页 0）全套规则；魔盒（页 3）只搬已鉴定的暗金 / 套装进编年史——魔盒里的符文 / 宝石不动：
@@ -382,7 +382,7 @@ static void store_begin(uint64_t pl) {
             else if ((q == 7 || q == 5) && (*(uint32_t *)(d + 0x18) & 0x10) && !is_charm(it) && !dm_item_quest(B, it)) {   // 已鉴定的暗金 / 套装件（同 dm_vault.c item_key）；护身符（常驻背包）与任务物品（编年史不收）不搬、也不算「留在背包」 | Identified unique / set items (same as item_key in dm_vault.c); charms (kept permanently in the inventory) and quest items (not accepted by the chronicle) are not moved and do not count as "left in the inventory" either
                 uint32_t key = (uint32_t)(q == 7) << 16 | (*(uint32_t *)(d + 0x34) & 0xffff); int dup = 0;   // 这一批里已有同一款（背包一件、魔盒又一件）：只存头一件，后一件不动——不然后一件会把前一件从编年史换回背包 | The same item is already in this batch (one in the inventory, another in the Horadric Cube): store only the first and leave the second alone, otherwise the second would swap the first back from the Chronicle into the inventory
                 for (int i = 0; i < g_nst; i++) if (g_st[i].to_vault && g_st[i].code == key) dup = 1;
-                if (vault && !dup && !dm_vault_has(q == 7, (int)*(uint32_t *)(d + 0x34))) { g_st[g_nst++] = (sitem){ id, key, 1, (uint8_t)page }; ncube += page == 3; } else if (page == 0) g_sleft++; } }
+                if (vault && !dup) {   /* VorteX Inferno: con repetido en las Crónicas también se pide (modo AUTO: solo se cambia si el nuevo es mejor en todo) */ g_st[g_nst++] = (sitem){ id, key, 1, (uint8_t)page }; ncube += page == 3; } else if (page == 0) g_sleft++; } }
         it = *(uint64_t *)(d + 0xb0); }
     g_ist = 0; g_sfr = 0; LOG("存放：背包里 %d 件、魔盒里 %d 件要存（编年史里已有同件 / 没有编年史仓库的 %d 件不动；符文宝石%s）", g_nst - ncube, ncube, g_sleft, g_snear ? "在储藏箱旁，进高级仓库" : "进百宝囊");
 }
@@ -390,9 +390,10 @@ static void store_step(uint64_t pl, uint64_t fr) {
     if (g_ist < 0) return;
     if (g_ist < g_nst) { sitem *s = &g_st[g_ist]; uint64_t it = page_item(pl, s->id, s->page);
         if (!g_sfr) { if (!it) { g_ist++; return; }   // 已经不在背包（玩家自己挪了） | No longer in the inventory (the player moved it)
-            if (s->to_vault) { if (dm_vault_put_pending()) return; dm_vault_request_deposit(s->id); } else absorb_push(s->id);
+            if (s->to_vault) { if (dm_vault_put_pending()) return; dm_vault_request_deposit_auto(s->id); } else absorb_push(s->id);
             g_sfr = fr; return; }
         if (!it) { if (s->to_vault) g_sv++; else if (g_snear) g_sg++; else g_sp++; g_ist++; g_sfr = 0; return; }
+        if (s->to_vault) { int pr = dm_vault_put_result(s->id); if (pr == 2 || pr == 3) { g_sleft++; g_sdoubt += pr == 3; g_ist++; g_sfr = 0; return; } }   // repetido no mejor / dudoso: se queda | duplicate kept in inventory
         if (fr - g_sfr > (!s->to_vault && g_snear ? 240 : 120)) {   // 储藏箱旁：服务端等 2 秒没进仓库才收回囊里，这边多等一会儿，别抢在它前面判「留在背包」 | next to the stash: the server waits 2 seconds and only takes it back into the pouch if it has not entered the stash, so wait a little longer here and do not judge "stays in the inventory" ahead of it
             g_sleft++; LOG("【红】存放：物品 id %u 2 秒还在%s（%s不收）", s->id, s->page == 3 ? "魔盒" : "背包", s->to_vault ? "编年史" : g_snear ? "储藏箱" : "百宝囊"); g_ist++; g_sfr = 0; }
         return; }
@@ -402,7 +403,8 @@ static void store_step(uint64_t pl, uint64_t fr) {
         if (g_sg) { k += snprintf(g_notice + k, sizeof g_notice - k, dm_str(B, "dmStoreStash"), any ? dm_str(B, "dmStoreSep") : "", g_sg); any = 1; }
         if (g_sp) { k += snprintf(g_notice + k, sizeof g_notice - k, dm_str(B, "dmStorePouch"), any ? dm_str(B, "dmStoreSep") : "", g_sp); any = 1; }
         if (!any) k += snprintf(g_notice + k, sizeof g_notice - k, "%s", dm_str(B, "dmStoreNone"));
-        else if (g_sleft) snprintf(g_notice + k, sizeof g_notice - k, dm_str(B, "dmStoreLeft"), g_sleft); }
+        else if (g_sleft) k += snprintf(g_notice + k, sizeof g_notice - k, dm_str(B, "dmStoreLeft"), g_sleft);
+        if (g_sdoubt && k < (int)sizeof g_notice) snprintf(g_notice + k, sizeof g_notice - k, dm_str(B, "dmStoreDoubt"), g_sdoubt); }
     int sv = g_sv + g_sg ? dm_request_save() : 0;   // 存放完请游戏存一次盘（同编年史存取）；进囊的由服务端拍自己请 | After depositing, ask the game to save once (same as chronicle store / retrieve); for items going into the pouch the server tick requests it itself
     atomic_store(&g_notice_req, 1); LOG("存放：完成——编年史 %d、储藏箱 %d、百宝囊 %d、留在背包 %d → 提示「%s」；请存盘 → %d", g_sv, g_sg, g_sp, g_sleft, g_notice, sv); g_ist = -1;
 }

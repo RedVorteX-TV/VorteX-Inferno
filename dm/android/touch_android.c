@@ -16,6 +16,9 @@
 /* 待震的最高一档，取走即清（dm_drophaptic.c；宿主头文件里没有声明，iOS 也是就地声明）。
    The highest pending vibration tier, cleared when taken (dm_drophaptic.c; no host header declares it, iOS declares it in place too). */
 int dm_drop_haptic_take(void);
+uint32_t dm_rumble_poll(uint16_t *strong, uint16_t *weak);   // hle_hid.c
+void front_android_rumble(int strong, int weak);            // text_input_jni.c
+uint64_t now_ns(void);
 
 uint64_t now_ns(void);
 void dm_uiscreen_set_panel(int panel);
@@ -305,6 +308,10 @@ void dm_android_touch_step(uint64_t guest_now, uint64_t *buttons, int32_t *lx, i
        Java. It sits before the touch lock: front_android_drop_haptic only queues and never takes that lock, and it also vibrates in
        controller mode. */
     { int tier = dm_drop_haptic_take(); if (tier) front_android_drop_haptic(tier); }
+    /* Vibración del juego (hle_hid.c, DM_RUMBLE): cuando cambia, o cada segundo mientras dure, se pasa a Java (DmActivity.rumble), que vibra
+       en el mando (si tiene motores) o en la consola / el móvil. | Game rumble: on change, or every second while active, handed to Java. */
+    { static uint32_t seen; static uint64_t sent_ns; uint16_t st, wk; uint32_t sq = dm_rumble_poll(&st, &wk); uint64_t t = now_ns();
+      if (sq != seen || ((st | wk) && t - sent_ns > 1000000000ull)) { seen = sq; sent_ns = t; front_android_rumble(st >> 8, wk >> 8); } }
     pthread_mutex_lock(&lock);
     init_locked();
     int next_swap = dm_custom_get("touch_swap_above");

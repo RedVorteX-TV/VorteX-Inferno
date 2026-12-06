@@ -8,7 +8,7 @@
 
 static JavaVM *vm;
 static jclass activity_class;
-static jmethodID show_input, report_failure, share_log, drop_haptic;
+static jmethodID show_input, report_failure, share_log, drop_haptic, rumble_m;
 static pthread_mutex_t input_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t input_done = PTHREAD_COND_INITIALIZER;
 static pthread_cond_t work_ready = PTHREAD_COND_INITIALIZER;
@@ -24,6 +24,7 @@ typedef struct input_job {
     // 高价值掉落震动的档位（1 重 / 2 中 / 3 轻，dm_drophaptic.c）；0 = 不是震动请求
     // Tier of a valuable-drop vibration (1 heavy / 2 medium / 3 light, dm_drophaptic.c); 0 = not a vibration request
     int haptic;
+    int rumble, strong, weak;   // vibración del juego (hle_hid.c): 0..255 por motor | game rumble, 0..255 per motor
 } input_job;
 static input_job *jobs_head, *jobs_tail;
 
@@ -90,6 +91,8 @@ static void *input_worker(void *unused) {
             jstring path = utf8_string(env, job->strings[0]);
             if (path && !(*env)->ExceptionCheck(env)) (*env)->CallStaticVoidMethod(env, activity_class, share_log, path);
             if (path) (*env)->DeleteLocalRef(env, path);
+        } else if (job->rumble) {
+            (*env)->CallStaticVoidMethod(env, activity_class, rumble_m, job->strong, job->weak);
         } else if (job->haptic) {
             (*env)->CallStaticVoidMethod(env, activity_class, drop_haptic, job->haptic);
         } else if (!job->id) {
@@ -142,6 +145,9 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *java_vm, void *reserved) {
         (*env)->ExceptionClear(env);
         __android_log_print(ANDROID_LOG_ERROR, "dm-input", "DmActivity.dropHaptic not found: drop vibration is off");
     }
+    // Vibración del juego: opcional igual | game rumble: optional too
+    rumble_m = (*env)->GetStaticMethodID(env, activity_class, "rumble", "(II)V");
+    if (!rumble_m) { (*env)->ExceptionClear(env); __android_log_print(ANDROID_LOG_ERROR, "dm-input", "DmActivity.rumble not found: game rumble is off"); }
     vm = java_vm;
     pthread_t worker;
     if (pthread_create(&worker, NULL, input_worker, NULL)) worker_state = -1;
@@ -241,4 +247,17 @@ void front_android_drop_haptic(int tier) {
     if (worker_state > 0) { enqueue(job); job = NULL; }
     pthread_mutex_unlock(&input_lock);
     if (job) free_job(job);
+}
+
+// Vibración del juego (hle_hid.c → touch_android.c, cada fotograma solo si cambió o cada segundo mientras dure): al hilo de trabajo, sin esperar.
+// Si ya hay una vibración en cola sin atender, se actualiza esa en vez de añadir otra. | Game rumble to the worker thread; coalesced.
+void front_android_rumble(int strong, int weak) {
+    if (!rumble_m) return;
+    pthread_mutex_lock(&input_lock);
+    if (worker_state > 0) {
+        input_job *q = jobs_head; while (q && !q->rumble) q = q->next;
+        if (q) { q->strong = strong; q->weak = weak; }
+        else { input_job *job = calloc(1, sizeof *job); if (job) { job->rumble = 1; job->strong = strong; job->weak = weak; enqueue(job); } }
+    }
+    pthread_mutex_unlock(&input_lock);
 }

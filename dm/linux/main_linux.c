@@ -52,6 +52,14 @@ static char g_home[1024], g_runtime[1100], g_src[1100];
 static FILE *g_logf;
 static int g_err_fd = -1;
 static Uint32 g_ev_failed;            // SDL 用户事件：宿主线程启动失败 | SDL user event: the host thread failed to start
+static Uint32 g_ev_rumble;            // SDL user event: the game changed the vibration (hle_hid.c, dm_rumble_notify)
+static _Atomic int g_rumble_queued;
+extern void (*dm_rumble_notify)(void); uint32_t dm_rumble_poll(uint16_t *strong, uint16_t *weak);
+static void rumble_notify(void) { if (!atomic_exchange(&g_rumble_queued, 1)) { SDL_Event ev = {0}; ev.type = g_ev_rumble; SDL_PushEvent(&ev); } }
+// Vibración: se aplica a todos los mandos abiertos. El juego deja un valor hasta cambiarlo; SDL corta al pasar la duración, así que mientras dure
+// se renueva en cada vuelta del bucle (como mucho cada 250 ms) con 600 ms de margen. | Vibration on every open pad; renewed while active.
+static uint16_t g_rb_strong, g_rb_weak;
+static void rumble_apply(int force);
 static SDL_Window *g_window;
 
 // ---- 日志：stderr → 管道 → 本线程，逐行写 boot.log 并照原样写回终端 | Log: stderr -> pipe -> this thread, each line to boot.log and back to the terminal ----
@@ -410,6 +418,13 @@ static void pad_open(int index) {
     for (int i = 0; i < MAXPAD; i++) if (!g_pads[i]) { g_pads[i] = c; LOG("手柄接上：%s", SDL_GameControllerName(c)); set_glyph(glyph_of(c)); return; }
     SDL_GameControllerClose(c);
 }
+static void rumble_apply(int force) {
+    static Uint32 last; Uint32 now = SDL_GetTicks();
+    if (!force && !(g_rb_strong | g_rb_weak)) return;
+    if (!force && now - last < 200) return;
+    last = now;
+    for (int i = 0; i < MAXPAD; i++) if (g_pads[i]) SDL_GameControllerRumble(g_pads[i], g_rb_strong, g_rb_weak, (g_rb_strong | g_rb_weak) ? 600 : 0);
+}
 static void pad_close(SDL_JoystickID id) {
     for (int i = 0; i < MAXPAD; i++) if (g_pads[i] && SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(g_pads[i])) == id) { LOG("手柄断开：%s", SDL_GameControllerName(g_pads[i])); SDL_GameControllerClose(g_pads[i]); g_pads[i] = NULL; }
     pad_publish();
@@ -492,6 +507,7 @@ int main(int argc, char **argv) {
     { int dm_launcher(const char *home); if (!dm_launcher(g_home)) { SDL_Quit(); return 0; } }
     int rc = prepare(why, sizeof why);
     g_ev_failed = SDL_RegisterEvents(1);
+    g_ev_rumble = SDL_RegisterEvents(1); dm_rumble_notify = rumble_notify;
     const char *ws = getenv("DM_WINDOWED");
     int windowed = ws && *ws == '1';
     Uint32 flags = SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (windowed ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
@@ -507,7 +523,9 @@ int main(int argc, char **argv) {
     int mouse_down = 0;
     for (;;) {
         SDL_Event e;
-        if (!SDL_WaitEventTimeout(&e, 250)) continue;
+        if (!SDL_WaitEventTimeout(&e, 250)) { rumble_apply(0); continue; }
+        rumble_apply(0);
+        if (e.type == g_ev_rumble) { atomic_store(&g_rumble_queued, 0); dm_rumble_poll(&g_rb_strong, &g_rb_weak); rumble_apply(1); continue; }
         if (e.type == g_ev_failed) { show_error(e.user.data1 ? (const char *)e.user.data1 : "?"); free(e.user.data1); dm_host_shutdown("boot failed"); _exit(3); }
         switch (e.type) {
         case SDL_QUIT: dm_host_shutdown("SDL_QUIT"); _exit(0);

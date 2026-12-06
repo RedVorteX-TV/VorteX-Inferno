@@ -483,6 +483,47 @@ public class DmActivity extends Activity implements SurfaceHolder.Callback, Disp
         android.util.Log.i("dm", "drop haptic tier=" + tier);
     }
 
+    // Vibración del juego (hle_hid.c → touch_android.c → text_input_jni.c, hilo de trabajo): fuerte / débil 0..255. Si hay un mando con
+    // motores propios (API 31+), vibra el mando (2 motores: fuerte a la izquierda, débil a la derecha); si no, la consola o el móvil. 0 y 0 = parar.
+    // La duración (1,5 s) se renueva desde el lado nativo cada segundo mientras dure. Cuenta como vibración de juego (multimedia).
+    // Game rumble: strong / weak 0..255. A gamepad with its own motors vibrates (API 31+); otherwise the console / phone. 0, 0 = stop.
+    private static void rumble(int strong, int weak) {
+        DmActivity activity = current.get();
+        if (activity == null) return;
+        int amp = Math.max(strong, weak);
+        try {
+            boolean pad = false;
+            for (int id : android.view.InputDevice.getDeviceIds()) {
+                android.view.InputDevice d = android.view.InputDevice.getDevice(id);
+                if (d == null || d.isVirtual() || (d.getSources() & android.view.InputDevice.SOURCE_GAMEPAD) != android.view.InputDevice.SOURCE_GAMEPAD) continue;
+                android.os.VibratorManager vm = d.getVibratorManager();
+                int[] ids = vm.getVibratorIds();
+                if (ids.length == 0) continue;
+                pad = true;
+                if (amp == 0) { vm.cancel(); continue; }
+                android.os.CombinedVibration.ParallelCombination c = android.os.CombinedVibration.startParallel();
+                if (ids.length >= 2) {
+                    if (strong > 0) c.addVibrator(ids[0], android.os.VibrationEffect.createOneShot(1500, strong));
+                    if (weak > 0) c.addVibrator(ids[1], android.os.VibrationEffect.createOneShot(1500, weak));
+                } else c.addVibrator(ids[0], android.os.VibrationEffect.createOneShot(1500, amp));
+                vm.vibrate(c.combine());
+            }
+            if (pad) return;
+            android.os.VibratorManager manager = activity.getSystemService(android.os.VibratorManager.class);
+            android.os.Vibrator vibrator = manager != null ? manager.getDefaultVibrator() : null;
+            if (vibrator == null || !vibrator.hasVibrator()) return;
+            if (amp == 0) { vibrator.cancel(); return; }
+            android.os.VibrationEffect effect = android.os.VibrationEffect.createOneShot(1500,
+                    vibrator.hasAmplitudeControl() ? amp : android.os.VibrationEffect.DEFAULT_AMPLITUDE);
+            if (android.os.Build.VERSION.SDK_INT >= 33)
+                vibrator.vibrate(effect, android.os.VibrationAttributes.createForUsage(android.os.VibrationAttributes.USAGE_MEDIA));
+            else
+                vibrator.vibrate(effect, new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_GAME).build());
+        } catch (Throwable t) {
+            android.util.Log.w("dm", "rumble: " + t);
+        }
+    }
+
     // 后台线程打文件（ShareLog），好了在主线程弹系统分享面板；打包中再点不叠第二个。头部同 iOS dm_sharelog.m：版本、机型、系统、温控 / 电量、
     // 内存 / 存储、本次运行时长；不取设备名、账号、位置之类
     // The file is built on a background thread (ShareLog) and the system share sheet is shown on the UI thread; a tap while building does not

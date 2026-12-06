@@ -64,7 +64,20 @@ static void pend_add(int put, int kind, int idx, const uint8_t *bits, int len) {
 static _Atomic uint32_t g_req_put; static _Atomic uint32_t g_req_take;   // 存入：物品 id；取出：1 + 类型 << 16 | 行号 | Store: item id; withdraw: 1 + type << 16 | row number
 static _Atomic int g_full_snd;   // 取出时背包放不下 / 存入不收：主线程播一次原版错误音（dm_vault_take_full_sound，dm_vault_ui.c 播） | Inventory has no room on withdraw / store rejected: the main thread plays the original game's error sound once (dm_vault_take_full_sound, played by dm_vault_ui.c)
 int dm_vault_take_full_sound(void) { return atomic_exchange(&g_full_snd, 0); }   // 界面取一次「该播错误音」（取出放不下 / 存入不收） | The UI takes "should play the error sound" once (withdraw does not fit / store rejected)
-void dm_vault_request_deposit(uint32_t item_id) { atomic_store(&g_req_put, item_id); }
+// Modo de la petición de guardar (VorteX Inferno) | deposit request mode
+//   ASK  (doble toque a mano): si ya hay uno guardado del mismo objeto, primero se compara y se avisa en pantalla; si se repite con el mismo
+//        objeto en 10 s, se cambia (el guardado vuelve al inventario). Sin repetido: se guarda como siempre.
+//   AUTO (botón Depositar, en bloque): con repetido, solo se cambia si el nuevo es mejor en todo (ninguna tirada peor y al menos una mejor);
+//        si no, se deja en el inventario y el resultado lo recoge dm_pouch.c (dm_vault_put_result) para contarlo.
+//   ASK (manual double tap): with a duplicate stored, compare first and show a notice; repeating with the same item within 10 s swaps it.
+//   AUTO (Deposit button, batch): with a duplicate, swap only if the new one dominates (no roll worse, at least one better); else leave it.
+enum { VPUT_ASK = 0, VPUT_AUTO = 1 };
+static _Atomic int g_req_mode;
+static _Atomic uint64_t g_put_res;   // id << 32 | (resultado + 1000) | id << 32 | (result + 1000)
+void dm_vault_request_deposit(uint32_t item_id) { atomic_store(&g_req_mode, VPUT_ASK); atomic_store(&g_req_put, item_id); }
+void dm_vault_request_deposit_auto(uint32_t item_id) { atomic_store(&g_req_mode, VPUT_AUTO); atomic_store(&g_req_put, item_id); }
+// Resultado de la última petición de este objeto: 0 = aún no; 1 = guardado; 2 = repetido no mejor (igual o peor); 3 = repetido dudoso; <0 error
+int dm_vault_put_result(uint32_t item_id) { uint64_t v = atomic_load(&g_put_res); return v && (uint32_t)(v >> 32) == item_id ? (int)(uint32_t)v - 1000 : 0; }
 int dm_vault_put_pending(void) { return atomic_load(&g_req_put) != 0; }   // 上一件存入还没被服务端拍取走（存放按钮一件一件排队用，dm_pouch.c） | The previous deposit has not been picked up by the server tick yet (used by the Deposit button to queue items one at a time, dm_pouch.c)
 int dm_vault_ready(void) { return g_loaded; }   // 这类角色有编年史仓库（有共享仓库）且已读入 | This kind of character has a chronicle vault (has a shared stash) and it has been loaded
 void dm_vault_request_withdraw(int kind, int idx) { atomic_store(&g_req_take, 1u << 24 | (uint32_t)(kind & 0xff) << 16 | (uint32_t)(idx & 0xffff)); }
@@ -158,6 +171,37 @@ static int item_key(uint8_t *b, uint64_t it, int *kind, int *idx) {   // 已鉴�
     if (!(*(uint32_t *)(d + 0x18) & 0x10)) return 0;   // 未鉴定的不收 | Unidentified items are not accepted
     if (dm_item_quest(b, it)) return 0;
     *kind = q == 7; *idx = (int)*(uint32_t *)(d + 0x34); return 1;
+}
+// Comparación de tiradas (VorteX Inferno): mismo único / mismo objeto de conjunto, el guardado (se construye un momento desde su
+// flujo de bits, como para su descripción) contra el nuevo. Se comparan las propiedades propias de cada objeto (lista base de atributos
+// en unidad+0x88: +0x30 puntero, +0x38 cuenta, entradas u32 clave (atributo << 16 | parámetro), i32 valor). Más es mejor, salvo requisitos
+// (91 % de requisitos, 92 nivel requerido): menos es mejor. Fuera de la cuenta: cantidad (70), durabilidad actual / máxima (72 / 73) y
+// cargas (204, cambian al usarlas). Etéreo en uno y no en el otro = dudoso siempre. Devuelve 0 si no se pudo comparar.
+// Roll comparison: stored copy (built for a moment from its bits) vs the new one, own stats only; more is better except requirements (91, 92).
+static int stat_list(uint64_t u, const uint64_t **arr, uint64_t *cnt) { uint64_t sl = u ? *(uint64_t *)(u + 0x88) : 0; if (!sl) return 0;
+    *arr = (const uint64_t *)(uintptr_t)*(uint64_t *)(sl + 0x30); *cnt = *(uint64_t *)(sl + 0x38); return *arr != NULL || *cnt == 0; }
+static int roll_skip(int st) { return st == 70 || st == 72 || st == 73 || st == 204; }
+static int roll_lower_better(int st) { return st == 91 || st == 92; }
+static int roll_cmp(uint8_t *b, uint64_t G, uint64_t nu, int k, int *better, int *worse) {
+    *better = *worse = 0;
+    uint64_t old = dm_item_make(b, G, 0, g_v[k].data, g_v[k].len, NULL); if (!old) return 0;
+    const uint64_t *an = NULL, *ao = NULL; uint64_t cn = 0, co = 0; int ok = stat_list(nu, &an, &cn) && stat_list(old, &ao, &co) && cn < 512 && co < 512;
+    if (ok) {
+        uint64_t dn = *(uint64_t *)(nu + 0x10), dd = *(uint64_t *)(old + 0x10);
+        int en = dn && (*(uint32_t *)(dn + 0x18) & 0x400000), eo = dd && (*(uint32_t *)(dd + 0x18) & 0x400000);
+        if (en != eo) { *better = *worse = 1; }
+        else for (int pass = 0; pass < 2; pass++) {   // 0: claves del nuevo; 1: claves que solo tiene el guardado
+            const uint64_t *a = pass ? ao : an, *o = pass ? an : ao; uint64_t ca = pass ? co : cn, cb = pass ? cn : co;
+            for (uint64_t i = 0; i < ca; i++) { uint32_t key = (uint32_t)a[i]; int st = (int)(key >> 16); if (roll_skip(st)) continue;
+                int va = (int32_t)(a[i] >> 32), vb = 0, found = 0; for (uint64_t j = 0; j < cb; j++) if ((uint32_t)o[j] == key) { vb = (int32_t)(o[j] >> 32); found = 1; break; }
+                if (pass && found) continue;   // ya contada en la primera pasada | already counted
+                int vn = pass ? vb : va, vo = pass ? va : vb; if (vn == vo) continue;
+                if ((vn > vo) != roll_lower_better(st)) ++*better; else ++*worse; }
+        }
+    }
+    ((void (*)(uint64_t, uint64_t))(b + 0x65a180))(G, old);
+    if (ok) LOG("编年史仓库：tiradas del nuevo frente al guardado → %d mejores, %d peores", *better, *worse);
+    return ok;
 }
 // 存入一件：摘下 → 通知 → 释放（物品此刻必须在玩家自己的某个物品栏里：背包 / 储藏箱 / 方块，不收身上穿着的）
 // Store one item: detach → notify → free (the item must at this moment be in one of the player's own item grids: inventory / stash / cube; equipped items are not accepted)
@@ -259,11 +303,25 @@ void dm_vault_tick(uint64_t G, uint64_t player, uint8_t *b) {   // 服务端拍�
     int r = 0;
     if (take) r = withdraw(b, G, player, (int)(take >> 16 & 0xff), (int)(take & 0xffff));
     if (put) { uint64_t it = dm_diag_srv_item(put); int kind, idx, swap = it && item_key(b, it, &kind, &idx) && vfind(kind, idx) >= 0;
+        int mode = atomic_load(&g_req_mode); static uint32_t ask_id; static double ask_t;
+        if (swap && !(mode == VPUT_ASK && ask_id == put && now_s() - ask_t < 10)) {   // repetido sin confirmar: comparar | duplicate not confirmed yet: compare
+            int bt = 0, wr = 0, ok = roll_cmp(b, G, it, vfind(kind, idx), &bt, &wr);
+            if (mode == VPUT_AUTO) {
+                if (!(ok && bt > 0 && wr == 0)) { r = ok && bt > 0 ? 3 : 2; LOG("编年史仓库：depositar en bloque — %u repetido %s, se queda en el inventario", put, r == 3 ? "dudoso" : "no mejor"); goto done; }
+            } else {
+                char msg[256]; void dm_game_notice(uint8_t *, const char *); const char *dm_str(uint8_t *, const char *);
+                if (!ok || (!bt && !wr)) snprintf(msg, sizeof msg, "%s", dm_str(b, "dmVaultDupSame"));
+                else snprintf(msg, sizeof msg, dm_str(b, "dmVaultDupCmp"), bt, wr);
+                dm_game_notice(b, msg); ask_id = put; ask_t = now_s(); r = 4;
+                LOG("编年史仓库：guardar a mano — %u repetido (%d mejores, %d peores): aviso y espera confirmación", put, bt, wr); goto done; }
+        }
+        ask_id = 0;
         if (swap) { int w = withdraw(b, G, player, kind, idx); if (w < 0) { r = w; LOG("编年史仓库：存入物品 %u —— 同一格的旧件取不出来（%d），这次不存", put, w); goto done; } }   // 交换：旧件先回背包 | Swap: the old item goes back to the inventory first
         r = deposit(b, G, player, put, g_vname); if (r < 0 && it) { uint64_t d = *(uint64_t *)(it + 0x10); LOG("编年史仓库：不收的那件 类型 %u 品质 %u 标志 %#x 方式 %u", *(uint32_t *)it, d ? *(uint32_t *)d : 0, d ? *(uint32_t *)(d + 0x18) : 0, *(uint32_t *)(it + 0xc)); }
         if (r < 0) atomic_store(&g_full_snd, 1);   // 不收：同取不出，播原版错误音 | Rejected: same as a failed withdraw, play the original game's error sound
         if (r < 0) LOG("编年史仓库：存入物品 %u 不收（%d：不是已鉴定的暗金 / 套装件、是任务物品、不在容器里或写不出位流）", put, r); }
 done:
+    if (put) atomic_store(&g_put_res, (uint64_t)put << 32 | (uint32_t)(r + 1000));
     atomic_fetch_add(&g_vgen, 1);
     int np = g_npend; pthread_mutex_unlock(&g_vmu);
     if (np) { int s = getenv("DM_TEST_VAULT_NOSAVE") ? -9 : dm_request_save(); LOG("编年史仓库：仓库现有 %d 件、待落盘 %d 条，请游戏存盘 → %d", g_nv, np, s); }   // 测试开关 DM_TEST_VAULT_NOSAVE=1：存取后不请存盘（配合杀进程验「存取后、落盘前」掉电） | Test switch DM_TEST_VAULT_NOSAVE=1: do not request a save after a store / withdraw (used with killing the process to verify power loss "after store / withdraw, before flush")

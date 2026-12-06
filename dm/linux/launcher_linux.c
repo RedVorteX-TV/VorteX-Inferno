@@ -69,10 +69,18 @@ static const opt_t k_opt[] = {
       "30 FPS ahorra batería y temperatura y da una imagen más estable.",
       "30 FPS saves battery and heat and gives a steadier picture.",
       2, 0, { "60", "30" }, { "60", "30" }, { "", "30" } },
+    { "fpscounter", "Contador de FPS", "FPS counter",
+      "Muestra los FPS reales en la esquina superior izquierda de la imagen.",
+      "Shows the real FPS in the top-left corner of the picture.",
+      2, 0, { "No", "Sí" }, { "No", "Yes" }, { "0", "1" } },
     { "deadzone", "Zona muerta sticks", "Stick deadzone",
       "Súbela si el personaje se mueve solo; bájala si al stick le cuesta reaccionar.",
       "Raise it if the character moves on its own; lower it if the stick feels slow to react.",
       5, 2, { "5 %", "10 %", "15 %", "20 %", "25 %" }, { "5%", "10%", "15%", "20%", "25%" }, { "5", "10", "", "20", "25" } },
+    { "rumble", "Vibración del mando", "Controller rumble",
+      "La vibración del propio juego (hechizos, golpes, daño recibido), como en consola.",
+      "The game's own rumble (spells, hits, damage taken), as on console.",
+      2, 0, { "Sí", "No" }, { "Yes", "No" }, { "1", "0" } },
     { "glyph", "Iconos de botones", "Button icons",
       "Qué iconos de botones muestra el juego. Automático los elige según el mando.",
       "Which button icons the game shows. Automatic picks them from the controller.",
@@ -99,7 +107,7 @@ static const opt_t k_opt[] = {
       2, 0, { "Sí", "No" }, { "Yes", "No" }, { "1", "0" } },
 };
 enum { NOPT = sizeof k_opt / sizeof k_opt[0] };
-static const char *k_env[NOPT] = { "DM_GAME_LANG", "DM_GAME_RES", "DM_3D_SCALE", "DM_PRESENT_HZ", "DM_PAD_DEADZONE", "DM_PAD_GLYPH", "DM_VOICE", "DM_LINUX_TOUCH", "DM_WINDOWED", NULL, NULL };
+static const char *k_env[NOPT] = { "DM_GAME_LANG", "DM_GAME_RES", "DM_3D_SCALE", "DM_PRESENT_HZ", "DM_FPS_COUNTER", "DM_PAD_DEADZONE", "DM_RUMBLE", "DM_PAD_GLYPH", "DM_VOICE", "DM_LINUX_TOUCH", "DM_WINDOWED", NULL, NULL };
 
 static int g_sel[NOPT], g_es;
 static char g_where[200];   // «Instalado en: …» en la cabecera (solo si se puede mover: hay run.sh) | header "Installed in: …" (only when it can be moved)
@@ -227,7 +235,8 @@ static void text_wrap(SDL_Renderer *r, const char *t, int x, int y, int maxw, in
 // ---- 画面 | drawing ----
 // Dos pestañas: «Juego» (las opciones de siempre) y «Multijugador». R1 / L1 (RB / LB, R / L según los iconos), Tab en el teclado o tocar la pestaña.
 // Two tabs: "Game" (the usual options) and "Multiplayer". R1 / L1 (RB / LB, R / L by the icon set), Tab on a keyboard or tapping the tab.
-enum { LW = 1280, LH = 720, ROW_Y = 168, ROW_H = 34, TAB_Y = 118, TAB_H = 40, PLAY_Y = ROW_Y + NOPT * ROW_H + 24,
+// Con 13 opciones (contador de FPS y vibración) las filas van a 31 px y los botones a 48 para que quepan la ayuda y la leyenda | 13 options: tighter rows
+enum { LW = 1280, LH = 720, ROW_Y = 168, ROW_H = 31, TAB_Y = 118, TAB_H = 40, PLAY_H = 48, PLAY_Y = ROW_Y + NOPT * ROW_H + 14,
 #ifdef VX_ONLINE
        GAME_SLOTS = 6 };   // una fila menos de partidas para «Código de partida» | one game row less for "Game code"
 #else
@@ -1272,11 +1281,11 @@ static void draw_main(SDL_Renderer *r, const rowref_t *rows, int nr, int cur, SD
     { int nvis = 0, first = -1, last = -1; for (int i = 0; i < nr; i++) if (rows[i].kind == RK_GAME) { nvis++; if (rows[i].y >= 0) { if (first < 0) first = i; last = i; } }   // flechas si la lista sigue | scroll marks
       if (nvis > GAME_SLOTS) { if (first >= 0 && rows[first - 1].kind != RK_GAME) {} else if (first >= 0) text(r, "^", LW - 40, rows[first].y, 2, gold);
           if (last >= 0 && rows[last + 1].kind == RK_GAME) text(r, "v", LW - 40, rows[last].y + 8, 2, gold); } }
-    int by = PLAY_Y, bw = 300, bh = 56; const char *lp = g_es ? "JUGAR" : "PLAY", *lq = g_es ? "SALIR" : "QUIT";
+    int by = PLAY_Y, bw = 300, bh = PLAY_H; const char *lp = g_es ? "JUGAR" : "PLAY", *lq = g_es ? "SALIR" : "QUIT";
     SDL_Rect bp = {LW / 2 - bw - 20, by, bw, bh}, bq = {LW / 2 + 20, by, bw, bh};
     SDL_SetRenderDrawColor(r, cr->kind == RK_PLAY ? 150 : 80, cr->kind == RK_PLAY ? 40 : 24, 24, 255); SDL_RenderFillRect(r, &bp);
     SDL_SetRenderDrawColor(r, cr->kind == RK_QUIT ? 90 : 45, cr->kind == RK_QUIT ? 80 : 40, cr->kind == RK_QUIT ? 72 : 36, 255); SDL_RenderFillRect(r, &bq);
-    text(r, lp, bp.x + (bw - text_w(lp, 4)) / 2, by + 12, 4, white); text(r, lq, bq.x + (bw - text_w(lq, 4)) / 2, by + 12, 4, white);
+    text(r, lp, bp.x + (bw - text_w(lp, 4)) / 2, by + (bh - 32) / 2, 4, white); text(r, lq, bq.x + (bw - text_w(lq, 4)) / 2, by + (bh - 32) / 2, 4, white);
     // ayuda de la fila elegida | hint for the selected row
     char h[400] = ""; SDL_Color hc = grey;
     if (g_flash[0] && SDL_GetTicks() - g_flash_t < 5000) { snprintf(h, sizeof h, "%s", g_flash); hc = C_RED; }
@@ -1315,7 +1324,7 @@ static void draw_main(SDL_Renderer *r, const rowref_t *rows, int nr, int cur, SD
     case RK_PLAY: if (g_tab == 0 && g_mp_mode) { snprintf(h, sizeof h, g_es ? "Multijugador: %s. Cámbialo en la pestaña Multijugador." : "Multiplayer: %s. Change it in the Multiplayer tab.",
                                              g_mp_mode == 1 ? (g_es ? "crear partida" : "host a game") : (g_es ? "unirse a una partida" : "join a game")); } break;
     }
-    if (h[0]) text_wrap(r, h, 64, by + bh + 22, LW - 128, 2, hc);
+    if (h[0]) text_wrap(r, h, 64, by + bh + 12, LW - 128, 2, hc);
     const char *help = cr->kind == RK_NAME || cr->kind == RK_PASS || cr->kind == RK_SEARCH ? (g_es ? "Arriba/abajo elegir  A escribir  Start jugar  B salir" : "Up/down select  A type  Start play  B quit")
                      : cr->kind == RK_GAME || cr->kind == RK_MANUAL || cr->kind == RK_CODE ? (g_es ? "Arriba/abajo elegir  A unirse  B salir" : "Up/down select  A join  B quit")
                      : (g_es ? "Arriba/abajo elegir  Izq/der cambiar  A aceptar  Start jugar  B salir" : "Up/down select  Left/right change  A confirm  Start play  B quit");
@@ -1324,7 +1333,7 @@ static void draw_main(SDL_Renderer *r, const rowref_t *rows, int nr, int cur, SD
 static int hit_main(const rowref_t *rows, int nr, int x, int y) {   // fila tocada (-1 ninguna; -2 / -3 pestaña 0 / 1) | tapped row
     for (int t = 0; t < 2; t++) if (x >= k_tab[t].x && x < k_tab[t].x + k_tab[t].w && y >= k_tab[t].y && y < k_tab[t].y + k_tab[t].h) return -2 - t;
     for (int i = 0; i < nr; i++) { if (rows[i].kind >= RK_PLAY || rows[i].y < 0 || rows[i].kind == RK_EMPTY) continue; if (y >= rows[i].y - 8 && y < rows[i].y - 8 + ROW_H) return i; }
-    if (y >= PLAY_Y && y < PLAY_Y + 56) { if (x >= LW / 2 - 320 && x < LW / 2 - 20) return nr - 2; if (x >= LW / 2 + 20 && x < LW / 2 + 320) return nr - 1; }
+    if (y >= PLAY_Y && y < PLAY_Y + PLAY_H) { if (x >= LW / 2 - 320 && x < LW / 2 - 20) return nr - 2; if (x >= LW / 2 + 20 && x < LW / 2 + 320) return nr - 1; }
     return -1;
 }
 static void search_preview(SDL_Renderer *r, const char *cur, int y) {   // mientras se escribe la búsqueda: cuántas partidas encajan | live match count
