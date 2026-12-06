@@ -16,7 +16,7 @@
 // Project name as the player sees it (windows, launcher, Android app). It uses no Blizzard trademark.
 #define DM_VORTEX_NAME "VorteX Inferno"
 
-#define DM_VORTEX_VERSION "1.2.1"   // máx. 31 caracteres (va en el saludo, campo port[32])
+#define DM_VORTEX_VERSION "1.2.2"   // máx. 31 caracteres (va en el saludo, campo port[32])
 
 // Versión del protocolo del puente (formato de los mensajes 0xff 'H'/'W'/'J'/'A'/'X'/'S' y del anuncio UDP).
 // Bridge protocol version (format of the 0xff messages and of the UDP announce). 2 = el saludo exige DM_VORTEX_VERSION.
