@@ -34,7 +34,7 @@ Español: [README.es.md](README.es.md) · Project YouTube channel: [RedVorteX-TV
 | **Transmog with dyes** | An *Appearance* tab at Charsi: change how an equipped item looks and dye it with a gem. Unlocked in each difficulty with the Horadric Malus quest. |
 | **Unsocketing** | Ral + Town Portal scroll in the cube with the item empties its sockets without destroying what was in them. |
 | **Item comparison** | The tooltip shows how your stats change (FCR, FHR, IAS, resistances, life, mana, skills, requirements…) if you equip that item. On a controller, **X** in the inventory locks the comparison. |
-| **Android with its own launcher** | The same two tabs and options as on Linux, including the whole multiplayer. Prepares the game on the phone itself from your files (no PC), with a button to turn the screens off while it works and a sound when it is done. In the system language (English, Spanish, Portuguese, French, German, Italian, Russian, Polish, Korean, Japanese, Chinese). Controller rumble and FPS counter, choice of **graphics driver** on Adreno GPUs (for example Mesa Turnip), diagnostics sharing and bug reports on GitHub, and new-version notice. |
+| **Android with its own launcher** | The same two tabs and options as on Linux, including the whole multiplayer. Prepares the game on the phone itself from your files (no PC), with a button to turn the screens off while it works and a sound when it is done. In the system language (English, Spanish, Portuguese, French, German, Italian, Russian, Polish, Korean, Japanese, Chinese). Controller rumble and FPS counter, choice of **graphics driver** on Adreno GPUs (for example Mesa Turnip) and **bundled Mesa PanVK** for Mali GPUs, diagnostics sharing and bug reports on GitHub, and new-version notice. |
 
 Transmog, unsocketing and item comparison come from [Rakanishu](#credits) (N1v0k, MIT). They are adapted to 1.0.35, without the combat simulator or the gear advice, and their texts follow the language picked in the launcher.
 
@@ -61,7 +61,7 @@ The same launcher on Linux and Android (on Android with the system's own control
 | | Status | Requirements |
 |---|---|---|
 | **Linux ARM64** (ArmadaOS and other glibc distros) | Main target; tested on the AYN Odin 3 | Vulkan GPU (Mesa / Turnip), ~20 GB free to install (~9 GB once installed) |
-| **Android ARM64** | Experimental; tested on the AYN Thor | Android 12 or newer, Vulkan 1.1, ~10 GB free. On Adreno GPUs you can optionally use your own Vulkan driver |
+| **Android ARM64** | Experimental; tested on the AYN Thor | Android 12 or newer, Vulkan 1.1, ~10 GB free. On Adreno GPUs you can optionally use your own Vulkan driver; Mali GPUs get Mesa PanVK bundled |
 | **Game** | Required | Switch release **1.0.35** (`v2293760`, game 3.4.95035) + base game + **Reign of the Warlock** DLC |
 
 - **1.0.34** only works with the previous Linux port release, which stays as it is and **is no longer maintained**. Everything new targets 1.0.35.
@@ -100,14 +100,15 @@ The APK prepares the game by itself on the phone, like "Prepare the game" on Lin
 - If it stops (out of space, cancelled…), retrying continues where it stopped.
 - **Advanced alternative:** you can still make the pack on Linux with `bash ~/vortex-inferno-build/src/dm/linux/tools/android_pack.sh` (or on a PC with `dm/tools/vortex_android.py`), copy the `VorteX Inferno` folder into `Download/` and use "play anyway" in the launcher.
 
-### Graphics driver (Adreno GPUs only)
+### Graphics driver (Adreno and Mali GPUs, Android only)
 
 In the **Game** tab, **"Graphics driver (Vulkan)"** chooses which Vulkan driver the game uses:
 
-- **System (recommended):** the one your console or phone comes with.
-- **Your own driver:** "Add driver (.zip)" installs an AdrenoTools driver package (for example **Mesa Turnip**), the same `.zip` files emulators such as Eden use. They are kept inside the app and can be removed with "Remove".
+- **System:** the one your console or phone comes with. The recommended one on Adreno GPUs.
+- **Bundled Mesa PanVK (Mali GPUs):** the app ships Mesa's open driver for Mali ([panvk-kbase-android](https://github.com/zenithblue-oss/panvk-kbase-android), version 26.3.1) and uses it by default until you pick another. It is experimental. If the game closes while starting twice in a row with it, the launcher goes back to the system driver by itself and tells you.
+- **Your own driver:** "Add driver (.zip)" installs an AdrenoTools driver package (for example **Mesa Turnip**), the same `.zip` files emulators such as Eden use. They are kept inside the app and can be removed with "Remove". On Mali it lets you use a newer PanVK than the bundled one (the "adrenotools" package of each panvk-kbase-android release) without waiting for an app update.
 
-If the game does not start or looks wrong with a driver, go back to "System". If the driver cannot be loaded, the game falls back to the system one by itself and notes it in the log. The option only appears on devices with an Adreno GPU (Snapdragon).
+If the game does not start or looks wrong with a driver, go back to "System". If the driver cannot be loaded, the game falls back to the system one by itself and notes it in the log. The option only appears on devices with an Adreno (Snapdragon) or Mali (MediaTek, Exynos, Tensor, Unisoc…) GPU. Linux does not need it: ArmadaOS uses Mesa directly.
 
 ### Problems and bug reports
 
@@ -139,7 +140,7 @@ Some tools shared by Linux and Android (the overlay generator, the touch control
 
 - **The original mobile port by [jhaizhou-ops](https://github.com/jhaizhou-ops)** and its contributors (MIT): the compatibility layer, the host, the controls, the game modes and almost everything that makes this project work. Among them, **@yyan160** (the Android port), **@biglawine** (the NVN→Vulkan engine) and **@vickwv**.
 - **Rakanishu** by **N1v0k** (MIT): transmog with dyes, unsocketing, item comparison and the on-phone game builder for Android (reader of `.nsp` files, Python runtime and step runner).
-- Third-party software bundled or used: Ryujinx (shader translator, MIT), deko3d (zlib), nvn.h (MIT), libdeflate (MIT), bcdec (MIT/Unlicense), FLIP (BSD-3), volk (MIT) and libadrenotools (BSD-2) for the Android graphics driver choice, font8x8 (public domain) for the Linux launcher, Capstone, Unicorn, hactool and the rest listed in [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
+- Third-party software bundled or used: Ryujinx (shader translator, MIT), deko3d (zlib), nvn.h (MIT), libdeflate (MIT), bcdec (MIT/Unlicense), FLIP (BSD-3), volk (MIT) and libadrenotools (BSD-2) for the Android graphics driver choice, Mesa PanVK from [panvk-kbase-android](https://github.com/zenithblue-oss/panvk-kbase-android) (MIT; downloaded when the APK is built, with its licence notice inside) as the bundled driver for Mali GPUs, font8x8 (public domain) for the Linux launcher, Capstone, Unicorn, hactool and the rest listed in [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
 - The icon is based on the original project's, with its text set in the Cinzel typeface (SIL Open Font License).
 - Linux port, 1.0.35 migration, multiplayer, Android launcher and graphics driver choice: **RedVorteX-TV** ([YouTube channel](https://youtube.com/@redvortex-tv)).
 

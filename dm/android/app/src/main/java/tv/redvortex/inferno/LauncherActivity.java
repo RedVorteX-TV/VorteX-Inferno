@@ -164,6 +164,34 @@ public class LauncherActivity extends Activity {
         prefs = getSharedPreferences("launcher", MODE_PRIVATE);
         setContentView(build());
         immersive();
+        checkDriverProbe();
+        // Driver PanVK integrado (GPU Mali): se copia del APK en segundo plano y se rellena el selector al terminar
+        // Bundled PanVK driver (Mali GPUs): copied out of the APK in the background; the picker is refilled when done
+        if (VkDrivers.mali()) new Thread(() -> { if (VkDrivers.ensureBuiltin(this)) ui.post(() -> { if (!isFinishing() && drvSpin != null) fillDrivers(driverPref()); }); }, "vxi-panvk").start();
+    }
+
+    // Driver elegido: lo guardado; sin nada guardado, el integrado en las Mali (si ya está copiado) y si no el del sistema
+    // Chosen driver: the saved one; with nothing saved, the bundled one on Mali (once copied), otherwise the system's
+    private String driverPref() {
+        if (prefs.contains("vk_driver")) return prefs.getString("vk_driver", "");
+        return VkDrivers.mali() && VkDrivers.find(this, VkDrivers.BUILTIN) != null ? VkDrivers.BUILTIN : "";
+    }
+
+    // Red de seguridad del driver integrado: play() marca drv_pending y DmActivity lo quita cuando el juego lleva un rato en marcha o se cierra
+    // bien. Si al volver al launcher sigue marcado, el juego se cerró al arrancar; a la segunda seguida se vuelve al driver del sistema.
+    // Safety net for the bundled driver: play() sets drv_pending and DmActivity clears it once the game has run for a while or closes cleanly.
+    // Still set when the launcher comes back = the game died while starting; after two in a row, back to the system driver.
+    private void checkDriverProbe() {
+        if (!prefs.getBoolean("drv_pending", false)) return;
+        int fails = prefs.getInt("drv_fails", 0) + 1;
+        SharedPreferences.Editor ed = prefs.edit().remove("drv_pending");
+        if (fails < 2) { ed.putInt("drv_fails", fails).commit(); return; }
+        ed.putInt("drv_fails", 0).putString("vk_driver", "").commit();
+        if (drvSpin != null) fillDrivers("");
+        new android.app.AlertDialog.Builder(this).setTitle(t("Driver gráfico", "Graphics driver"))
+                .setMessage(t("Con el driver PanVK integrado el juego se ha cerrado al arrancar dos veces seguidas, así que he vuelto al driver del sistema. Puedes volver a elegirlo en «Driver gráfico (Vulkan)».",
+                              "With the bundled PanVK driver the game closed while starting twice in a row, so the system driver is back. You can pick it again under \"Graphics driver (Vulkan)\"."))
+                .setPositiveButton("OK", null).show();
     }
 
     private String t(String spanish, String english) { return Lang.t(spanish, english); }
@@ -354,7 +382,7 @@ public class LauncherActivity extends Activity {
                 @Override public void onNothingSelected(AdapterView<?> pa) { } });
         }
 
-        // Driver gráfico (Vulkan), solo con GPU Adreno | graphics driver, Adreno GPUs only
+        // Driver gráfico (Vulkan), con GPU Adreno o Mali | graphics driver, Adreno or Mali GPUs
         if (VkDrivers.supported()) {
             drvPanel = panel(); gameTab.addView(drvPanel, gap(dp(12)));
             drvPanel.addView(label(t("Driver gráfico (Vulkan)", "Graphics driver (Vulkan)"), 18, TEXT, true));
@@ -383,9 +411,12 @@ public class LauncherActivity extends Activity {
             LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-2, -2); dl.leftMargin = dp(8);
             dr.addView(drvDel, dl);
             drvPanel.addView(dr, gap(dp(8)));
-            drvPanel.addView(label(t("Paquetes de AdrenoTools (por ejemplo Mesa Turnip), los mismos que usan los emuladores. Solo GPU Adreno. Si el juego no arranca o se ve mal, vuelve a «Del sistema».",
-                                     "AdrenoTools packages (for example Mesa Turnip), the same ones emulators use. Adreno GPUs only. If the game does not start or looks wrong, go back to \"System\"."), 12, DIM, false), gap(dp(6)));
-            fillDrivers(prefs.getString("vk_driver", ""));
+            drvPanel.addView(label(VkDrivers.mali()
+                    ? t("En GPU Mali la app trae Mesa PanVK y lo usa por defecto. Puedes añadir una versión más nueva en formato AdrenoTools (por ejemplo de panvk-kbase-android). Si el juego no arranca o se ve mal, vuelve a «Del sistema».",
+                        "On Mali GPUs the app ships Mesa PanVK and uses it by default. You can add a newer version in AdrenoTools format (for example from panvk-kbase-android). If the game does not start or looks wrong, go back to \"System\".")
+                    : t("Paquetes de AdrenoTools (por ejemplo Mesa Turnip), los mismos que usan los emuladores. Si el juego no arranca o se ve mal, vuelve a «Del sistema».",
+                        "AdrenoTools packages (for example Mesa Turnip), the same ones emulators use. If the game does not start or looks wrong, go back to \"System\"."), 12, DIM, false), gap(dp(6)));
+            fillDrivers(driverPref());
         }
 
         // Multijugador | Multiplayer
@@ -845,9 +876,13 @@ public class LauncherActivity extends Activity {
     private void fillDrivers(String keep) {
         if (drvSpin == null) return;
         drvList = VkDrivers.list(this);
-        String[] items = new String[drvList.size() + 1]; items[0] = t("Del sistema (recomendado)", "System (recommended)");
+        String[] items = new String[drvList.size() + 1]; items[0] = VkDrivers.mali() ? t("Del sistema", "System") : t("Del sistema (recomendado)", "System (recommended)");
         int sel = 0;
-        for (int k = 0; k < drvList.size(); k++) { items[k + 1] = drvList.get(k).title(); if (drvList.get(k).dir.equals(keep)) sel = k + 1; }
+        for (int k = 0; k < drvList.size(); k++) {
+            VkDrivers.Driver d = drvList.get(k);
+            items[k + 1] = VkDrivers.isBuiltin(d) ? Lang.tf("%s (integrado, recomendado)", "%s (bundled, recommended)", d.title()) : d.title();
+            if (d.dir.equals(keep)) sel = k + 1;
+        }
         Spinner fresh = spinner(items, 17);
         ArrayAdapter<?> a = (ArrayAdapter<?>) fresh.getAdapter(); drvSpin.setAdapter(a); drvSpin.setSelection(sel);
         updateDriverInfo();
@@ -858,8 +893,10 @@ public class LauncherActivity extends Activity {
     }
     private void updateDriverInfo() {
         VkDrivers.Driver d = selectedDriver();
-        if (drvDel != null) { drvDel.setEnabled(d != null); drvDel.setAlpha(d != null ? 1f : 0.5f); }
+        boolean del = d != null && !VkDrivers.isBuiltin(d);   // el integrado no se quita | the bundled one cannot be removed
+        if (drvDel != null) { drvDel.setEnabled(del); drvDel.setAlpha(del ? 1f : 0.5f); }
         if (drvInfo != null) drvInfo.setText(d == null ? t("El que trae tu consola o móvil.", "The one your console or phone comes with.")
+                : VkDrivers.isBuiltin(d) ? t("Driver libre de Mesa para GPU Mali, incluido en la app. Es experimental.", "Mesa's open driver for Mali GPUs, included in the app. It is experimental.")
                 : (d.description.isEmpty() ? d.lib : d.description));
     }
     @Override protected void onActivityResult(int req, int res, Intent data) {
@@ -900,7 +937,14 @@ public class LauncherActivity extends Activity {
             else if (!val.isEmpty() && o.key.equals("res")) env.add("DM_GAME_RES=" + resolution(Integer.parseInt(val)));
             else if (!val.isEmpty() && o.env != null) env.add(o.env + "=" + val);
         }
-        if (drvSpin != null) { VkDrivers.Driver d = selectedDriver(); ed.putString("vk_driver", d == null ? "" : d.dir); env.addAll(VkDrivers.env(this, d == null ? "" : d.dir)); }
+        if (drvSpin != null) {
+            VkDrivers.Driver d = selectedDriver(); String dir = d == null ? "" : d.dir;
+            // Solo se guarda si el usuario lo ha cambiado: así, sin elegir nada, una Mali pasa al integrado en cuanto esté copiado
+            // Saved only once the user changed it: with nothing chosen, a Mali switches to the bundled one as soon as it is copied
+            if (prefs.contains("vk_driver") || !dir.equals(driverPref())) ed.putString("vk_driver", dir);
+            env.addAll(VkDrivers.env(this, dir));
+            if (VkDrivers.isBuiltin(d)) prefs.edit().putBoolean("drv_pending", true).commit();
+        }
         ed.apply();
         if (netEnv != null) env.addAll(netEnv);
         stopListening();

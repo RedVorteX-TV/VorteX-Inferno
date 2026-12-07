@@ -34,7 +34,7 @@ English: [README.md](README.md) · Canal de YouTube del proyecto: [RedVorteX-TV]
 | **Transfiguración con tintes** | Pestaña *Apariencia* en Charsi: cambia el aspecto de un objeto equipado y lo tiñe con una gema. Se desbloquea en cada dificultad con la misión del Martillo Horádrico. |
 | **Desengarzar** | Ral + pergamino de portal en el cubo, junto al objeto, vacía sus engarces sin destruir lo que tenían. |
 | **Comparación de objetos** | El tooltip muestra cómo cambian tus estadísticas (FCR, FHR, IAS, resistencias, vida, maná, habilidades, requisitos…) si te pones ese objeto. Con mando, **X** en el inventario fija la comparación. |
-| **Android con launcher propio** | Las mismas dos pestañas y opciones que en Linux, con todo el multijugador. Prepara el juego en el propio teléfono a partir de tus archivos (sin PC), con un botón para apagar las pantallas mientras trabaja y un sonido al terminar. En el idioma del sistema (español, inglés, portugués, francés, alemán, italiano, ruso, polaco, coreano, japonés y chino). Vibración del mando y contador de FPS, elección del **driver gráfico** en GPU Adreno (por ejemplo Mesa Turnip), compartir el diagnóstico e informar de fallos en GitHub, y aviso de versiones nuevas. |
+| **Android con launcher propio** | Las mismas dos pestañas y opciones que en Linux, con todo el multijugador. Prepara el juego en el propio teléfono a partir de tus archivos (sin PC), con un botón para apagar las pantallas mientras trabaja y un sonido al terminar. En el idioma del sistema (español, inglés, portugués, francés, alemán, italiano, ruso, polaco, coreano, japonés y chino). Vibración del mando y contador de FPS, elección del **driver gráfico** en GPU Adreno (por ejemplo Mesa Turnip) y **Mesa PanVK integrado** para GPU Mali, compartir el diagnóstico e informar de fallos en GitHub, y aviso de versiones nuevas. |
 
 La transfiguración, el desengarzado y la comparación vienen de [Rakanishu](#créditos) (N1v0k, MIT), adaptados a la 1.0.35, sin el simulador de combate ni la recomendación de equipo, y con sus textos en el idioma elegido en el launcher.
 
@@ -61,7 +61,7 @@ El mismo launcher en Linux y en Android (en Android, con los controles del propi
 | | Estado | Requisitos |
 |---|---|---|
 | **Linux ARM64** (ArmadaOS y otras distros con glibc) | Principal; probado en AYN Odin 3 | GPU con Vulkan (Mesa / Turnip), ~20 GB libres para instalar (quedan ~9 GB) |
-| **Android ARM64** | Experimental; probado en AYN Thor | Android 12 o superior, Vulkan 1.1, ~10 GB libres. En GPU Adreno puedes usar, si quieres, tu propio driver de Vulkan |
+| **Android ARM64** | Experimental; probado en AYN Thor | Android 12 o superior, Vulkan 1.1, ~10 GB libres. En GPU Adreno puedes usar, si quieres, tu propio driver de Vulkan; en GPU Mali va incluido Mesa PanVK |
 | **Juego** | Obligatorio | Versión de Switch **1.0.35** (`v2293760`, juego 3.4.95035) + juego base + DLC **Reign of the Warlock** |
 
 - La **1.0.34** solo funciona con la versión anterior del port para Linux, que se queda como está y **ya no recibe mantenimiento**. Todo lo nuevo es para la 1.0.35.
@@ -100,14 +100,15 @@ El APK prepara el juego él solo en el teléfono, igual que «Preparar el juego�
 - Si se corta (falta de espacio, cancelas…), al reintentar sigue donde se quedó.
 - **Alternativa avanzada:** también puedes hacer el paquete en Linux con `bash ~/vortex-inferno-build/src/dm/linux/tools/android_pack.sh` (o en un PC con `dm/tools/vortex_android.py`), copiar la carpeta `VorteX Inferno` a `Download/` y usar «Jugar igualmente» en el launcher.
 
-### Driver gráfico (solo GPU Adreno)
+### Driver gráfico (GPU Adreno y Mali, solo Android)
 
 En la pestaña **Juego**, **«Driver gráfico (Vulkan)»** elige qué driver de Vulkan usa el juego:
 
-- **Del sistema (recomendado):** el que trae tu consola o móvil.
-- **Un driver propio:** «Añadir driver (.zip)» instala un paquete de driver de AdrenoTools (por ejemplo **Mesa Turnip**), los mismos `.zip` que usan emuladores como Eden. Se guardan dentro de la app y se quitan con «Quitar».
+- **Del sistema:** el que trae tu consola o móvil. Es el recomendado en GPU Adreno.
+- **Mesa PanVK integrado (GPU Mali):** la app trae el driver libre de Mesa para Mali ([panvk-kbase-android](https://github.com/zenithblue-oss/panvk-kbase-android), versión 26.3.1) y lo usa por defecto mientras no elijas otro. Es experimental. Si con él el juego se cierra al arrancar dos veces seguidas, el launcher vuelve solo al del sistema y te avisa.
+- **Un driver propio:** «Añadir driver (.zip)» instala un paquete de driver de AdrenoTools (por ejemplo **Mesa Turnip**), los mismos `.zip` que usan emuladores como Eden. Se guardan dentro de la app y se quitan con «Quitar». En una Mali sirve para poner una versión de PanVK más nueva que la integrada (el paquete «adrenotools» de cada versión de panvk-kbase-android) sin esperar a que se actualice la app.
 
-Si con un driver el juego no arranca o se ve mal, vuelve a «Del sistema». Si el driver no se puede cargar, el juego vuelve solo al del sistema y lo apunta en el registro. La opción solo aparece en aparatos con GPU Adreno (Snapdragon).
+Si con un driver el juego no arranca o se ve mal, vuelve a «Del sistema». Si el driver no se puede cargar, el juego vuelve solo al del sistema y lo apunta en el registro. La opción solo aparece en aparatos con GPU Adreno (Snapdragon) o Mali (MediaTek, Exynos, Tensor, Unisoc…). En Linux no hace falta: ArmadaOS usa Mesa directamente.
 
 ### Problemas e informes de fallos
 
@@ -139,7 +140,7 @@ Algunas herramientas compartidas por Linux y Android (generador del overlay, con
 
 - **El port para móviles original de [jhaizhou-ops](https://github.com/jhaizhou-ops)** y sus colaboradores (MIT): la capa de compatibilidad, el host, los controles, los modos de juego y casi todo lo que hace funcionar este proyecto. Entre ellos, **@yyan160** (port de Android), **@biglawine** (motor NVN→Vulkan) y **@vickwv**.
 - **Rakanishu** de **N1v0k** (MIT): transfiguración con tintes, desengarzado, comparación de objetos y el constructor del juego en el teléfono para Android (lector de `.nsp`, Python para Android y ejecutor de pasos).
-- Software de terceros incluido o usado: Ryujinx (traductor de shaders, MIT), deko3d (zlib), nvn.h (MIT), libdeflate (MIT), bcdec (MIT/Unlicense), FLIP (BSD-3), volk (MIT) y libadrenotools (BSD-2) para elegir el driver gráfico en Android, font8x8 (dominio público) para el launcher de Linux, Capstone, Unicorn, hactool y el resto que se lista en [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
+- Software de terceros incluido o usado: Ryujinx (traductor de shaders, MIT), deko3d (zlib), nvn.h (MIT), libdeflate (MIT), bcdec (MIT/Unlicense), FLIP (BSD-3), volk (MIT) y libadrenotools (BSD-2) para elegir el driver gráfico en Android, Mesa PanVK de [panvk-kbase-android](https://github.com/zenithblue-oss/panvk-kbase-android) (MIT; se descarga al compilar el APK, con su aviso de licencia dentro) como driver integrado para GPU Mali, font8x8 (dominio público) para el launcher de Linux, Capstone, Unicorn, hactool y el resto que se lista en [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
 - El icono parte del del proyecto original, con el texto en la tipografía Cinzel (SIL Open Font License).
 - Port de Linux, migración a la 1.0.35, multijugador, launcher de Android y elección del driver gráfico: **RedVorteX-TV** ([canal de YouTube](https://youtube.com/@redvortex-tv)).
 

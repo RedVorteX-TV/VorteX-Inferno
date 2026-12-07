@@ -25,6 +25,14 @@ def packPython = tasks.register('packPython', Exec) {
     commandLine(project.findProperty('dmPython') ?: 'python3', '../python/pack_assets.py', '../../..', pyRuntime ?: '', pyAssets.get().dir('py').asFile)
 }
 
+// Driver PanVK integrado para GPU Mali: se baja fijado y comprobado al compilar (tools/fetch_panvk.py), no está en el repositorio
+// Bundled PanVK driver for Mali GPUs: downloaded pinned and checked at build time (tools/fetch_panvk.py), not in the repository
+def panvkAssets = layout.buildDirectory.dir('generated/panvkAssets')
+def fetchPanvk = tasks.register('fetchPanvk', Exec) {
+    outputs.dir(panvkAssets)
+    commandLine(project.findProperty('dmPython') ?: 'python3', '../tools/fetch_panvk.py', panvkAssets.get().asFile)
+}
+
 // 启动文案取自统一中英表，生成目录只在 build 下，不入库。
 // Startup text comes from the shared table; generated resources stay under build.
 def startupStrings = layout.buildDirectory.dir('generated/androidStrings')
@@ -64,7 +72,7 @@ android {
         // 跟发布版本走：versionName = 发布版本号，versionCode = 主 × 10000 + 次 × 100 + 修订（2.0.0 → 20000），只增不减，旧版才能被覆盖升级
         // Follows the release: versionName = release version, versionCode = major × 10000 + minor × 100 + patch (2.0.0 → 20000), only ever increasing so older installs upgrade in place
         // VorteX Inferno: versionName = DM_VORTEX_VERSION (la misma que Linux); versionCode por encima de los APK de prueba anteriores
-        versionCode 20422
+        versionCode 20423
         versionName vortexVer
         ndk { abiFilters 'arm64-v8a' }
         if (!prebuilt) externalNativeBuild { cmake {
@@ -75,7 +83,7 @@ android {
     }
     if (!prebuilt) externalNativeBuild { cmake { path '../CMakeLists.txt'; version '3.31.6' } }
     if (prebuilt) sourceSets { main { jniLibs.srcDirs = [prebuilt] } }
-    sourceSets { main { res.srcDir(startupStrings.get().asFile); res.srcDir(launcherIcon.get().asFile) } }
+    sourceSets { main { res.srcDir(startupStrings.get().asFile); res.srcDir(launcherIcon.get().asFile); assets.srcDir(panvkAssets.get().asFile) } }
     if (pyRuntime) sourceSets { main { jniLibs.srcDir(new File(pyRuntime.toString(), 'jni')); assets.srcDir(pyAssets.get().asFile) } }
     if (shaderXlate) sourceSets { main { jniLibs.srcDir(new File(shaderXlate.toString(), 'jni')) } }
     // El lanzador de Python es un ejecutable con nombre de biblioteca: tiene que quedar extraído en la carpeta de bibliotecas
@@ -93,4 +101,4 @@ android {
     buildTypes { release { minifyEnabled false; if (releaseKey) signingConfig signingConfigs.release } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
-tasks.named('preBuild').configure { dependsOn(generateStartupStrings, generateLauncherIcon); if (pyRuntime) dependsOn(packPython) }
+tasks.named('preBuild').configure { dependsOn(generateStartupStrings, generateLauncherIcon, fetchPanvk); if (pyRuntime) dependsOn(packPython) }

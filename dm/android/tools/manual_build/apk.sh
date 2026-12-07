@@ -12,6 +12,7 @@ VVER=$(sed -n 's/^#define DM_VORTEX_VERSION "\([^"]*\)".*/\1/p' $SRC/dm/host/dm_
 [ -n "$VVER" ] && [ -n "$VPROTO" ] || { echo "no DM_VORTEX_VERSION"; exit 1; }
 PYRT=$KIT/pyrt; XL=$KIT/xlate
 rm -rf $W && mkdir -p $W/assets && python3 $SRC/dm/android/python/pack_assets.py $SRC $PYRT $W/assets/py && mkdir -p $W/assets/licenses && cp -r $PYRT/licenses/* $XL/licenses/* $W/assets/licenses/ && cp $SRC/LICENSE $W/assets/licenses/VorteX-Inferno-LICENSE.txt && mkdir -p $W/res-gen/mipmap-nodpi $W/compiled $W/gen $W/classes $W/dex $W/stage/lib/arm64-v8a
+python3 $SRC/dm/android/tools/fetch_panvk.py $W/assets $KIT/cache
 python3 $SRC/dm/android/tools/gen_strings.py --output $W/res-gen
 cp $SRC/dm/branding/vortex-inferno-1024.png $W/res-gen/mipmap-nodpi/ic_launcher.png
 # Manifiesto como lo deja Gradle: paquete = namespace (para R), ${applicationId}, versiones, sdk

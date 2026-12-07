@@ -110,6 +110,9 @@ public class DmActivity extends Activity implements SurfaceHolder.Callback, Disp
             finish(); return;
         }
         current = new WeakReference<>(this);
+        // El juego ha arrancado bien: quita la marca de prueba del driver integrado (LauncherActivity.checkDriverProbe)
+        // The game started fine: clear the bundled driver's probe mark (LauncherActivity.checkDriverProbe)
+        new android.os.Handler(getMainLooper()).postDelayed(this::driverOk, 45000);
         displays = getSystemService(DisplayManager.class);
         if (displays != null) displays.registerDisplayListener(this, null);
         camSensor = new CamSensor(this);
@@ -685,7 +688,11 @@ public class DmActivity extends Activity implements SurfaceHolder.Callback, Disp
     @Override protected void onPause() { resumed = false; if (camSensor != null) camSensor.stop(); if (camButtons != null) camButtons.stop(); if (camThreats != null) camThreats.stop(); if (inputDialog != null) inputDialog.dismiss(); releaseTouches(); PadInput.reset(); if (touchOverlay != null) touchOverlay.setInputEnabled(false); if (started) nativeFocus(0); super.onPause(); }
     @Override protected void onStart() { super.onStart(); if (started) nativeFocus(2); }
     @Override protected void onStop() { if (started) nativeFocus(1); tv.redvortex.inferno.widget.HeroWidgetProvider.requestUpdate(this); super.onStop(); }
-    @Override protected void onDestroy() { if (displays != null) displays.unregisterDisplayListener(this); if (inputDialog != null) inputDialog.dismiss(); if (current.get() == this) current.clear(); super.onDestroy(); }
+    private void driverOk() {
+        android.content.SharedPreferences p = getSharedPreferences("launcher", MODE_PRIVATE);
+        if (p.getBoolean("drv_pending", false) || p.getInt("drv_fails", 0) != 0) p.edit().remove("drv_pending").putInt("drv_fails", 0).commit();
+    }
+    @Override protected void onDestroy() { if (isFinishing()) driverOk(); if (displays != null) displays.unregisterDisplayListener(this); if (inputDialog != null) inputDialog.dismiss(); if (current.get() == this) current.clear(); super.onDestroy(); }
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) immersive(); else releaseTouches(); }
 
     @Override public void surfaceCreated(SurfaceHolder h) {}

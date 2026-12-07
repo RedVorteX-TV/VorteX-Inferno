@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
-// VorteX Inferno — drivers gráficos (Vulkan) propios para GPU Adreno, en el formato de AdrenoTools (el mismo que usan Eden, Yuzu-forks,
+// VorteX Inferno — drivers gráficos (Vulkan) propios para GPU Adreno y Mali, en el formato de AdrenoTools (el mismo que usan Eden, Yuzu-forks,
 // Winlator…): un .zip con meta.json (name, description, driverVersion, libraryName…) y la biblioteca del driver (p. ej. Mesa Turnip).
 // Se descomprime en files/vk_drivers/<carpeta>/ y el juego lo carga con libadrenotools (dm/android/vk_driver.c).
-// Custom Vulkan drivers for Adreno GPUs in the AdrenoTools package format; unpacked into files/vk_drivers/<dir>/ and loaded by vk_driver.c.
+// En las Mali el APK trae Mesa PanVK (assets/vk_builtin/panvk, lo pone tools/fetch_panvk.py al compilar): se copia a files/vk_drivers/
+// panvk-integrado/ y es el driver por defecto mientras el usuario no elija otro; si con él el juego se cierra al arrancar dos veces seguidas,
+// el launcher vuelve solo al del sistema (LauncherActivity.checkDriverProbe).
+// Custom Vulkan drivers for Adreno and Mali GPUs in the AdrenoTools package format; unpacked into files/vk_drivers/<dir>/ and loaded by
+// vk_driver.c. On Mali the APK ships Mesa PanVK, copied to files/vk_drivers/panvk-integrado/ and used by default until the user picks another.
 package tv.redvortex.inferno;
 
 import android.content.Context;
@@ -35,8 +39,13 @@ final class VkDrivers {
 
     static File root(Context c) { return new File(c.getFilesDir(), "vk_drivers"); }
 
-    // ¿GPU Adreno (Qualcomm)? Solo ahí sirven estos drivers | only Adreno GPUs can use these drivers
-    static boolean supported() {
+    static final String BUILTIN = "panvk-integrado";   // carpeta del driver integrado | bundled driver folder
+    static final String ASSET = "vk_builtin/panvk";
+
+    // Drivers propios: GPU Adreno (Turnip…) o Mali sobre mali_kbase (PanVK) | custom drivers: Adreno or Mali (kbase) GPUs
+    static boolean supported() { return adreno() || mali(); }
+    static boolean mali() { return new File("/dev/mali0").exists(); }
+    static boolean adreno() {
         if (Build.VERSION.SDK_INT >= 31) {
             String m = Build.SOC_MANUFACTURER == null ? "" : Build.SOC_MANUFACTURER.toLowerCase();
             if (m.contains("qti") || m.contains("qualcomm")) return true;
@@ -121,7 +130,32 @@ final class VkDrivers {
         return r;
     }
 
-    static void remove(Context c, String dir) { if (find(c, dir) != null) deleteTree(new File(root(c), dir)); }
+    static void remove(Context c, String dir) { if (!BUILTIN.equals(dir) && find(c, dir) != null) deleteTree(new File(root(c), dir)); }
+
+    static boolean isBuiltin(Driver d) { return d != null && BUILTIN.equals(d.dir); }
+
+    // Copia (o actualiza) el driver integrado desde el APK; solo en GPU Mali. Devuelve si está listo. Se llama en segundo plano.
+    // Copies (or updates) the bundled driver out of the APK; Mali only. Returns whether it is ready. Runs in the background.
+    static boolean ensureBuiltin(Context c) {
+        if (!mali()) return false;
+        File dst = new File(root(c), BUILTIN);
+        try {
+            String meta;
+            try { meta = new String(readAll(c.getAssets().open(ASSET + "/meta.json")), "UTF-8"); } catch (IOException e) { return false; }   // APK sin él | APK without it
+            File have = new File(dst, "meta.json");
+            if (have.isFile() && meta.equals(new String(readAll(new java.io.FileInputStream(have)), "UTF-8")) && read(dst) != null) return true;
+            String lib = new JSONObject(meta).getString("libraryName");
+            File tmp = new File(root(c), ".builtin"); deleteTree(tmp);
+            if (!tmp.mkdirs()) throw new IOException("mkdir " + tmp);
+            try (InputStream in = c.getAssets().open(ASSET + "/" + lib); OutputStream o = new FileOutputStream(new File(tmp, lib))) {
+                byte[] b = new byte[1 << 16]; for (int k; (k = in.read(b)) > 0; ) o.write(b, 0, k);
+            }
+            try (OutputStream o = new FileOutputStream(new File(tmp, "meta.json"))) { o.write(meta.getBytes("UTF-8")); }
+            deleteTree(dst);
+            if (!tmp.renameTo(dst)) throw new IOException("rename");
+            return read(dst) != null;
+        } catch (Exception e) { android.util.Log.e("dm", "driver integrado | bundled driver: " + e); return false; }
+    }
 
     private static String slug(String s) {
         StringBuilder b = new StringBuilder();
