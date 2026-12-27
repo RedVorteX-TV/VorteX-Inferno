@@ -13,6 +13,8 @@ Necesita:
 
 ```
 KIT=/ruta/al/kit ANDROID_HOME=/ruta/sdk bash native.sh
-KIT=/ruta/al/kit ANDROID_HOME=/ruta/sdk VCODE=20408 bash apk.sh   # VCODE siempre mayor que el anterior
+KIT=/ruta/al/kit ANDROID_HOME=/ruta/sdk VCODE=20426 bash apk.sh   # VCODE siempre mayor que el anterior
 ```
+El APK sale en modo release (no depurable). Para pruebas con `run-as`: `DEBUGGABLE=1`.
+
 Salida: `$OUT/VorteX-Inferno-android.apk` (por defecto `OUT=$KIT/out`).

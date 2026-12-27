@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 RedVorteX-TV (VorteX Inferno) — https://youtube.com/@redvortex-tv
-# Empaqueta el APK sin Gradle (Maven Central no es accesible desde aquí): aapt2 + javac + d8 + apksigner, como :app:assembleDebug
+# Empaqueta el APK sin Gradle (Maven Central no es accesible desde aquí): aapt2 + javac + d8 + apksigner, como Gradle
 set -e
 : "${ANDROID_HOME:?}" "${KIT:?}"
 SDK=$ANDROID_HOME; BT=$SDK/build-tools/36.0.0; AJ=$SDK/platforms/android-36/android.jar
@@ -10,6 +10,8 @@ APPID=tv.redvortex.inferno; VCODE=${VCODE:?pon VCODE mayor que el del último AP
 PRODUCT=$(head -1 $SRC/dm/PRODUCT | tr -d '\r\n ')
 VVER=$(sed -n 's/^#define DM_VORTEX_VERSION "\([^"]*\)".*/\1/p' $SRC/dm/host/dm_vortex_version.h); VPROTO=$(sed -n 's/^#define DM_NET_PROTO \([0-9]*\).*/\1/p' $SRC/dm/host/dm_vortex_version.h)
 [ -n "$VVER" ] && [ -n "$VPROTO" ] || { echo "no DM_VORTEX_VERSION"; exit 1; }
+# Publicable por defecto (no depurable); DEBUGGABLE=1 solo para pruebas (run-as) | release by default; DEBUGGABLE=1 for testing only
+if [ "${DEBUGGABLE:-0}" = 1 ]; then DBG=true; BTYPE=debug; DBGATTR='android:debuggable="true" '; else DBG=false; BTYPE=release; DBGATTR=; fi
 PYRT=$KIT/pyrt; XL=$KIT/xlate
 rm -rf $W && mkdir -p $W/assets && python3 $SRC/dm/android/python/pack_assets.py $SRC $PYRT $W/assets/py && mkdir -p $W/assets/licenses && cp -r $PYRT/licenses/* $XL/licenses/* $W/assets/licenses/ && cp $SRC/LICENSE $W/assets/licenses/VorteX-Inferno-LICENSE.txt && mkdir -p $W/res-gen/mipmap-nodpi $W/compiled $W/gen $W/classes $W/dex $W/stage/lib/arm64-v8a
 python3 $SRC/dm/android/tools/fetch_panvk.py $W/assets $KIT/cache
@@ -17,7 +19,7 @@ python3 $SRC/dm/android/tools/gen_strings.py --output $W/res-gen
 cp $SRC/dm/branding/vortex-inferno-1024.png $W/res-gen/mipmap-nodpi/ic_launcher.png
 # Manifiesto como lo deja Gradle: paquete = namespace (para R), ${applicationId}, versiones, sdk
 sed -e "s|<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">|<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\" package=\"tv.redvortex.inferno\" android:versionCode=\"$VCODE\" android:versionName=\"$VNAME\">\n    <uses-sdk android:minSdkVersion=\"31\" android:targetSdkVersion=\"36\" />|" \
-    -e "s|\${applicationId}|$APPID|g" -e 's|<application|<application android:debuggable="true" android:extractNativeLibs="true"|' $A/src/main/AndroidManifest.xml > $W/AndroidManifest.xml
+    -e "s|\${applicationId}|$APPID|g" -e "s|<application|<application ${DBGATTR}android:extractNativeLibs=\"true\"|" $A/src/main/AndroidManifest.xml > $W/AndroidManifest.xml
 $BT/aapt2 compile --dir $A/src/main/res -o $W/compiled/main.zip
 $BT/aapt2 compile --dir $W/res-gen -o $W/compiled/gen.zip
 $BT/aapt2 link -I $AJ --manifest $W/AndroidManifest.xml -o $W/base.apk --java $W/gen --rename-manifest-package $APPID --custom-package tv.redvortex.inferno \
@@ -26,9 +28,9 @@ mkdir -p $W/gen/tv/redvortex/inferno
 cat > $W/gen/tv/redvortex/inferno/BuildConfig.java <<J
 package tv.redvortex.inferno;
 public final class BuildConfig {
-  public static final boolean DEBUG = true;
+  public static final boolean DEBUG = $DBG;
   public static final String APPLICATION_ID = "$APPID";
-  public static final String BUILD_TYPE = "debug";
+  public static final String BUILD_TYPE = "$BTYPE";
   public static final int VERSION_CODE = $VCODE;
   public static final String VERSION_NAME = "$VNAME";
   public static final String DM_PRODUCT = "$PRODUCT";

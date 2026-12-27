@@ -1,0 +1,24 @@
+{
+  "$schema": "https://recompa.app/schema/recompa.json",
+  "format": 1,
+  "kind": "port",
+  "name": "VorteX Inferno",
+  "game": "Diablo II: Resurrected",
+  "original_platform": "switch",
+  "type": "recomp",
+  "upstream": "https://github.com/jhaizhou-ops/d2r-mobile",
+  "license": "MIT",
+  "description": "Native port of the Switch version with the Reign of the Warlock expansion (update 1.0.35). Sets the game up on the device with no PC, and adds experimental multiplayer for up to 8 players between Android and Linux.",
+  "genres": ["action", "adventure", "rpg", "horror"],
+  "asset_pattern": "^VorteX-Inferno-android\\.apk$",
+  "assets": [
+    {
+      "id": "game",
+      "label": "Your Switch copy of Diablo II: Resurrected (base game, 1.0.35 update and Reign of the Warlock DLC, as .nsp) and your prod.keys",
+      "accepted": [],
+      "manual": true,
+      "delivery": { "mode": "in_app_picker" },
+      "instructions_md": "You need Android 12 or later, about 10 GB free and these files dumped from your own Switch:\n\n1. `prod.keys`\n2. Base game (`.nsp`)\n3. Update **1.0.35** (`v2293760`, `.nsp`)\n4. **Reign of the Warlock** DLC (`.nsp`)\n\nCopy them to the device, open VorteX Inferno, tap **Prepare the game** and pick them in that order. It takes 10 to 30 minutes, and no PC is needed."
+    }
+  ]
+}
